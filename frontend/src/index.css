@@ -1,0 +1,29 @@
+@import 'tailwindcss';
+
+
+/*Blinking Effect for Leads Priority*/
+
+*{
+    font-family: 'Poppins';
+}
+
+@keyframes blink {
+  0% { opacity: 1; }
+  50% { opacity: 0.3; }
+  100% { opacity: 1; }
+}
+
+
+.blink {
+  animation: blink 0.7s infinite;
+}
+
+/* HIDE SCROLLBAR ENTIRELY (no scroll visible, keeps layout clean) */
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-hide {
+  -ms-overflow-style: none;  /* IE */
+  scrollbar-width: none;     /* Firefox */
+}
+

@@ -1,0 +1,210 @@
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import {Toaster} from 'react-hot-toast'
+import Register from "./pages/Register";
+import Login from "./pages/Login";
+import AdminDashboard from "./components/admin/AdminDashboard";
+import UserDashboard from "./components/user/UserDashboard";
+import Leads from "./pages/admin/Leads";
+import Departments from "./pages/admin/Departments";
+import Designations from "./pages/admin/Designations";
+import Users from "./pages/admin/Users";
+import AdminLayout from "./components/admin/AdminLayout";
+import Tasks from "./pages/admin/Tasks"
+import UserLayout from "./components/user/UserLayout";
+import MyLeads from "./pages/user/MyLeads";
+import MyProfile from "./pages/user/MyProfile";
+import MyTasks from "./pages/user/MyTasks";
+import Report from "./pages/admin/Report";
+import ProtectedRoutes from "./utils/ProtectedRoutes";
+import Logout from "./pages/Logout";
+import FollowUps from "./pages/admin/FollowUps";
+import MyFollowUps from "./pages/user/MyFollowUps";
+import MyProjects from "./pages/user/MyProjects";
+import Projects from "./pages/admin/Projects";
+import Calendar from "./pages/admin/Calendar";
+import Meetings from "./pages/admin/Meetings";
+import MyMeetings from "./pages/user/MyMeetings";
+
+function App() {
+  return (
+    <>
+    <Toaster position="top-right"/>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Login />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route element={<ProtectedRoutes/>}>
+        {/* Admin Dashboard Layout */}
+        <Route
+  path="/admin/dashboard"
+  element={
+    <AdminLayout>
+      <AdminDashboard />
+    </AdminLayout>
+  }
+/>
+
+<Route
+  path="/admin/tasks"
+  element={
+    <AdminLayout>
+      <Tasks />
+    </AdminLayout>
+  }
+/>
+
+<Route
+  path="/admin/report"
+  element={
+    <AdminLayout>
+      <Report />
+    </AdminLayout>
+  }
+/>
+
+<Route
+  path="/admin/followups"
+  element={
+    <AdminLayout>
+      <FollowUps />
+    </AdminLayout>
+  }
+/>
+
+<Route
+  path="/admin/departments"
+  element={
+    <AdminLayout>
+      <Departments />
+    </AdminLayout>
+  }
+/>
+
+<Route
+  path="/admin/projects"
+  element={
+    <AdminLayout>
+      <Projects />
+    </AdminLayout>
+  }
+/>
+
+<Route
+  path="/admin/calendar"
+  element={
+    <AdminLayout>
+      <Calendar />
+    </AdminLayout>
+  }
+/>
+
+<Route
+  path="/admin/designations"
+  element={
+    <AdminLayout>
+      <Designations />
+    </AdminLayout>
+  }
+/>
+
+<Route
+  path="/admin/leads"
+  element={
+    <AdminLayout>
+      <Leads />
+    </AdminLayout>
+  }
+/>
+
+<Route
+  path="/admin/users"
+  element={
+    <AdminLayout>
+      <Users />
+    </AdminLayout>
+  }
+/>
+
+<Route
+  path="/admin/meetings"
+  element={
+    <AdminLayout>
+      <Meetings />
+    </AdminLayout>
+  }
+/>
+
+
+        {/* User */}
+        <Route
+  path="/user/dashboard/:id"
+  element={
+    <UserLayout>
+      <UserDashboard />
+    </UserLayout>
+  }
+/>
+<Route
+  path="/user/leads/:id"
+  element={
+    <UserLayout>
+      <MyLeads />
+    </UserLayout>
+  }/> 
+
+  <Route
+  path="/user/profile/:id"
+  element={
+    <UserLayout>
+      <MyProfile />
+    </UserLayout>
+  }/> 
+
+  <Route
+  path="/user/tasks/:id"
+  element={
+    <UserLayout>
+      <MyTasks />
+    </UserLayout>
+  }/> 
+
+  <Route
+  path="/user/projects/:id"
+  element={
+    <UserLayout>
+      <MyProjects />
+    </UserLayout>
+  }/> 
+
+  <Route
+  path="/user/followups/:id"
+  element={
+    <UserLayout>
+      <MyFollowUps />
+    </UserLayout>
+  }/> 
+
+ <Route
+  path="/user/meetings"
+  element={
+    <UserLayout>
+      <MyMeetings />
+    </UserLayout>
+  }/> 
+
+  <Route
+  path="/logout"
+  element={
+    <UserLayout>
+      <Logout/>
+    </UserLayout>
+  }/> 
+  </Route>
+       </Routes>
+    </BrowserRouter>
+  </>
+  );
+}
+
+export default App;
