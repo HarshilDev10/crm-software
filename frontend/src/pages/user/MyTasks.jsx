@@ -18,7 +18,7 @@ const TasksTable = () => {
 
   const fetchTasks = async () => {
   try {
-    const response = await api.get(`/tasks/user/${id}`);
+    const response = await api.get(`/user/tasks`);
     setTasks(Array.isArray(response.data) ? response.data : []);
   } catch (err) {
     console.log("Error Loading Task Data!", err);

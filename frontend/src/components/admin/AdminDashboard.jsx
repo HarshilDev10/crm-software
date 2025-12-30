@@ -155,192 +155,150 @@ const lostGrowthFormatted = lostGrowth.toFixed(1);
   },[])
 
   return (
-  <div className="p-8 w-full bg-gray-50">
+  <div className="w-full min-h-screen bg-gray-50 px-4 sm:px-6 lg:px-8 py-6">
 
     {/* PAGE TITLE */}
-    <div className="flex justify-between">
-      <div>
-    <h1 className="text-4xl font-bold text-gray-800 mb-1">Dashboard</h1>
-    <p className="text-gray-500 mb-10">Welcome back! Here's your CRM overview.</p>
-      </div>    
-    </div>
-
-    {/* TOP CARDS ROW */}
-<div className="grid grid-cols-4 gap-6 mb-12">
-
-  {/* LEADS TODAY */}
-  <div className="p-6 bg-white rounded-2xl shadow-md hover:shadow-lg transition border border-gray-100 flex justify-between items-center">
-    <div>
-      <p className="text-gray-500 text-sm">Leads Today</p>
-      <h2 className="text-4xl font-bold text-gray-900 leading-tight">
-        {leadsToday}
-      </h2>
-
-      <p
-        className={`text-xs font-medium mt-1 ${
-          growthPercentage >= 0 ? "text-green-600" : "text-red-600"
-        }`}
-      >
-        {growthPercentage >= 0 ? "↑" : "↓"}
-        {Math.abs(growthFormatted)}% vs last week
+    <div className="mb-6">
+      <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-800">
+        Dashboard
+      </h1>
+      <p className="text-sm sm:text-base text-gray-500 mt-1">
+        Welcome back! Here's your CRM overview.
       </p>
     </div>
 
-    <div className="p-3 bg-blue-50 rounded-xl flex items-center justify-center self-center">
-      <FiUsers size={28} className="text-blue-600" />
-    </div>
-  </div>
+    {/* ================= TOP STATS CARDS ================= */}
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
 
-  {/* CONVERTED LEADS */}
-  <div className="p-6 bg-white rounded-2xl shadow-md hover:shadow-lg transition border border-gray-100 flex justify-between items-center">
-    <div>
-      <p className="text-gray-500 text-sm">Converted</p>
-      <h2 className="text-4xl font-bold text-gray-900 leading-tight">
-        {convertedLeads}
-      </h2>
+      {/* LEADS TODAY */}
+      <div className="p-5 bg-white rounded-2xl shadow-md border border-gray-100 flex justify-between items-center">
+        <div>
+          <p className="text-gray-500 text-sm">Leads Today</p>
+          <h2 className="text-3xl font-bold text-gray-900">{leadsToday}</h2>
+          <p className={`text-xs mt-1 font-medium ${growthPercentage >= 0 ? "text-green-600" : "text-red-600"}`}>
+            {growthPercentage >= 0 ? "↑" : "↓"} {Math.abs(growthFormatted)}% vs last week
+          </p>
+        </div>
+        <div className="p-3 bg-blue-50 rounded-xl">
+          <FiUsers size={26} className="text-blue-600" />
+        </div>
+      </div>
 
-      <p
-        className={`text-xs font-medium mt-1 ${
-          convertedPercentage >= 0 ? "text-green-600" : "text-red-600"
-        }`}
-      >
-        {convertedPercentage >= 0 ? "↑" : "↓"}
-        {Math.abs(convertedFormatted)}% vs last week
-      </p>
-    </div>
+      {/* CONVERTED */}
+      <div className="p-5 bg-white rounded-2xl shadow-md border border-gray-100 flex justify-between items-center">
+        <div>
+          <p className="text-gray-500 text-sm">Converted</p>
+          <h2 className="text-3xl font-bold text-gray-900">{convertedLeads}</h2>
+          <p className={`text-xs mt-1 font-medium ${convertedPercentage >= 0 ? "text-green-600" : "text-red-600"}`}>
+            {convertedPercentage >= 0 ? "↑" : "↓"} {Math.abs(convertedFormatted)}% vs last week
+          </p>
+        </div>
+        <div className="p-3 bg-purple-50 rounded-xl">
+          <FiTrendingUp size={26} className="text-purple-600" />
+        </div>
+      </div>
 
-    <div className="p-3 bg-purple-50 rounded-xl flex items-center justify-center self-center">
-      <FiTrendingUp size={28} className="text-purple-600" />
-    </div>
-  </div>
+      {/* LOST */}
+      <div className="p-5 bg-white rounded-2xl shadow-md border border-gray-100 flex justify-between items-center">
+        <div>
+          <p className="text-gray-500 text-sm">Lost</p>
+          <h2 className="text-3xl font-bold text-gray-900">{lostLeads}</h2>
+          <p className={`text-xs mt-1 font-medium ${lostGrowth >= 0 ? "text-red-600" : "text-green-600"}`}>
+            {lostGrowth >= 0 ? "↑" : "↓"} {Math.abs(lostGrowthFormatted)}% vs last week
+          </p>
+        </div>
+        <div className="p-3 bg-red-50 rounded-xl">
+          <FiAlertTriangle size={26} className="text-red-600" />
+        </div>
+      </div>
 
-  {/* LOST LEADS */}
-  <div className="p-6 bg-white rounded-2xl shadow-md hover:shadow-lg transition border border-gray-100 flex justify-between items-center">
-    <div>
-      <p className="text-gray-500 text-sm">Lost</p>
-      <h2 className="text-4xl font-bold text-gray-900 leading-tight">
-        {lostLeads}
-      </h2>
-
-      <p
-        className={`text-xs font-medium mt-1 ${
-          lostGrowth >= 0 ? "text-red-600" : "text-green-600"
-        }`}
-      >
-        {lostGrowth >= 0 ? "↑" : "↓"}
-        {Math.abs(lostGrowthFormatted)}% vs last week
-      </p>
-    </div>
-
-    <div className="p-3 bg-red-50 rounded-xl flex items-center justify-center self-center">
-      <FiAlertTriangle size={28} className="text-red-600" />
-    </div>
-  </div>
-
-  {/* PENDING FOLLOW-UPS */}
-  <div className="p-6 bg-white rounded-2xl shadow-md hover:shadow-lg transition border border-gray-100 flex justify-between items-center">
-    <div>
-      <p className="text-gray-500 text-sm">Pending Follow-ups</p>
-      <h2 className="text-4xl font-bold text-gray-900 leading-tight">
-        {pendingLeads}
-      </h2>
+      {/* PENDING */}
+      <div className="p-5 bg-white rounded-2xl shadow-md border border-gray-100 flex justify-between items-center">
+        <div>
+          <p className="text-gray-500 text-sm">Pending Follow-ups</p>
+          <h2 className="text-3xl font-bold text-gray-900">{pendingLeads}</h2>
+        </div>
+        <div className="p-3 bg-yellow-50 rounded-xl">
+          <FiClock size={26} className="text-yellow-600" />
+        </div>
+      </div>
     </div>
 
-    <div className="p-3 bg-yellow-50 rounded-xl flex items-center justify-center self-center">
-      <FiClock size={28} className="text-yellow-600" />
-    </div>
-  </div>
+    {/* ================= BOTTOM SECTION ================= */}
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-</div>
+      {/* RECENT LEADS */}
+      <div className="lg:col-span-2 bg-white p-5 rounded-2xl shadow-lg border border-gray-100">
+        <h2 className="text-xl sm:text-2xl font-semibold text-gray-800 mb-4">
+          Recent Leads
+        </h2>
 
-
-
-    {/* BOTTOM SECTION */}
-    <div className="grid grid-cols-3 gap-8">
-
-      {/* RECENT LEADS LIST */}
-      <div className="col-span-2 bg-white p-6 rounded-2xl shadow-lg border border-gray-100">
-        <h2 className="text-2xl font-semibold text-gray-800 mb-6">Recent Leads</h2>
-
-        <div className="space-y-4">
+        <div className="space-y-3">
           {recentLeads.map((item) => (
             <div
               key={item.id}
-              className="p-4 bg-gray-50 hover:bg-gray-100 transition rounded-xl border border-gray-200 flex justify-between items-center"
+              className="p-4 bg-gray-50 rounded-xl border border-gray-200 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3"
             >
               <div>
                 <p className="font-semibold text-gray-800">{item.name}</p>
                 <p className="text-sm text-gray-500">{item.email}</p>
               </div>
 
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                <span className={`px-3 py-1 text-xs rounded-full font-medium
+                  ${
+                    item.lead_status === "CONVERTED"
+                      ? "bg-green-100 text-green-700"
+                      : item.lead_status === "LOST"
+                      ? "bg-red-100 text-red-700"
+                      : item.lead_status === "IN_PROGRESS"
+                      ? "bg-yellow-100 text-yellow-700"
+                      : "bg-blue-100 text-blue-700"
+                  }`}>
+                  {item.lead_status}
+                </span>
 
-  {/* STATUS BADGE */}
-  <span
-    className={`px-3 py-1 text-xs rounded-full font-medium 
-      ${
-        item.lead_status === "CONVERTED"
-          ? "bg-green-100 text-green-700"
-          : item.lead_status === "LOST"
-          ? "bg-red-100 text-red-700"
-          : item.lead_status === "IN_PROGRESS"
-          ? "bg-yellow-100 text-yellow-700"
-          : "bg-blue-100 text-blue-700" // Default
-      }
-    `}
-  >
-    {item.lead_status}
-  </span>
-
-  {/* PRIORITY BADGE */}
-  <span
-    className={`px-3 py-1 text-xs rounded-full font-medium 
-      ${
-        item.priority === "URGENT"
-          ? "bg-red-200 text-red-800 blink"
-          : item.priority === "HIGH"
-          ? "bg-red-100 text-red-700"
-          : item.priority === "MEDIUM"
-          ? "bg-yellow-100 text-yellow-700"
-          : item.priority === "LOW"
-          ? "bg-green-200 text-green-700"
-          : "bg-blue-100 text-blue-700"
-      }
-    `}
-  >
-    {item.priority}
-  </span>
-
-</div>
-
+                <span className={`px-3 py-1 text-xs rounded-full font-medium
+                  ${
+                    item.priority === "URGENT"
+                      ? "bg-red-200 text-red-800"
+                      : item.priority === "HIGH"
+                      ? "bg-red-100 text-red-700"
+                      : item.priority === "MEDIUM"
+                      ? "bg-yellow-100 text-yellow-700"
+                      : "bg-green-100 text-green-700"
+                  }`}>
+                  {item.priority}
+                </span>
+              </div>
             </div>
           ))}
         </div>
       </div>
 
       {/* SIDE STATS */}
-      <div className="space-y-6">
-
-        <div className="p-6 bg-white rounded-2xl shadow-lg border border-gray-100">
+      <div className="space-y-4">
+        <div className="p-5 bg-white rounded-2xl shadow-lg border border-gray-100">
           <h2 className="text-3xl font-bold text-blue-600">{totalLeads}</h2>
           <p className="text-gray-600 font-medium">Total Leads</p>
         </div>
 
-        <div className="p-6 bg-white rounded-2xl shadow-lg border border-gray-100">
+        <div className="p-5 bg-white rounded-2xl shadow-lg border border-gray-100">
           <h2 className="text-3xl font-bold text-purple-600">{totalDepartments}</h2>
           <p className="text-gray-600 font-medium">Departments</p>
         </div>
 
-        <div className="p-6 bg-white rounded-2xl shadow-lg border border-gray-100">
+        <div className="p-5 bg-white rounded-2xl shadow-lg border border-gray-100">
           <h2 className="text-3xl font-bold text-green-600">{totalDesignations}</h2>
           <p className="text-gray-600 font-medium">Designations</p>
         </div>
-
       </div>
+
     </div>
 
   </div>
 );
+
 
 };
 

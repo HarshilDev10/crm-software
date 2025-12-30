@@ -135,35 +135,37 @@ const handleSubmit = async () => {
 };
 
 
-  return (
-    <div className="p-8 w-full bg-gray-50">
+ return (
+    <div className="w-full min-h-screen bg-gray-50 px-4 sm:px-6 lg:px-8 py-6">
 
       {/* HEADER */}
-      <div className="mb-8">
-        <h1 className="text-4xl font-bold text-gray-900">Project Reports</h1>
+      <div className="mb-6">
+        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900">
+          Project Reports
+        </h1>
         <p className="text-gray-500 mt-1">
           View and track project working logs.
         </p>
       </div>
 
       {/* FILTERS */}
-      <div className="flex justify-between items-center flex-wrap gap-4">
-        <div className="relative w-80">
-          <FiSearch className="absolute left-3 top-3 text-gray-400 text-lg" />
+      <div className="flex flex-col lg:flex-row lg:justify-between gap-4 mb-6">
+        <div className="relative w-full sm:max-w-sm">
+          <FiSearch className="absolute left-3 top-3 text-gray-400" />
           <input
             type="search"
             placeholder="Search by project..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 rounded-2xl bg-white shadow-sm"
+            className="w-full pl-10 pr-4 py-2 rounded-xl bg-white shadow"
           />
         </div>
 
-        <div className="flex gap-4">
+        <div className="flex flex-wrap gap-3">
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-4 py-2 rounded-xl bg-white shadow-md"
+            className="px-4 py-2 rounded-xl bg-white shadow"
           >
             <option value="all">All</option>
             <option value="WORKING">Working</option>
@@ -174,167 +176,200 @@ const handleSubmit = async () => {
             type="date"
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value)}
-            className="px-4 py-2 rounded-xl bg-white shadow-md"
+            className="px-4 py-2 rounded-xl bg-white shadow"
           />
         </div>
       </div>
 
-      {/* TABLE */}
-      <div className="mt-10 bg-white rounded-3xl shadow-xl overflow-hidden">
-        <table className="w-full">
-          <thead className="bg-gray-100 text-sm text-gray-700">
+      {/* ================= MOBILE CARDS ================= */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 lg:hidden">
+        {paginatedReports.map((item) => (
+          <div
+            key={item.report_id}
+            className="bg-white rounded-xl p-4 shadow-md"
+          >
+            <div className="flex justify-between items-start">
+              <h3 className="font-semibold truncate">{item.project_name}</h3>
+              <span
+                className={`px-2 py-1 rounded-full text-xs ${
+                  item.report_status === "WORKING"
+                    ? "bg-green-100 text-green-700"
+                    : "bg-gray-200 text-gray-700"
+                }`}
+              >
+                {item.report_status}
+              </span>
+            </div>
+
+            <p className="text-sm text-gray-500 mt-1">
+              Project #{item.project_id}
+            </p>
+            <p className="text-sm text-gray-500">User: {item.user_name}</p>
+
+            <p className="text-xs text-gray-400 mt-2">
+              Started: {formatDateTime(item.started_at)}
+            </p>
+            <p className="text-xs text-gray-400">
+              Closed: {formatDateTime(item.closed_at)}
+            </p>
+
+            <div className="flex gap-2 mt-4">
+              <button
+                onClick={() => openViewModal(item)}
+                className="flex-1 bg-gray-100 rounded-lg py-1"
+              >
+                View
+              </button>
+
+              {item.report_status === "CLOSED" && (
+                <button
+                  onClick={() => {
+                    setSelectedReport(item);
+                    setForm({ title: item.project_name, message: "" });
+                    setModal(true);
+                  }}
+                  className="flex-1 bg-blue-100 text-blue-600 rounded-lg py-1"
+                >
+                  Request
+                </button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* ================= DESKTOP TABLE ================= */}
+      <div className="hidden lg:block bg-white rounded-xl shadow border overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-gray-100">
             <tr className="text-center">
-              <th className="p-4">Report ID</th>
+              <th className="p-4">ID</th>
               <th className="p-4">Project</th>
-              <th className="p-4">Started At</th>
-              <th className="p-4">Closed At</th>
+              <th className="p-4">Started</th>
+              <th className="p-4">Closed</th>
               <th className="p-4">Status</th>
               <th className="p-4">User</th>
               <th className="p-4">Actions</th>
             </tr>
           </thead>
-
           <tbody>
-            {paginatedReports.length > 0 ? (
-              paginatedReports.map((item) => (
-                <tr
-                  key={item.report_id}
-                  className="text-center text-sm hover:bg-gray-100"
-                >
-                  <td className="p-4">{item.report_id}</td>
-                  <td className="p-4">
-                    {item.project_name} ({item.project_id})
-                  </td>
-                  <td className="p-4">{formatDateTime(item.started_at)}</td>
-                  <td className="p-4">{formatDateTime(item.closed_at)}</td>
-
-                  <td className="p-4">
-                    <span
-                      className={`px-3 py-1 rounded-full text-xs font-medium
-                        ${
-                          item.report_status === "WORKING"
-                            ? "bg-green-100 text-green-700"
-                            : "bg-gray-100 text-gray-700"
-                        }`}
+            {paginatedReports.map((item) => (
+              <tr key={item.report_id} className="text-center hover:bg-gray-50">
+                <td className="p-4">{item.report_id}</td>
+                <td className="p-4">
+                  {item.project_name} ({item.project_id})
+                </td>
+                <td className="p-4">{formatDateTime(item.started_at)}</td>
+                <td className="p-4">{formatDateTime(item.closed_at)}</td>
+                <td className="p-4">{item.report_status}</td>
+                <td className="p-4">{item.user_name}</td>
+                <td className="p-4 space-x-2">
+                  <button
+                    onClick={() => openViewModal(item)}
+                    className="bg-gray-100 px-3 py-1 rounded"
+                  >
+                    View
+                  </button>
+                  {item.report_status === "CLOSED" && (
+                    <button
+                      onClick={() => {
+                        setSelectedReport(item);
+                        setForm({ title: item.project_name, message: "" });
+                        setModal(true);
+                      }}
+                      className="bg-blue-100 text-blue-600 px-3 py-1 rounded"
                     >
-                      {item.report_status}
-                    </span>
-                  </td>
-
-                  <td className="p-4">{item.user_name}</td>
-
-                  <td className="p-4 space-x-2">
-
-  {/* VIEW BUTTON */}
-  <button
-    onClick={() => openViewModal(item)}
-    className="bg-gray-100 text-gray-700 px-3 py-1 rounded-lg hover:bg-gray-200"
-  >
-    View
-  </button>
-
-  {/* REQUEST UPDATE (only if closed) */}
-  {item.report_status === "CLOSED" && (
-    <button
-      onClick={() => {
-        setSelectedReport(item);
-        setForm({
-          title: `${item.project_name}`,
-          message: "",
-        });
-        setModal(true);
-      }}
-      className="bg-blue-100 text-blue-600 px-3 py-1 rounded-lg hover:bg-blue-200"
-    >
-      Request Update
-    </button>
-  )}
-
-</td>
-
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan="7" className="p-10 text-center text-gray-500">
-                  No Project Reports Found
+                      Request Update
+                    </button>
+                  )}
                 </td>
               </tr>
-            )}
+            ))}
           </tbody>
         </table>
-
-        {/* PAGINATION */}
-        {filteredReports.length > 0 && (
-          <div className="flex justify-center gap-4 py-6">
-            <button
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((p) => p - 1)}
-              className="px-4 py-2 border rounded-lg disabled:opacity-40"
-            >
-              Prev
-            </button>
-
-            <span>
-              Page {currentPage} of {totalPages}
-            </span>
-
-            <button
-              disabled={currentPage === totalPages}
-              onClick={() => setCurrentPage((p) => p + 1)}
-              className="px-4 py-2 border rounded-lg disabled:opacity-40"
-            >
-              Next
-            </button>
-          </div>
-        )}
       </div>
 
-      {/* MODAL */}
+      {/* PAGINATION */}
+      <div className="flex justify-center gap-4 mt-6">
+        <button
+          disabled={currentPage === 1}
+          onClick={() => setCurrentPage((p) => p - 1)}
+          className="px-4 py-2 border rounded disabled:opacity-40"
+        >
+          Prev
+        </button>
+        <span>
+          Page {currentPage} of {totalPages}
+        </span>
+        <button
+          disabled={currentPage === totalPages}
+          onClick={() => setCurrentPage((p) => p + 1)}
+          className="px-4 py-2 border rounded disabled:opacity-40"
+        >
+          Next
+        </button>
+      </div>
+
+      {/* VIEW MODAL */}
+      {viewModal && viewReport && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+          <div className="bg-white max-w-2xl w-full p-6 rounded-xl">
+            <h2 className="text-xl font-semibold mb-4">
+              Project Report Details
+            </h2>
+            <p><b>Project:</b> {viewReport.project_name}</p>
+            <p><b>User:</b> {viewReport.user_name}</p>
+            <p><b>Status:</b> {viewReport.report_status}</p>
+            <p className="mt-2">
+              <b>Start:</b> {viewReport.start_description || "—"}
+            </p>
+            <p className="mt-2">
+              <b>Close:</b> {viewReport.close_description || "—"}
+            </p>
+
+            <div className="text-right mt-6">
+              <button
+                onClick={closeViewModal}
+                className="px-4 py-2 bg-gray-200 rounded"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* REQUEST MODAL */}
       {modal && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl w-[450px] p-6">
-            <h2 className="text-xl font-semibold mb-4">
-              Send Update Notification
-            </h2>
+          <div className="bg-white max-w-md w-full p-6 rounded-xl">
+            <h2 className="text-xl font-semibold mb-4">Request Update</h2>
 
-            <div className="mb-3">
-              <label className="block text-sm mb-1">Title</label>
-              <input
-                name="title"
-                value={form.title}
-                placeholder="Enter project title"
-                onChange={(e) =>
-                  setForm({ ...form, title: e.target.value })
-                }
-                className="w-full border rounded-lg p-2"
-              />
-            </div>
+            <input
+              className="w-full border p-2 rounded mb-3"
+              placeholder="Title"
+              value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+            />
 
-            <div className="mb-4">
-              <label className="block text-sm mb-1">Message</label>
-              <textarea
-                rows={4}
-                name="message"
-                value={form.message}
-                placeholder="Enter update request"
-                onChange={(e) =>
-                  setForm({ ...form, message: e.target.value })
-                }
-                className="w-full border rounded-lg p-2"
-              />
-            </div>
+            <textarea
+              className="w-full border p-2 rounded mb-4"
+              rows={4}
+              placeholder="Message"
+              value={form.message}
+              onChange={(e) => setForm({ ...form, message: e.target.value })}
+            />
 
             <div className="flex justify-end gap-3">
               <button
                 onClick={() => setModal(false)}
-                className="px-4 py-2 border rounded-lg"
+                className="px-4 py-2 border rounded"
               >
-                Close
+                Cancel
               </button>
               <button
                 onClick={handleSubmit}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg"
+                className="px-4 py-2 bg-blue-600 text-white rounded"
               >
                 Send
               </button>
@@ -342,99 +377,9 @@ const handleSubmit = async () => {
           </div>
         </div>
       )}
-      {viewModal && viewReport && (
-  <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-    <div className="bg-white w-full max-w-2xl rounded-2xl shadow-xl p-6">
-
-      {/* HEADER */}
-      <div className="flex justify-between items-center mb-4">
-        <h2 className="text-2xl font-semibold text-gray-800">
-          Project Report Details
-        </h2>
-        <button
-          onClick={closeViewModal}
-          className="text-gray-400 hover:text-gray-600 text-xl"
-        >
-          ×
-        </button>
-      </div>
-
-      {/* CONTENT */}
-      <div className="space-y-4 text-sm text-gray-700">
-
-        <div>
-          <span className="text-gray-500">Project</span>
-          <p className="font-medium">
-            {viewReport.project_name} (#{viewReport.project_id})
-          </p>
-        </div>
-
-        <div>
-          <span className="text-gray-500">Worked By</span>
-          <p className="font-medium">{viewReport.user_name}</p>
-        </div>
-
-        <div>
-          <span className="text-gray-500">Started At</span>
-          <p className="font-medium">
-            {formatDateTime(viewReport.started_at)}
-          </p>
-        </div>
-
-        <div>
-          <span className="text-gray-500">Closed At</span>
-          <p className="font-medium">
-            {formatDateTime(viewReport.closed_at)}
-          </p>
-        </div>
-
-        <div>
-          <span className="text-gray-500">Status</span>
-          <p
-            className={`inline-block px-3 py-1 rounded-full text-xs font-semibold
-              ${
-                viewReport.report_status === "WORKING"
-                  ? "bg-green-100 text-green-700"
-                  : "bg-gray-100 text-gray-700"
-              }`}
-          >
-            {viewReport.report_status}
-          </p>
-        </div>
-
-        <div>
-          <span className="text-gray-500">Start Description</span>
-          <p className="font-medium whitespace-pre-wrap">
-            {viewReport.start_description || "—"}
-          </p>
-        </div>
-
-        <div>
-          <span className="text-gray-500">Close Description</span>
-          <p className="font-medium whitespace-pre-wrap">
-            {viewReport.close_description || "—"}
-          </p>
-        </div>
-
-      </div>
-
-      {/* FOOTER */}
-      <div className="mt-6 flex justify-end">
-        <button
-          onClick={closeViewModal}
-          className="px-5 py-2 rounded-xl bg-gray-200 hover:bg-gray-300"
-        >
-          Close
-        </button>
-      </div>
-
-    </div>
-  </div>
-)}
-
-
     </div>
   );
+
 };
 
 export default Reports;

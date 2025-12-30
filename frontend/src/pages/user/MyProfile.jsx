@@ -1,11 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
 import { FiUser, FiMail, FiPhone, FiBriefcase, FiAward, FiUsers, FiCalendar } from "react-icons/fi";
 import api from "../../utils/RoutingApi";
 
 const MyProfile = () => {
   const [users, setUsers] = useState(null);
-  const { id } = useParams();
 
   const fetchUsers = async () => {
     try {
@@ -27,7 +25,7 @@ const MyProfile = () => {
 
   useEffect(() => {
     fetchUsers();
-  }, [id]);
+  }, []);
 
   if (!users) return <div className="p-10">Loading...</div>;
 

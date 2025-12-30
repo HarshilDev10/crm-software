@@ -1,3 +1,10 @@
+const twilio = require("twilio");
+
+const client = twilio(
+  process.env.TWILIO_ACCOUNT_SID,
+  process.env.TWILIO_AUTH_TOKEN
+);
+
 const express = require('express');
 const cors = require('cors');
 const mysql = require('mysql2');
@@ -555,17 +562,32 @@ app.delete('/admin/contacts/:id',verifyToken,authorize('admin'),(req,res) => {
 //-------------------------
 
 //GET ALL DEPARTMENTS
-app.get("/admins/departments",verifyToken, (req, res) => {
-    const sql = "SELECT * FROM departments";
+app.get("/admins/departments", verifyToken, (req, res) => {
+  const sql = `
+    SELECT 
+      d.department_id,
+      d.name,
+      d.description,
+      d.status,
+      d.created_at,
+      d.updated_at,
+      COUNT(u.id) AS employee_count
+    FROM departments d
+    LEFT JOIN users u 
+      ON u.department = d.department_id
+    GROUP BY d.department_id
+    ORDER BY d.department_id ASC
+  `;
 
-    db.query(sql, (err, result) => {
-        if (err) {
-            console.error("Error loading departments:", err);
-            return res.status(500).json({ error: "Failed to load departments!" });
-        }
-        res.status(200).json(result);
-    });
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.error("Error loading departments:", err);
+      return res.status(500).json({ error: "Failed to load departments!" });
+    }
+    res.status(200).json(result);
+  });
 });
+
 
 //ADD NEW DEPARTMENT
 app.post("/admins/departments",verifyToken,authorize('admin'),(req,res) => {
@@ -633,7 +655,19 @@ app.delete('/admins/departments/:id',verifyToken,authorize('admin'),(req,res) =>
 
 //GET ALL DESIGNATIONS
 app.get("/admins/designations", verifyToken,authorize('admin'),(req, res) => {
-    const sql = "SELECT * FROM designations";
+    const sql = `SELECT 
+    d.id,
+    d.name,
+    d.department_id,
+    d.status,
+    d.created_at,
+    d.updated_at,
+    COUNT(u.id) AS employee_count
+    FROM designations d
+    LEFT JOIN users u
+    ON u.designation = d.id
+    GROUP BY d.id
+    ORDER BY d.id ASC`;
 
     db.query(sql, (err, result) => {
         if (err) {
@@ -839,7 +873,7 @@ app.put("/leads/assign/:id",verifyToken,authorize('admin'),(req,res) => {
 // ---------------------
 // FOLLOW UPS
 // ---------------------
-app.post("/leads/followups", (req, res) => {
+app.post("/leads/followups", verifyToken, (req, res) => {
   const {
     lead_id,
     lead_name,
@@ -852,48 +886,33 @@ app.post("/leads/followups", (req, res) => {
     lead_status,
   } = req.body;
 
-  // 1. Insert follow up
-  const followupSql = `
-    INSERT INTO followups
-    (lead_id, lead_name, company, followup_type, assigned_to, followup_date, next_followup_date, notes, lead_status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  const sql = `
+    CALL sp_create_followup(?,?,?,?,?,?,?,?,?)
   `;
 
   db.query(
-    followupSql,
-    [lead_id, lead_name, company, followup_type, assigned_to, followup_date, next_followup_date, notes, lead_status],
+    sql,
+    [
+      lead_id,
+      lead_name,
+      company,
+      followup_type,
+      assigned_to,
+      followup_date,
+      next_followup_date,
+      notes,
+      lead_status
+    ],
     (err) => {
-      if (err) return res.status(500).json(err);
-
-      const updateLeadSql = `
-        UPDATE leads SET lead_status = ? WHERE id = ?
-      `;
-
-      db.query(updateLeadSql, [lead_status, lead_id], (err2) => {
-        if (err2) return res.status(500).json(err2);
-
-        res.json({ success: true });
-      });
+      if (err) {
+        console.log(err);
+        return res.status(500).json({ error: err.message });
+      }
+      res.json({ success: true });
     }
   );
-  // AUTO CREATE CALENDAR EVENT FOR FOLLOW-UP
-db.query(
-  `
-  INSERT INTO calendar_events
-  (title, start_datetime, end_datetime, event_type, priority, user_id)
-  VALUES (?, ?, ?, ?, ?, ?)
-  `,
-  [
-    `Lead Follow-up`,
-    followup_date,
-    followup_date,
-    'FOLLOWUP',
-    'MEDIUM',
-    assigned_to
-  ]
-);
-
 });
+
 
 //GET ALL FOLLOWUPS
 app.get('/admin/followups',(req,res)=>{
@@ -1113,8 +1132,8 @@ app.get("/tasks/:id", verifyToken,(req, res) => {
 });
 
 //GET TASK BY USERID
-app.get("/tasks/user/:userId", (req, res) => {
-  const { userId } = req.params;
+app.get("/user/tasks", verifyToken, (req, res) => {
+  const userId = req.user.id;
 
   const sql = `
     SELECT *
@@ -1129,9 +1148,10 @@ app.get("/tasks/user/:userId", (req, res) => {
       return res.status(500).json({ error: "Failed to fetch tasks" });
     }
 
-    res.json(results); 
+    res.json(results);
   });
 });
+
 
 
 //ADD NEW TASK
@@ -1455,57 +1475,19 @@ app.get('/leads/:id',verifyToken,(req,res) =>{
 // });
 
 //UPDATING LEAD STATUS
-app.put('/leads/status/:id',verifyToken, (req, res) => {
-    const leadId = req.params.id;
-    const { status } = req.body;
+app.put('/leads/status/:id', verifyToken, (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body;
 
-    if (!status) return res.status(400).json({ error: "Status is required" });
+  const sql = `CALL sp_update_lead_status(?, ?)`;
 
-    // 1. Update Lead Status
-    const updateLeadSql = "UPDATE leads SET lead_status = ?, updated_at = NOW() WHERE id = ?";
-
-    db.query(updateLeadSql, [status, leadId], (err) => {
-        if (err) {
-            console.log("Lead update error:", err);
-            return res.status(500).json({ error: "Failed to update lead status" });
-        }
-
-        // 2. Update Report (latest active one)
-        const findReport = `
-            SELECT id FROM reports 
-            WHERE lead_id = ? 
-            ORDER BY started_at DESC 
-            LIMIT 1
-        `;
-
-        db.query(findReport, [leadId], (err2, result) => {
-            if (err2) {
-                console.log("Report lookup error:", err2);
-                return res.status(500).json({ error: "Report update failed" });
-            }
-
-            if (result.length === 0) {
-                return res.json({ success: true, note: "Lead updated, no report found" });
-            }
-
-            const reportID = result[0].id;
-
-            const updateReportSql = `
-                UPDATE reports 
-                SET lead_status = ? 
-                WHERE id = ?
-            `;
-
-            db.query(updateReportSql, [status, reportID], (err3) => {
-                if (err3) {
-                    console.log("Report update error:", err3);
-                    return res.status(500).json({ error: "Failed to update report status" });
-                }
-
-                res.json({ success: true });
-            });
-        });
-    });
+  db.query(sql, [id, status], (err) => {
+    if (err) {
+      console.log(err);
+      return res.status(500).json({ error: err.message });
+    }
+    res.json({ success: true });
+  });
 });
 
 //GET ACTIVE WORKING LEADS
@@ -1902,57 +1884,55 @@ app.post('/user/projects/start', verifyToken, (req, res) => {
   const userId = req.user.id;
   const { project_id, description } = req.body;
 
-  // Check if already started
-  const checkSql = `
-    SELECT * FROM project_reports
-    WHERE project_id = ? AND end_time IS NULL
-    LIMIT 1
-  `;
-
-  db.query(checkSql, [project_id], (err, rows) => {
-    if (rows.length > 0) {
-      return res.status(400).json({
-        error: 'Project already started. Close it first.'
-      });
-    }
-
-    const insertSql = `
-      INSERT INTO project_reports
-      (project_id, user_id, start_time, start_description, status)
-      VALUES (?, ?, NOW(), ?, 'STARTED')
-    `;
-
-    db.query(insertSql, [project_id, userId, description], () => {
+  db.query(
+    "CALL sp_start_project(?,?,?)",
+    [project_id, userId, description],
+    (err) => {
+      if (err) {
+        return res.status(400).json({ error: err.message });
+      }
       res.json({ success: true });
-    });
-  });
+    }
+  );
 });
+
 
 
 //CLOSE PROJECT
 app.post('/user/projects/close', verifyToken, (req, res) => {
-  const userId = req.user.id;
   const { project_id, description } = req.body;
 
-  const sql = `
-    UPDATE project_reports
-    SET 
-      end_time = NOW(),
-      close_description = ?,
-      status = 'CLOSED'
-    WHERE project_id = ? AND end_time IS NULL
-  `;
+  if (!project_id) {
+    return res.status(400).json({
+      error: "project_id is required"
+    });
+  }
 
-  db.query(sql, [description, project_id], (err, result) => {
-    if (result.affectedRows === 0) {
-      return res.status(400).json({
-        error: 'Project is not started yet.'
+  const sql = `CALL sp_close_project(?, ?)`;
+
+  db.query(sql, [project_id, description || null], (err) => {
+    if (err) {
+      console.error("Project close error:", err);
+
+      // Stored procedure custom errors
+      if (err.sqlState === "45000") {
+        return res.status(400).json({
+          error: err.message
+        });
+      }
+
+      return res.status(500).json({
+        error: "Failed to close project"
       });
     }
 
-    res.json({ success: true });
+    res.json({
+      success: true,
+      message: "Project closed successfully"
+    });
   });
 });
+
 
 
 
@@ -2233,18 +2213,18 @@ cron.schedule("* * * * *", () => {
 // MEETING
 //---------------
 app.post('/meetings', verifyToken, authorize('admin'), (req, res) => {
-  const { title, agenda, meeting_date, duration, meet_link, lead_id, participants } = req.body;
+  const { title, agenda, meeting_date, meet_link, participants } = req.body;
   const createdBy = req.user.id;
 
   const sql = `
     INSERT INTO meetings
-    (title, agenda, meeting_date, duration, lead_id, created_by,meet_link)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    (title, agenda, meeting_date, created_by, meet_link)
+    VALUES (?, ?, ?, ?, ?)
   `;
 
   db.query(
     sql,
-    [title, agenda, meeting_date, duration, lead_id, createdBy, meet_link || null],
+    [title, agenda, meeting_date, createdBy, meet_link || null],
     (err, result) => {
       if (err) {
         console.log(err);
@@ -2253,7 +2233,7 @@ app.post('/meetings', verifyToken, authorize('admin'), (req, res) => {
 
       const meetingId = result.insertId;
 
-      // INSERT PARTICIPANTS
+      /* INSERT PARTICIPANTS */
       if (participants?.length) {
         const values = participants.map(u => [meetingId, u]);
         db.query(
@@ -2262,69 +2242,68 @@ app.post('/meetings', verifyToken, authorize('admin'), (req, res) => {
         );
       }
 
-      // AUTO CALENDAR EVENT
+      /* CALENDAR EVENT (FIXED: NO DURATION) */
       db.query(
         `
         INSERT INTO calendar_events
         (title, start_datetime, end_datetime, event_type, priority, user_id)
-        VALUES (?, ?, DATE_ADD(?, INTERVAL ? MINUTE), 'MEETING', 'MEDIUM', ?)
+        VALUES (?, ?, ?, 'MEETING', 'MEDIUM', ?)
         `,
-        [`Meeting: ${title}`, meeting_date, meeting_date, duration, createdBy]
+        [
+          `Meeting: ${title}`,
+          meeting_date,
+          meeting_date,
+          createdBy
+        ]
       );
 
-      // NOTIFY ALL USERS
-db.query(
-  `
-  INSERT INTO notifications
-  (user_id, title, message, status, reference_type, reference_id)
-  SELECT
-    id,
-    'New Meeting Scheduled',
-    ?,
-    'UNREAD',
-    'MEETING',
-    ?
-  FROM users
-  WHERE role = 'user'
-  `,
-  [
-    `Meeting "${title}" scheduled on ${meeting_date}`,
-    result.insertId
-  ]
-);
-
+      /* NOTIFICATIONS */
+      db.query(
+        `
+        INSERT INTO notifications
+        (user_id, title, message, status, reference_type, reference_id)
+        SELECT
+          id,
+          'New Meeting Scheduled',
+          ?,
+          'UNREAD',
+          'MEETING',
+          ?
+        FROM users
+        WHERE role = 'user'
+        `,
+        [
+          `Meeting "${title}" scheduled on ${meeting_date}`,
+          meetingId
+        ]
+      );
 
       res.json({ success: true });
     }
   );
 });
 
-//FETCH MEETING
-app.get(
-  "/meetings",
-  verifyToken,
-  authorize("admin"),
-  (req, res) => {
-    const sql = `
-      SELECT 
-        m.*,
-        l.name AS lead_name,
-        u.name AS created_by_name
-      FROM meetings m
-      LEFT JOIN leads l ON l.id = m.lead_id
-      LEFT JOIN users u ON u.id = m.created_by
-      ORDER BY m.meeting_date DESC
-    `;
 
-    db.query(sql, (err, result) => {
-      if (err) {
-        console.log(err);
-        return res.status(500).json({ error: "Fetch failed" });
-      }
-      res.json(result);
-    });
-  }
-);
+//FETCH MEETING
+app.get('/meetings', verifyToken, authorize('admin'), (req, res) => {
+  const sql = `
+    SELECT 
+      m.*,
+      u.name AS created_by_name
+    FROM meetings m
+    LEFT JOIN users u ON u.id = m.created_by
+    ORDER BY m.meeting_date DESC
+  `;
+
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.log(err);
+      return res.status(500).json({ error: "Fetch failed" });
+    }
+    res.json(result);
+  });
+});
+
 
 
 //FETCH MY MEETING(USER)
@@ -2339,7 +2318,6 @@ app.get(
         title,
         agenda,
         meeting_date,
-        duration,
         meet_link,
         created_at
       FROM meetings
@@ -2398,6 +2376,84 @@ app.put(
   }
 );
 
+//--------------------
+// FOLLOW UPS
+//--------------------
+
+app.get('/user/followups', verifyToken, (req, res) => {
+  const userId = req.user.id;
+
+  const sql = `
+    SELECT *
+    FROM followups
+    WHERE assigned_to = ?
+    ORDER BY followup_date ASC
+  `;
+
+  db.query(sql, [userId], (err, result) => {
+    if (err) {
+      console.log("Error fetching followups:", err);
+      return res.status(500).json({
+        error: "Error fetching followups",
+        success: false,
+      });
+    }
+
+    res.json(result);
+  });
+});
+
+
+//TWILIO CALL
+
+// app.post("/crm/call/start", verifyToken, async (req, res) => {
+//   try {
+//     const agentId = req.user.id;
+//     const { leadId } = req.body;
+
+//     // 1️⃣ Get lead phone (customer)
+//     const [leadRows] = await db
+//       .promise()
+//       .query("SELECT phone FROM leads WHERE id = ?", [leadId]);
+
+//     if (!leadRows.length) {
+//       return res.status(404).json({ error: "Lead not found" });
+//     }
+
+//     const customerNumber = leadRows[0].phone;
+
+//     // 2️⃣ Agent phone (from env for now)
+//     const agentPhone = process.env.AGENT_PHONE;
+
+//     if (!agentPhone) {
+//       return res.status(400).json({ error: "Agent phone not configured" });
+//     }
+
+//     // 3️⃣ Start Twilio call
+//     const call = await client.calls.create({
+//       twiml: `
+//         <Response>
+//           <Dial>${customerNumber}</Dial>
+//         </Response>
+//       `,
+//       to: agentPhone,
+//       from: process.env.TWILIO_PHONE_NUMBER,
+//       statusCallback: "https://overflowable-ryan-untenuous.ngrok-free.dev",
+//       statusCallbackEvent: ["initiated", "answered", "completed"]
+//     });
+
+//     // 4️⃣ Log call
+//     await db.promise().query(
+//       "INSERT INTO calls (agent_id, customer_number, call_sid, status) VALUES (?,?,?,?)",
+//       [agentId, customerNumber, call.sid, "INITIATED"]
+//     );
+
+//     res.json({ success: true });
+//   } catch (err) {
+//     console.error("Call error:", err);
+//     res.status(500).json({ error: "Call failed" });
+//   }
+// });
 
 
 

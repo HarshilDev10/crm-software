@@ -32,10 +32,16 @@ const openEditModal = (task) => {
 
 const isOverdue = (dueDate) => {
   if (!dueDate) return false;
+
   const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
   const taskDate = new Date(dueDate);
+  taskDate.setHours(0, 0, 0, 0);
+
   return taskDate < today;
 };
+
 
 //To Do Pagination
 const items_per_page = 3;
@@ -290,10 +296,12 @@ const paginatedCompleted = completedTaskData.slice(startIndexCompleted, endIndex
         <h1 className="text-4xl font-bold text-gray-800">Tasks</h1>
         <p className="text-gray-500">Manage and track your tasks efficiently.</p>
       </div>
+    </div>
 
-      <button
+    <div className="">
+            <button
         onClick={() => setModal(true)}
-        className="px-5 py-2 bg-blue-100 text-blue-600 rounded-xl shadow-md hover:bg-blue-600 hover:text-white hover:cursor-pointer transition flex items-center gap-2"
+        className="px-5 py-2 mb-10 bg-blue-100 text-blue-600 rounded-xl shadow-md hover:bg-blue-600 hover:text-white hover:cursor-pointer transition flex items-center gap-2"
       >
         + Add Task
       </button>
@@ -310,7 +318,7 @@ const paginatedCompleted = completedTaskData.slice(startIndexCompleted, endIndex
 
     {/* STATS CARDS */}
 {/* STATS CARDS */}
-<div className="grid grid-cols-4 gap-6 mb-10">
+<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
 
   {/* TOTAL TASKS */}
   <div className="bg-white p-6 rounded-2xl shadow hover:shadow-lg transition group border border-gray-200">
@@ -368,7 +376,7 @@ const paginatedCompleted = completedTaskData.slice(startIndexCompleted, endIndex
 
 
     {/* TASK BOARD */}
-    <div className="grid grid-cols-3 gap-6">
+    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
 
       {/* TO DO */}
       <div className="bg-gray-100 p-5 rounded-xl shadow-sm ">

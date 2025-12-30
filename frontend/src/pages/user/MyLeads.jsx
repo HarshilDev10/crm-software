@@ -3,6 +3,7 @@ import { FiEdit, FiTrash, FiSearch, FiFilter, FiPlus, FiEye } from "react-icons/
 import { useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../../utils/RoutingApi";
+import axios from "axios";
 
 
 const MyLeads = () => {
@@ -17,7 +18,12 @@ const [statusValue,setStatusValue] = useState("");
 const [activeLeads, setActiveLeads] = useState([]);
 const [followModal,setFollowModal] = useState(false);
 const [selectedLead,setSelectedLead] = useState(null);
-
+//Twilio Call
+// const startCall = async (leadId) => {
+//   await api.post("/crm/call/start", {
+//     leadId
+//   });
+// };
 
 const fetchActiveReports = async () => {
   const res = await api.get("/reports/active");
@@ -33,6 +39,26 @@ const fetchActiveReports = async () => {
   } catch (err) {
     console.log(err);
     toast.error("Failed to fetch lead details!");
+  }
+};
+
+const handleCall = async (phone) => {
+  if (!phone) {
+    toast.error("Phone number not available");
+    return;
+  }
+
+  try {
+    await axios.post(
+      "http://localhost:5000/api/voiso/call",
+      { phone },
+      { withCredentials: true }
+    );
+
+    toast.success("Call initiated successfully");
+  } catch (err) {
+    console.error(err);
+    toast.error("Failed to initiate call");
   }
 };
 
@@ -213,114 +239,131 @@ const handleSaveFollowUp = async (e) => {
       </div>
 
       {/* TABLE CARD */}
-      <div className="mt-10 bg-white rounded-3xl shadow-xl border border-gray-200 overflow-hidden">
+      <div className="mt-6 bg-white rounded-2xl shadow-xl border border-gray-200">
 
-        <table className="w-full">
-          <thead className="bg-gray-100 text-gray-700 text-sm">
-            <tr className="text-center">
-              <th className="p-4 font-semibold">Lead ID</th>
-              <th className="p-4 font-semibold">Name</th>
-              <th className="p-4 font-semibold">Company</th>
-              <th className="p-4 font-semibold">Description</th>
-              <th className="p-4 font-semibold">Email</th>
-              <th className="p-4 font-semibold">Phone</th>
-              <th className="p-4 font-semibold">Status</th>
-              <th className="p-4 font-semibold">Source</th>
-              <th className="p-4 font-semibold">Priority</th>
-              <th className="p-4 text-center font-semibold">Actions</th>
-              <th className="p-4 text-center font-semibold">View</th>
+  {/* 👉 Enables horizontal scroll only when needed */}
+  <div className="w-full overflow-x-auto">
+    <table className="min-w-[1100px] w-full border-collapse">
 
-            </tr>
-          </thead>
+      {/* TABLE HEAD */}
+      <thead className="bg-gray-100 text-gray-700 text-sm">
+        <tr className="text-center whitespace-nowrap">
+          <th className="p-3 font-semibold">Lead ID</th>
+          <th className="p-3 font-semibold">Name</th>
+          <th className="p-3 font-semibold hidden md:table-cell">Company</th>
+          <th className="p-3 font-semibold hidden lg:table-cell">Description</th>
+          <th className="p-3 font-semibold hidden lg:table-cell">Email</th>
+          <th className="p-3 font-semibold">Phone</th>
+          <th className="p-3 font-semibold">Status</th>
+          <th className="p-3 font-semibold hidden md:table-cell">Source</th>
+          <th className="p-3 font-semibold">Priority</th>
+          <th className="p-3 font-semibold">Actions</th>
+          <th className="p-3 font-semibold">View</th>
+        </tr>
+      </thead>
 
-          <tbody>
-            {filteredLeads.map((item, index) => (
-              <tr
-  key={item.id}
-  className={`
-    transition text-sm text-center
-    ${activeLeads.includes(item.id) ? "bg-blue-100 animate-pulse" 
-    : index % 2 === 0 ? "bg-white" : "bg-gray-100"}
-    hover:bg-gray-100
-  `}
->
+      {/* TABLE BODY */}
+      <tbody>
+        {filteredLeads.map((item, index) => (
+          <tr
+            key={item.id}
+            className={`text-sm text-center transition
+              ${activeLeads.includes(item.id)
+                ? "bg-blue-100 animate-pulse"
+                : index % 2 === 0
+                ? "bg-white"
+                : "bg-gray-100"}
+              hover:bg-gray-100`}
+          >
+            <td className="p-3">{item.id}</td>
 
+            <td className="p-3 font-medium">{item.name}</td>
 
-                <td className="p-4">{item.id}</td>
-                <td className="p-4 font-medium text-gray-800">{item.name}</td>
-                <td className="p-4 font-medium text-gray-800">{item.company}</td>
-<td className="p-4 font-medium text-gray-800 max-w-[220px] truncate">
-  {item.description}
-</td>
-                <td className="p-4">{item.email}</td>
-                <td className="p-4">{item.phone}</td>
-                {/* STATUS BADGE */}
-                <td className="p-4 flex gap-3 justify-center">
-                  <span
-                    className={`px-3 py-1 rounded-full text-xs font-medium 
-                      ${
-                        item.lead_status === "CONVERTED"
-                          ? "bg-green-100 text-green-700"
-                          : item.lead_status === "LOST"
-                          ? "bg-red-100 text-red-700"
-                          : item.lead_status === "IN_PROGRESS"
-                          ? "bg-yellow-100 text-yellow-700"
-                          : "bg-blue-100 text-blue-700"
-                      }`}
-                  >
-                    {item.lead_status}
-                  </span>
-                  {/* {
-  item.lead_status !== "CONVERTED" && item.lead_status !== "LOST"
-    ? <button onClick={()=>openStatusModal(item)}><FiEdit className="text-blue-700 hover:cursor-pointer"/></button>
-    : <span></span>
-} */}
+            <td className="p-3 font-medium hidden md:table-cell">
+              {item.company}
+            </td>
 
-                  
-                </td>
+            <td className="p-3 max-w-[220px] truncate hidden lg:table-cell">
+              {item.description}
+            </td>
 
-                <td className="p-4">{item.lead_source}</td>
+            <td className="p-3 hidden lg:table-cell">
+              {item.email}
+            </td>
 
-                
+            <td className="p-3">{item.phone}</td>
 
-                {/* PRIORITY BADGE */}
-                <td className="p-4">
-                  <span
-                    className={`px-3 py-1 rounded-full text-xs font-medium ${
-                      item.priority === "URGENT"
-                        ? "bg-red-200 text-red-800 blink"
-                        : item.priority === "HIGH"
-                        ? "bg-red-100 text-red-700"
-                        : item.priority === "MEDIUM"
-                        ? "bg-yellow-100 text-yellow-700"
-                        : "bg-gray-200 text-gray-700"
-                    }`}
-                  >
-                    {item.priority}
-                  </span>
-                </td>
-                
-                
-                <td className="px-8 py-1 flex gap-2">
-                    <button className="text-blue-600 bg-blue-100 rounded-lg p-2" onClick={()=>openFollowModal(item)}>
+            {/* STATUS */}
+            <td className="p-3">
+              <span
+                className={`px-3 py-1 rounded-full text-xs font-medium
+                  ${
+                    item.lead_status === "CONVERTED"
+                      ? "bg-green-100 text-green-700"
+                      : item.lead_status === "LOST"
+                      ? "bg-red-100 text-red-700"
+                      : item.lead_status === "IN_PROGRESS"
+                      ? "bg-yellow-100 text-yellow-700"
+                      : "bg-blue-100 text-blue-700"
+                  }`}
+              >
+                {item.lead_status}
+              </span>
+            </td>
+
+            <td className="p-3 hidden md:table-cell">
+              {item.lead_source}
+            </td>
+
+            {/* PRIORITY */}
+            <td className="p-3">
+              <span
+                className={`px-3 py-1 rounded-full text-xs font-medium
+                  ${
+                    item.priority === "URGENT"
+                      ? "bg-red-200 text-red-800"
+                      : item.priority === "HIGH"
+                      ? "bg-red-100 text-red-700"
+                      : item.priority === "MEDIUM"
+                      ? "bg-yellow-100 text-yellow-700"
+                      : "bg-gray-200 text-gray-700"
+                  }`}
+              >
+                {item.priority}
+              </span>
+            </td>
+
+            {/* ACTIONS */}
+            <td className="p-3">
+              <div className="flex flex-col sm:flex-row gap-2 justify-center">
+                <button
+                  className="px-3 py-1 rounded-lg bg-blue-100 text-blue-700"
+                  onClick={() => openFollowModal(item)}
+                >
                   Follow Up
                 </button>
-                <button className="text-green-600 bg-green-100 rounded-lg p-2">
-                  Call Now
+                <button
+                  className="px-3 py-1 rounded-lg bg-green-100 text-green-700 hover:bg-green-600 hover:text-white"
+                  onClick={() => window.location.href = `tel:${item.phone}`}
+                >
+                  Call
                 </button>
+              </div>
+            </td>
 
-</td>
-<td>
-    <button onClick={()=>handleView(item.id)}>
-      <FiEye size={22} className="text-blue-600"></FiEye>
-    </button>
-</td>
+            {/* VIEW */}
+            <td className="p-3">
+              <button onClick={() => handleView(item.id)}>
+                <FiEye size={20} className="text-blue-600" />
+              </button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</div>
 
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
 
 {viewModal && selectedLead && (
   <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">

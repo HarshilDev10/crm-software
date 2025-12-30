@@ -95,7 +95,7 @@ const submitProjectAction = async () => {
     <div className="p-8 w-full bg-gray-50">
 
       {/* HEADER */}
-      <div className="mb-8 flex justify-between">
+<div className="mb-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
         <h1 className="text-4xl font-bold text-gray-900">My Projects</h1>
         <p className="text-gray-500 mt-1">
@@ -105,7 +105,7 @@ const submitProjectAction = async () => {
         <div className="flex gap-3 mb-6">
   <button
     onClick={() => setWorkFilter("all")}
-    className={`px-4 py-2 rounded-lg text-sm
+    className={`px-4 py-2 rounded-lg text-sm 
       ${workFilter === "all"
         ? "bg-blue-600 text-white"
         : "bg-gray-200 text-gray-700 hover:bg-gray-300"}`}

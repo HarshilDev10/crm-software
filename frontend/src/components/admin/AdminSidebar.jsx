@@ -74,7 +74,7 @@ const AdminSidebar = () => {
         </div>
 
         {/* MENU */}
-        <div className="flex-1 px-3 py-5 space-y-1 overflow-y-auto">
+        <div className="flex-1 px-3 py-5 space-y-1">
           {menu.map((item, index) => {
             const active = location.pathname === item.path;
 
