@@ -3,7 +3,6 @@ import { FiEdit, FiTrash, FiSearch, FiFilter, FiPlus, FiEye } from "react-icons/
 import { useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../../utils/RoutingApi";
-import axios from "axios";
 
 
 const MyLeads = () => {
@@ -18,12 +17,22 @@ const [statusValue,setStatusValue] = useState("");
 const [activeLeads, setActiveLeads] = useState([]);
 const [followModal,setFollowModal] = useState(false);
 const [selectedLead,setSelectedLead] = useState(null);
-//Twilio Call
-// const startCall = async (leadId) => {
-//   await api.post("/crm/call/start", {
-//     leadId
-//   });
-// };
+
+const sendSms = async (phone) => {
+  try {
+    const res = await api.post("/sms/send", {
+      phone: phone,
+      message: "Hello Harshil Patel!, thanks for showing interest in Script India. Our team will get in touch with you shortly."
+    });
+
+    toast.success("SMS sent successfully");
+    console.log("SMS RESPONSE:", res.data);
+
+  } catch (err) {
+    console.error("SMS ERROR:", err.response?.data || err.message);
+    toast.error("Failed to send SMS");
+  }
+};
 
 const fetchActiveReports = async () => {
   const res = await api.get("/reports/active");
@@ -42,31 +51,7 @@ const fetchActiveReports = async () => {
   }
 };
 
-const handleCall = async (phone) => {
-  if (!phone) {
-    toast.error("Phone number not available");
-    return;
-  }
 
-  try {
-    await axios.post(
-      "http://localhost:5000/api/voiso/call",
-      { phone },
-      { withCredentials: true }
-    );
-
-    toast.success("Call initiated successfully");
-  } catch (err) {
-    console.error(err);
-    toast.error("Failed to initiate call");
-  }
-};
-
-const openStatusModal = (lead) => {
-  setSelectedLead(lead);
-  setStatusValue(lead.lead_status); 
-  setStatusModal(true);
-};
 
 const updateLeadStatus = async () => {
   try {
@@ -84,6 +69,23 @@ const updateLeadStatus = async () => {
     toast.error("Failed to update status");
   }
 };
+
+const startCall = async (agentPhone, customerPhone) => {
+  try {
+    const res = await api.post("/calls/start", {
+      agentPhone,
+      customerPhone
+    });
+
+    console.log("CALL STARTED:", res.data);
+    toast.success("Calling started");
+
+  } catch (err) {
+    console.error("CALL ERROR:", err.response?.data || err.message);
+    toast.error("Call failed");
+  }
+};
+
 
 
 const formatDate = (dateString) => {
@@ -131,7 +133,6 @@ const handleFollowUpChange = (e) => {
   }));
 };
 
-
 const openFollowModal = (lead) => {
   setSelectedLead(lead);
 
@@ -173,7 +174,6 @@ const handleSaveFollowUp = async (e) => {
   }
 };
 
-
   useEffect(() => {
     fetchLeads();
     fetchActiveReports();
@@ -181,7 +181,7 @@ const handleSaveFollowUp = async (e) => {
 
 
   return (
-    <div className="p-8 w-full bg-gray-50">
+    <div className=" w-full bg-gray-50">
 
       {/* TITLE */}
       <div className="mb-8">
@@ -242,7 +242,7 @@ const handleSaveFollowUp = async (e) => {
       <div className="mt-6 bg-white rounded-2xl shadow-xl border border-gray-200">
 
   {/* 👉 Enables horizontal scroll only when needed */}
-  <div className="w-full overflow-x-auto">
+  <div className="w-full overflow-x-auto ">
     <table className="min-w-[1100px] w-full border-collapse">
 
       {/* TABLE HEAD */}
@@ -263,11 +263,11 @@ const handleSaveFollowUp = async (e) => {
       </thead>
 
       {/* TABLE BODY */}
-      <tbody>
+      <tbody >
         {filteredLeads.map((item, index) => (
           <tr
             key={item.id}
-            className={`text-sm text-center transition
+            className={`text-xs text-center transition
               ${activeLeads.includes(item.id)
                 ? "bg-blue-100 animate-pulse"
                 : index % 2 === 0
@@ -344,9 +344,15 @@ const handleSaveFollowUp = async (e) => {
                 </button>
                 <button
                   className="px-3 py-1 rounded-lg bg-green-100 text-green-700 hover:bg-green-600 hover:text-white"
-                  onClick={() => window.location.href = `tel:${item.phone}`}
+                  onClick={() => startCall(item.phone)}
                 >
-                  Call
+                  Call Now
+                </button>
+                <button
+                  className="px-3 py-1 rounded-lg bg-purple-100 text-purple-700 hover:bg-purple-600 hover:text-white"
+                  onClick={() => sendSms(item.phone)}
+                >
+                  Text
                 </button>
               </div>
             </td>

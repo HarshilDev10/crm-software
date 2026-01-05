@@ -480,6 +480,7 @@ const paginatedCompleted = completedTaskData.slice(startIndexCompleted, endIndex
       </div>
 
       {/* IN PROGRESS */}
+      
       <div className="bg-gray-100 p-5 rounded-xl shadow-sm">
         <h3 className="font-semibold mb-4 text-gray-700">In Progress ({inProgressData.length})</h3>
 

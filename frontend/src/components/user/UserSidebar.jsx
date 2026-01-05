@@ -9,23 +9,27 @@ import {
   RiBriefcaseFill,
   RiRepeatFill,
   RiCalendar2Fill,
-  RiLogoutBoxRFill
+  RiLogoutBoxRFill,
+  RiPhoneFill,
+  RiMessage2Fill
 } from "react-icons/ri";
 
 import logo from "../../assets/logo.png";
 
 const UserSidebar = () => {
-  const { id } = useParams();
   const location = useLocation();
   const [open, setOpen] = useState(false);
 
   const menu = [
-    { name: "Profile", path: `/user/profile/${id}`, icon: <RiUser3Fill /> },
-    { name: "My Leads", path: `/user/leads/${id}`, icon: <RiGroupFill /> },
-    { name: "My Tasks", path: `/user/tasks/${id}`, icon: <RiTaskFill /> },
-    { name: "My Projects", path: `/user/projects/${id}`, icon: <RiBriefcaseFill /> },
-    { name: "My FollowUps", path: `/user/followups/${id}`, icon: <RiRepeatFill /> },
+    { name: "Profile", path: `/user/profile`, icon: <RiUser3Fill /> },
+    { name: "My Leads", path: `/user/leads`, icon: <RiGroupFill /> },
+    { name: "My Tasks", path: `/user/tasks`, icon: <RiTaskFill /> },
+    { name: "My Projects", path: `/user/projects`, icon: <RiBriefcaseFill /> },
+    { name: "My FollowUps", path: `/user/followups`, icon: <RiRepeatFill /> },
     { name: "My Meetings", path: `/user/meetings`, icon: <RiCalendar2Fill /> },
+    { name: "My Calendar", path: `/user/calendar`, icon: <RiCalendar2Fill /> },
+    { name: "Call History", path: `/user/callhistory`, icon: <RiPhoneFill /> },
+    { name: "SMS Logs", path: `/user/smslogs`, icon: <RiMessage2Fill /> },
     { name: "Logout", path: `/logout`, icon: <RiLogoutBoxRFill /> },
   ];
 

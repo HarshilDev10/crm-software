@@ -88,7 +88,7 @@ const MyMeetings = () => {
                 href={m.meet_link}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-sm text-blue-600 hover:underline"
+                className="text-sm px-2 py-2 rounded-lg text-blue-600 hover:underline"
               >
                 Join Meet
               </a>
@@ -159,7 +159,7 @@ const MyMeetings = () => {
                       href={m.meet_link}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-blue-600 hover:underline"
+                      className="text-blue-600 rounded-lg bg-blue-100 px-2 py-1 hover:underline"
                     >
                       Join
                     </a>

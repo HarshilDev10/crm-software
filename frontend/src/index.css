@@ -27,3 +27,22 @@
   scrollbar-width: none;     /* Firefox */
 }
 
+.date-icon-only {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* Hide text field */
+.date-icon-only::-webkit-datetime-edit {
+  display: none;
+}
+
+/* Keep calendar icon visible */
+.date-icon-only::-webkit-calendar-picker-indicator {
+  opacity: 1;
+  cursor: pointer;
+}

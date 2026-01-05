@@ -153,7 +153,7 @@ const handleAssign = async() => {
       </div>
 
       {/* ================= DESKTOP TABLE ================= */}
-      <div className="hidden lg:block bg-white rounded-2xl shadow border overflow-x-auto">
+      <div className="hidden lg:block bg-white rounded-2xl shadow-lg overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-gray-100 text-gray-700">
             <tr className="text-center">

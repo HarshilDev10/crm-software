@@ -239,7 +239,7 @@ const handleSubmit = async () => {
       </div>
 
       {/* ================= DESKTOP TABLE ================= */}
-      <div className="hidden lg:block bg-white rounded-xl shadow border overflow-x-auto">
+      <div className="hidden lg:block bg-white rounded-xl shadow-lg overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-gray-100">
             <tr className="text-center">
@@ -254,7 +254,7 @@ const handleSubmit = async () => {
           </thead>
           <tbody>
             {paginatedReports.map((item) => (
-              <tr key={item.report_id} className="text-center hover:bg-gray-50">
+              <tr key={item.report_id} className="text-center hover:bg-gray-50 text-xs">
                 <td className="p-4">{item.report_id}</td>
                 <td className="p-4">
                   {item.project_name} ({item.project_id})
@@ -277,7 +277,7 @@ const handleSubmit = async () => {
                         setForm({ title: item.project_name, message: "" });
                         setModal(true);
                       }}
-                      className="bg-blue-100 text-blue-600 px-3 py-1 rounded"
+                      className="bg-blue-100 text-blue-600 px-2 py-1 rounded"
                     >
                       Request Update
                     </button>
@@ -290,7 +290,7 @@ const handleSubmit = async () => {
       </div>
 
       {/* PAGINATION */}
-      <div className="flex justify-center gap-4 mt-6">
+      <div className="flex justify-center items-center gap-4 mt-6">
         <button
           disabled={currentPage === 1}
           onClick={() => setCurrentPage((p) => p - 1)}

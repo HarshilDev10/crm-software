@@ -1,9 +1,19 @@
-const twilio = require("twilio");
+require("dotenv").config();
+const twilio = require("twilio")
 
 const client = twilio(
   process.env.TWILIO_ACCOUNT_SID,
   process.env.TWILIO_AUTH_TOKEN
 );
+console.log("TWILIO SID:", process.env.TWILIO_ACCOUNT_SID);
+console.log("TWILIO NUMBER:", process.env.TWILIO_NUMBER);
+
+
+console.log("TWILIO SID:", process.env.TWILIO_ACCOUNT_SID);
+console.log("TWILIO TOKEN LOADED:", !!process.env.TWILIO_AUTH_TOKEN);
+console.log("TWILIO NUMBER:", process.env.TWILIO_NUMBER);
+
+
 
 const express = require('express');
 const cors = require('cors');
@@ -16,6 +26,8 @@ const cookieParser = require('cookie-parser')
 const saltRounds = 10;
 const secretkey = 'HARSHIL10'
 
+
+
 const app = express();
 app.use(cors({
   origin:'http://localhost:5173',
@@ -27,7 +39,8 @@ app.use(cookieParser())
 
 //MY SQL CONNECTION
 
-const db = mysql.createConnection({
+const db = mysql.createPool({
+  connectionLimit:10,
     host:"localhost",
     user:"root",
     password:"Harshil@10",
@@ -35,13 +48,8 @@ const db = mysql.createConnection({
     port:3306
 })
 
-db.connect((err) => {
-    if(err){
-        console.log('MySQL Connection Error : ',err)
-        return;
-    }
-    console.log('MySQL Connected!')
-})
+
+
 
 //REGISTER USERS
 app.post("/register",async (req, res) => {
@@ -150,6 +158,119 @@ const verifyToken = (req, res, next) => {
   }
 };
 
+
+/* ================= LIVE SMS ROUTE ================= */
+app.post("/sms/send", async (req, res) => {
+  console.log(req.body)
+  try {
+    const { phone, message } = req.body;
+
+
+    if (!phone || !message) {
+      return res.status(400).json({ error: "phone and message required" });
+    }
+
+    const to = phone.startsWith("+") ? phone : `+${phone}`;
+
+    const sms = await client.messages.create({
+      to,
+      from: process.env.TWILIO_NUMBER,
+      body: message
+    });
+
+    res.json({ success: true, sid: sms.sid });
+  } catch (err) {
+    console.error("❌ SMS ERROR:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+
+
+
+
+app.post("/calls/start", async (req, res) => {
+  try {
+    const { agentPhone, customerPhone } = req.body;
+
+    if (!agentPhone || !customerPhone) {
+      return res.status(400).json({
+        error: "agentPhone and customerPhone are required"
+      });
+    }
+
+    const agent = agentPhone.startsWith("+")
+      ? agentPhone
+      : `+${agentPhone}`;
+
+    const customer = customerPhone.startsWith("+")
+      ? customerPhone
+      : `+${customerPhone}`;
+
+    console.log("📞 CALL START");
+    console.log("AGENT:", agent);
+    console.log("CUSTOMER:", customer);
+
+    const call = await client.calls.create({
+      to: agent,                       // agent phone rings
+      from: process.env.TWILIO_NUMBER, // your Twilio number
+      url: `${process.env.BASE_URL}/calls/connect?to=${customer}`
+    });
+
+    console.log("✅ CALL SID:", call.sid);
+
+    res.json({
+      success: true,
+      sid: call.sid,
+      status: call.status
+    });
+
+  } catch (err) {
+    console.error("❌ CALL ERROR:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/calls/connect", (req, res) => {
+  const VoiceResponse = require("twilio").twiml.VoiceResponse;
+  const response = new VoiceResponse();
+
+  const to = req.query.to;
+
+  if (!to) {
+    response.say("Invalid destination number");
+  } else {
+    response.dial(to);
+  }
+
+  res.type("text/xml");
+  res.send(response.toString());
+});
+
+
+app.post("/calls/status", async (req, res) => {
+  const { CallSid, CallStatus, CallDuration } = req.body;
+
+  await db.query(
+    `UPDATE call_logs
+     SET status=?, duration=?
+     WHERE call_sid=?`,
+    [CallStatus, CallDuration || 0, CallSid]
+  );
+
+  res.sendStatus(200);
+});
+
+app.get("/calls/history", verifyToken, async (req, res) => {
+  const [rows] = await db.query(
+    `SELECT * FROM call_logs
+     WHERE user_id=?
+     ORDER BY created_at DESC`,
+    [req.user.id]
+  );
+
+  res.json(rows);
+});
 //LOGOUT 
 app.post("/logout", (req, res) => {
   res.clearCookie("token", {
@@ -1156,13 +1277,13 @@ app.get("/user/tasks", verifyToken, (req, res) => {
 
 //ADD NEW TASK
 app.post('/tasks/add', verifyToken, authorize('admin'), (req, res) => {
-  const userId = req.user.id; // ✅ FIXED
+  const userId = req.user.id; // admin creating the task
 
   const {
     title,
     description,
-    status,
-    priority,
+    status = 'PENDING',
+    priority = 'MEDIUM',
     due_date,
     assigned_to
   } = req.body;
@@ -1182,44 +1303,47 @@ app.post('/tasks/add', verifyToken, authorize('admin'), (req, res) => {
     [title, description, status, priority, due_date, assigned_to || null],
     (err, result) => {
       if (err) {
-        console.log("Error adding task:", err);
+        console.error("Error adding task:", err);
         return res.status(500).json({ error: "Error adding task" });
       }
 
       const taskId = result.insertId;
 
-      // ✅ CREATE CALENDAR EVENT (SAFE)
+      /* ================== CALENDAR ENTRY ================== */
+
       const calendarSql = `
         INSERT INTO calendar_events
-        (title, start_datetime, end_datetime, event_type, priority, user_id)
-        VALUES (?, ?, ?, ?, ?, ?)
+        (title, start_datetime, end_datetime, event_type, priority, user_id, reference_id, reference_type)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `;
 
-      db.query(
-        calendarSql,
-        [
-          `Task: ${title}`,
-          due_date,
-          due_date,
-          'TASK',
-          priority || 'MEDIUM',
-          assigned_to || userId // ✅ assign to user if selected
-        ],
-        (calErr) => {
-          if (calErr) {
-            console.log("Calendar insert error:", calErr);
-          }
-        }
-      );
+      const calendarValues = [
+        `Task: ${title}`,       // title
+        due_date,               // start_datetime
+        null,                   // end_datetime
+        'task',                 // event_type
+        priority,               // priority
+        assigned_to || userId,  // calendar owner
+        taskId,                 // reference_id
+        'tasks'                 // reference_type
+      ];
 
-      res.json({
-        success: true,
-        message: "Task added successfully",
-        taskId
+      db.query(calendarSql, calendarValues, (calErr) => {
+        if (calErr) {
+          console.error("Calendar insert failed:", calErr);
+          // Task exists but calendar failed — still return success
+        }
+
+        return res.json({
+          success: true,
+          message: "Task added successfully",
+          taskId
+        });
       });
     }
   );
 });
+
 
 
 //EDIT TASK 
@@ -1275,47 +1399,79 @@ app.put("/tasks/edit/:id",verifyToken,authorize('admin'), (req, res) => {
   // UPDATE TASK CALENDAR EVENT
 const updateCalendarSql = `
   UPDATE calendar_events
-  SET start_datetime = ?, end_datetime = ?
-  WHERE user_id = ? AND title = ?
+  SET 
+    title = ?,
+    end_datetime = ?,
+    priority = ?,
+    status = ?
+  WHERE source_table = 'tasks'
+    AND reference_id = ?
 `;
 
 db.query(updateCalendarSql, [
+  `Task: ${title}`,
   due_date,
-  due_date,
-  userId,
-  `Task: ${title}`
+  priority,
+  status,
+  id
 ]);
 
 });
 
 
 // DELETE TASK BY ID
-app.delete("/tasks/delete/:id",verifyToken,authorize('admin'), (req, res) => {
+app.delete(
+  "/tasks/delete/:id",
+  verifyToken,
+  authorize("admin"),
+  (req, res) => {
     const { id } = req.params;
 
-    const sql = "DELETE FROM tasks WHERE id = ?";
+    // 1️⃣ Delete related calendar events
+    const deleteCalendarSql = `
+      DELETE FROM calendar_events
+      WHERE reference_type = 'tasks'
+      AND reference_id = ?
+    `;
 
-    db.query(sql, [id], (err, result) => {
-        if (err) {
-            console.log("Delete Error:", err);
-            return res.status(500).json({ error: "Failed to delete task!" });
+    db.query(deleteCalendarSql, [id], (calErr) => {
+      if (calErr) {
+        console.error("Error deleting calendar event:", calErr);
+        return res.status(500).json({
+          success: false,
+          error: "Failed to delete calendar events",
+        });
+      }
+
+      // 2️⃣ Delete task
+      const deleteTaskSql = "DELETE FROM tasks WHERE id = ?";
+
+      db.query(deleteTaskSql, [id], (taskErr, result) => {
+        if (taskErr) {
+          console.error("Error deleting task:", taskErr);
+          return res.status(500).json({
+            success: false,
+            error: "Failed to delete task",
+          });
         }
 
         if (result.affectedRows === 0) {
-            return res.status(404).json({ error: "Task not found!" });
+          return res.status(404).json({
+            success: false,
+            error: "Task not found",
+          });
         }
 
-        res.json({ message: "Task deleted successfully!" });
+        // 3️⃣ Success response
+        res.json({
+          success: true,
+          message: "Task and related calendar events deleted successfully",
+        });
+      });
     });
-
-    // DELETE TASK CALENDAR EVENT
-db.query(
-  `DELETE FROM calendar_events WHERE user_id = ? AND event_type = 'TASK'`,
-  [req.user.id]
+  }
 );
 
-
-});
 
 //------------------------
 // USER DASHBOARD
@@ -1758,12 +1914,12 @@ app.get("/notifications/user/:id",verifyToken,(req,res)=>{
 
 
 //MAIL COUNT
-app.get('/mails/:id',verifyToken,(req,res) => {
-    const {id} = req.params;
+app.get('/mails',verifyToken,(req,res) => {
+  const userId = req.user.id;
 
     const sql = "SELECT COUNT(*) AS total FROM notifications WHERE user_id = ? AND status = 'UNREAD'"
 
-    db.query(sql,[id],(err,result) => {
+    db.query(sql,[userId],(err,result) => {
         if(err){
             console.log(err)
             return res.status(500).json({error:'Error getting message count!'})
@@ -1953,33 +2109,98 @@ app.get('/admin/users',verifyToken,(req,res) => {
 // CALENDAR
 //-----------------
 
-// GET LOGGED-IN USER CALENDAR EVENTS
+app.get("/admin/calendar/events", verifyToken, (req, res) => {
+  const userId = req.user.id;
+
+  const sql = `
+    SELECT 
+  c.id,
+  c.title,
+  c.user_id,
+  u.name AS user_name,
+  u.email,
+  c.event_type,
+  c.end_datetime
+FROM calendar_events c
+JOIN users u ON c.user_id = u.id
+ORDER BY c.end_datetime ASC;
+
+  `;
+
+  db.query(sql, [userId], (err, results) => {
+    if (err) {
+      console.error("Calendar fetch error:", err);
+      return res.status(500).json({ error: "Failed to fetch calendar events" });
+    }
+
+    // ✅ Send data exactly like TEMP EVENTS
+    res.json(results);
+  });
+});
+
 app.get("/user/calendar/events", verifyToken, (req, res) => {
   const userId = req.user.id;
 
   const sql = `
-    SELECT id, title, start_datetime, end_datetime
+    SELECT 
+      id,
+      title,
+      event_type,
+      end_datetime
     FROM calendar_events
     WHERE user_id = ?
-    ORDER BY start_datetime ASC
+    ORDER BY end_datetime ASC
   `;
 
-  db.query(sql, [userId], (err, result) => {
+  db.query(sql, [userId], (err, results) => {
     if (err) {
-      console.log("Calendar fetch error:", err);
+      console.error("Calendar fetch error:", err);
       return res.status(500).json({ error: "Failed to fetch calendar events" });
     }
 
-    res.json(result);
+    // ✅ Send data exactly like TEMP EVENTS
+    res.json(results);
+  });
+});
+
+//USER CALENDAR_EVENTS
+app.get("/user/calendar/events", verifyToken, (req, res) => {
+  const userId = req.user.id;
+
+  const sql = `
+    SELECT 
+      id,
+      title,
+      event_type,
+      end_datetime
+    FROM calendar_events
+    ORDER BY end_datetime ASC
+  `;
+
+  db.query(sql, [userId], (err, results) => {
+    if (err) {
+      console.error("Calendar fetch error:", err);
+      return res.status(500).json({ error: "Failed to fetch calendar events" });
+    }
+
+    // ✅ Send data exactly like TEMP EVENTS
+    res.json(results);
   });
 });
 
 
 
+
+
 // CREATE CALENDAR EVENT
-app.post('/user/calendar/events', verifyToken, (req, res) => {
-  const userId = req.user.id; // ✅ REQUIRED
-  const { title, start_datetime, end_datetime, event_type, priority } = req.body;
+app.post("/calendar/events", verifyToken, (req, res) => {
+  const {
+    title,
+    start_datetime,
+    end_datetime,
+    event_type,
+    priority
+  } = req.body;
 
   const sql = `
     INSERT INTO calendar_events
@@ -1989,51 +2210,38 @@ app.post('/user/calendar/events', verifyToken, (req, res) => {
 
   db.query(
     sql,
-    [title, start_datetime, end_datetime, event_type, priority, userId],
+    [
+      title,
+      start_datetime,
+      end_datetime || null,
+      event_type,
+      priority,
+      req.user.id
+    ],
     (err, result) => {
       if (err) {
-        console.log(err);
-        return res.status(500).json({ error: "Error creating event" });
+        console.error("Add calendar event error:", err);
+        return res.status(500).json({ error: "Failed to add event" });
       }
 
-      const eventId = result.insertId;
-
-      const remindAt = new Date(
-        new Date(start_datetime).getTime() - 15 * 60000
-      );
-
-      db.query(
-        `INSERT INTO event_reminders (event_id, remind_at) VALUES (?, ?)`,
-        [eventId, remindAt],
-        (err) => {
-          if (err) console.log("Reminder insert error", err);
-        }
-      );
-
-      // ✅ ONE response only
-      res.json({ success: true, message: "Event created" });
+      res.json({
+        success: true,
+        id: result.insertId
+      });
     }
   );
 });
 
 
-// UPDATE CALENDAR EVENT
-app.put('/user/calendar/events/:id', verifyToken, (req, res) => {
-  const userId = req.user.id;
-  const { id } = req.params;
 
-  const {
-    title,
-    description,
-    start_datetime,
-    end_datetime,
-    status,
-    priority
-  } = req.body;
+// UPDATE CALENDAR EVENT
+app.put("/calendar/events/:id", verifyToken, (req, res) => {
+  const { id } = req.params;
+  const { title, start_datetime, end_datetime, event_type, priority } = req.body;
 
   const sql = `
     UPDATE calendar_events
-    SET title = ?, description = ?, start_datetime = ?, end_datetime = ?, status = ?, priority = ?
+    SET title = ?, start_datetime = ?, end_datetime = ?, event_type = ?, priority = ?
     WHERE id = ? AND user_id = ?
   `;
 
@@ -2041,58 +2249,39 @@ app.put('/user/calendar/events/:id', verifyToken, (req, res) => {
     sql,
     [
       title,
-      description,
       start_datetime,
       end_datetime,
-      status,
+      event_type,
       priority,
       id,
-      userId
+      req.user.id
     ],
     (err, result) => {
       if (err) {
-        console.log(err);
-        return res.status(500).json({ error: 'Error updating event' });
+        console.error(err);
+        return res.status(500).json({ error: "Update failed" });
       }
 
-      if (result.affectedRows === 0) {
-        return res.status(404).json({ error: 'Event not found' });
-      }
-
-      res.json({
-        success: true,
-        message: 'Event updated successfully'
-      });
+      res.json({ success: true });
     }
   );
 });
 
+
 // DELETE CALENDAR EVENT
-app.delete('/user/calendar/events/:id', verifyToken, (req, res) => {
-  const userId = req.user.id;
+app.delete("/calendar/events/:id", verifyToken, (req, res) => {
   const { id } = req.params;
 
-  const sql = `
-    DELETE FROM calendar_events
-    WHERE id = ? AND user_id = ?
-  `;
-
-  db.query(sql, [id, userId], (err, result) => {
-    if (err) {
-      console.log(err);
-      return res.status(500).json({ error: 'Error deleting event' });
+  db.query(
+    "DELETE FROM calendar_events WHERE id = ? AND user_id = ?",
+    [id, req.user.id],
+    (err, result) => {
+      if (err) return res.status(500).json({ error: "Delete failed" });
+      res.json({ success: true });
     }
-
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ error: 'Event not found' });
-    }
-
-    res.json({
-      success: true,
-      message: 'Event deleted successfully'
-    });
-  });
+  );
 });
+
 
 // ADD REMINDER
 app.post('/user/calendar/events/:id/reminders', verifyToken, (req, res) => {
@@ -2167,47 +2356,7 @@ app.get('/admin/calendar/events', verifyToken, authorize('admin'), (req, res) =>
   });
 });
 
-cron.schedule("* * * * *", () => {
-  const sql = `
-    SELECT er.id, ce.user_id, ce.title
-    FROM event_reminders er
-    JOIN calendar_events ce ON er.event_id = ce.id
-    WHERE er.remind_at <= NOW()
-    AND er.is_sent = 0
-  `;
 
-  db.query(sql, (err, reminders) => {
-    if (err) {
-      console.log("Cron error", err);
-      return;
-    }
-
-    reminders.forEach((r) => {
-      // INSERT NOTIFICATION
-      db.query(
-  `
-  INSERT INTO notifications
-  (user_id, title, message, status, reference_type, reference_id)
-  VALUES (?, ?, ?, 'UNREAD', ?, ?)
-  `,
-  [
-    r.user_id,
-    "Event Reminder",
-    `Reminder: ${r.title}`,
-    "CALENDAR",
-    r.event_id
-  ]
-);
-
-
-      // MARK REMINDER AS SENT
-      db.query(
-        `UPDATE event_reminders SET is_sent = 1 WHERE id = ?`,
-        [r.id]
-      );
-    });
-  });
-});
 
 //---------------
 // MEETING
@@ -2231,29 +2380,34 @@ app.post('/meetings', verifyToken, authorize('admin'), (req, res) => {
         return res.status(500).json({ error: 'Failed to create meeting' });
       }
 
+      /* IMPORTANT: DEFINE FIRST */
       const meetingId = result.insertId;
 
       /* INSERT PARTICIPANTS */
       if (participants?.length) {
-        const values = participants.map(u => [meetingId, u]);
+        const values = participants.map(userId => [meetingId, userId]);
+
         db.query(
           `INSERT INTO meeting_participants (meeting_id, user_id) VALUES ?`,
-          [values]
+          [values],
+          (err) => {
+            if (err) console.log('Participant insert error:', err);
+          }
         );
       }
 
-      /* CALENDAR EVENT (FIXED: NO DURATION) */
+      /* CALENDAR EVENT */
       db.query(
         `
         INSERT INTO calendar_events
-        (title, start_datetime, end_datetime, event_type, priority, user_id)
-        VALUES (?, ?, ?, 'MEETING', 'MEDIUM', ?)
+        (title, start_datetime, event_type, status, user_id, reference_id, source_table)
+        VALUES (?, ?, 'MEETING', 'SCHEDULED', ?, ?, 'meetings')
         `,
         [
           `Meeting: ${title}`,
           meeting_date,
-          meeting_date,
-          createdBy
+          createdBy,
+          meetingId
         ]
       );
 
@@ -2278,10 +2432,11 @@ app.post('/meetings', verifyToken, authorize('admin'), (req, res) => {
         ]
       );
 
-      res.json({ success: true });
+      res.json({ success: true, meetingId });
     }
   );
 });
+
 
 
 //FETCH MEETING
@@ -2308,34 +2463,34 @@ app.get('/meetings', verifyToken, authorize('admin'), (req, res) => {
 
 //FETCH MY MEETING(USER)
 // GET USER MEETINGS
-app.get(
-  "/user/meetings",
-  verifyToken,
-  (req, res) => {
-    const sql = `
-      SELECT 
-        id,
-        title,
-        agenda,
-        meeting_date,
-        meet_link,
-        created_at
-      FROM meetings
-      ORDER BY meeting_date ASC
-    `;
+app.get("/user/meetings", verifyToken, (req, res) => {
+  const userId = req.user.id;
 
-    db.query(sql, (err, result) => {
-      if (err) {
-        console.log(err);
-        return res
-          .status(500)
-          .json({ error: "Failed to load meetings" });
-      }
+  const sql = `
+    SELECT 
+      m.id,
+      m.title,
+      m.agenda,
+      m.meeting_date,
+      m.meet_link,
+      m.created_at
+    FROM meetings m
+    INNER JOIN meeting_participants mp 
+      ON m.id = mp.meeting_id
+    WHERE mp.user_id = ?
+    ORDER BY m.meeting_date ASC
+  `;
 
-      res.json(result);
-    });
-  }
-);
+  db.query(sql, [userId], (err, result) => {
+    if (err) {
+      console.log("SQL Error:", err);
+      return res.status(500).json({ error: "Failed to load meetings" });
+    }
+
+    res.json(result);
+  });
+});
+
 
 //UPDATE MEETING STATUS
 // UPDATE MEETING STATUS (COMPLETED / CANCELLED)
@@ -2357,6 +2512,17 @@ app.put(
       SET status = ?, updated_at = NOW()
       WHERE id = ?
     `;
+
+    db.query(
+  `
+  UPDATE calendar_events
+  SET status = ?
+  WHERE source_table = 'meetings'
+    AND reference_id = ?
+  `,
+  [status, id]
+);
+
 
     db.query(sql, [status, id], (err, result) => {
       if (err) {
@@ -2403,58 +2569,104 @@ app.get('/user/followups', verifyToken, (req, res) => {
   });
 });
 
+//-------------------
+// CALENDAR
+//-------------------
 
-//TWILIO CALL
+// ================= GET CALENDAR EVENTS =================
+app.get("/calendar/events", verifyToken, (req, res) => {
+  const userId = req.user.id;
+  const { start, end } = req.query;
 
-// app.post("/crm/call/start", verifyToken, async (req, res) => {
-//   try {
-//     const agentId = req.user.id;
-//     const { leadId } = req.body;
+  if (!start || !end) {
+    return res.status(400).json({ error: "Start and end dates are required" });
+  }
 
-//     // 1️⃣ Get lead phone (customer)
-//     const [leadRows] = await db
-//       .promise()
-//       .query("SELECT phone FROM leads WHERE id = ?", [leadId]);
+  const sql = `
+    SELECT *
+    FROM calendar_events
+    WHERE user_id = ?
+      AND start_datetime BETWEEN ? AND ?
+    ORDER BY start_datetime ASC
+  `;
 
-//     if (!leadRows.length) {
-//       return res.status(404).json({ error: "Lead not found" });
-//     }
+  db.query(sql, [userId, start, end], (err, results) => {
+    if (err) {
+      console.error("Calendar fetch error:", err);
+      return res.status(500).json({ error: "Failed to fetch calendar events" });
+    }
 
-//     const customerNumber = leadRows[0].phone;
+    res.json(results);
+  });
+});
 
-//     // 2️⃣ Agent phone (from env for now)
-//     const agentPhone = process.env.AGENT_PHONE;
+// ================= UPDATE CALENDAR EVENT =================
+app.put("/calendar/events/:id", verifyToken, (req, res) => {
+  const userId = req.user.id;
+  const { id } = req.params;
+  const {
+    title,
+    event_type,
+    start_datetime,
+    end_datetime,
+    status
+  } = req.body;
 
-//     if (!agentPhone) {
-//       return res.status(400).json({ error: "Agent phone not configured" });
-//     }
+  const sql = `
+    UPDATE calendar_events
+    SET title = ?, event_type = ?, start_datetime = ?, end_datetime = ?, status = ?
+    WHERE id = ? AND user_id = ?
+  `;
 
-//     // 3️⃣ Start Twilio call
-//     const call = await client.calls.create({
-//       twiml: `
-//         <Response>
-//           <Dial>${customerNumber}</Dial>
-//         </Response>
-//       `,
-//       to: agentPhone,
-//       from: process.env.TWILIO_PHONE_NUMBER,
-//       statusCallback: "https://overflowable-ryan-untenuous.ngrok-free.dev",
-//       statusCallbackEvent: ["initiated", "answered", "completed"]
-//     });
+  db.query(
+    sql,
+    [
+      title,
+      event_type,
+      start_datetime,
+      end_datetime || null,
+      status || "pending",
+      id,
+      userId
+    ],
+    (err, result) => {
+      if (err) {
+        console.error("Calendar update error:", err);
+        return res.status(500).json({ error: "Failed to update event" });
+      }
 
-//     // 4️⃣ Log call
-//     await db.promise().query(
-//       "INSERT INTO calls (agent_id, customer_number, call_sid, status) VALUES (?,?,?,?)",
-//       [agentId, customerNumber, call.sid, "INITIATED"]
-//     );
+      if (result.affectedRows === 0) {
+        return res.status(404).json({ error: "Event not found" });
+      }
 
-//     res.json({ success: true });
-//   } catch (err) {
-//     console.error("Call error:", err);
-//     res.status(500).json({ error: "Call failed" });
-//   }
-// });
+      res.json({ success: true });
+    }
+  );
+});
 
+// ================= DELETE CALENDAR EVENT =================
+app.delete("/calendar/events/:id", verifyToken, (req, res) => {
+  const userId = req.user.id;
+  const { id } = req.params;
+
+  const sql = `
+    DELETE FROM calendar_events
+    WHERE id = ? AND user_id = ?
+  `;
+
+  db.query(sql, [id, userId], (err, result) => {
+    if (err) {
+      console.error("Calendar delete error:", err);
+      return res.status(500).json({ error: "Failed to delete event" });
+    }
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: "Event not found" });
+    }
+
+    res.json({ success: true });
+  });
+});
 
 
 

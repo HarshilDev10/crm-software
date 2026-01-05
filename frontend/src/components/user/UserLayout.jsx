@@ -3,15 +3,17 @@ import UserSidebar from "./UserSidebar";
 
 const AdminLayout = ({ children }) => {
   return (
-    <div className="flex min-h-screen">
+    <div className="flex h-screen overflow-hidden bg-gray-50">
       <UserSidebar/>
 
       <div className=" w-full bg-gray-50">
         <Header/>
 
-        <div className="">
+        <main className="flex-1 h-screen overflow-y-auto">
+        <div className="px-4 sm:px-6 lg:px-8 py-6">
           {children}
         </div>
+      </main>
       </div>
     </div>
   );

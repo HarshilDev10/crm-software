@@ -144,8 +144,10 @@ const Meetings = () => {
             </p>
 
             {m.meet_link && (
-              <p className="text-xs text-blue-600 truncate">
+              <p className="text-sm text-gray-500 mb-1">
+              <a href={m.meet_link} className="text-xs text-blue-600 truncate">
                 {m.meet_link}
+              </a>
               </p>
             )}
 
@@ -191,8 +193,8 @@ const Meetings = () => {
             meetings.map((m, index) => (
               <tr
                 key={m.id}
-                className={`border-t hover:bg-gray-50 ${
-                  index % 2 === 0 ? "bg-white" : "bg-gray-50"
+                className={`border border-gray-100 hover:bg-gray-50 ${
+                  index % 2 === 0 ? "bg-white" : "bg-gray-50 hover:bg-white"
                 }`}
               >
                 <td className="p-4 font-medium">{m.title}</td>
@@ -216,8 +218,9 @@ const Meetings = () => {
                   </span>
                 </td>
 
-                <td className="p-4 text-center truncate max-w-[200px]">
-                  {m.meet_link || "—"}
+                <td className="p-4 text-center truncate max-w-[200px]"><a href={m.meet_link} target="blank" className="px-2 py-1 rounded-lg bg-blue-100 text-blue-600">
+                  Join
+                </a>
                 </td>
 
                 <td className="p-4 text-center">

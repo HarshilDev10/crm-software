@@ -21,9 +21,11 @@ import FollowUps from "./pages/admin/FollowUps";
 import MyFollowUps from "./pages/user/MyFollowUps";
 import MyProjects from "./pages/user/MyProjects";
 import Projects from "./pages/admin/Projects";
-import Calendar from "./pages/admin/Calendar";
 import Meetings from "./pages/admin/Meetings";
 import MyMeetings from "./pages/user/MyMeetings";
+import Calendar from "./pages/Calendar";
+import MyCallHistory from "./pages/user/MyCallHistory";
+import MySmsLogs from "./pages/user/MySmsLogs";
 
 function App() {
   return (
@@ -94,7 +96,7 @@ function App() {
   path="/admin/calendar"
   element={
     <AdminLayout>
-      <Calendar />
+      <Calendar/>
     </AdminLayout>
   }
 />
@@ -138,7 +140,7 @@ function App() {
 
         {/* User */}
         <Route
-  path="/user/dashboard/:id"
+  path="/user/dashboard"
   element={
     <UserLayout>
       <UserDashboard />
@@ -146,7 +148,7 @@ function App() {
   }
 />
 <Route
-  path="/user/leads/:id"
+  path="/user/leads"
   element={
     <UserLayout>
       <MyLeads />
@@ -154,7 +156,7 @@ function App() {
   }/> 
 
   <Route
-  path="/user/profile/:id"
+  path="/user/profile"
   element={
     <UserLayout>
       <MyProfile />
@@ -162,7 +164,7 @@ function App() {
   }/> 
 
   <Route
-  path="/user/tasks/:id"
+  path="/user/tasks"
   element={
     <UserLayout>
       <MyTasks />
@@ -170,7 +172,7 @@ function App() {
   }/> 
 
   <Route
-  path="/user/projects/:id"
+  path="/user/projects"
   element={
     <UserLayout>
       <MyProjects />
@@ -178,7 +180,7 @@ function App() {
   }/> 
 
   <Route
-  path="/user/followups/:id"
+  path="/user/followups"
   element={
     <UserLayout>
       <MyFollowUps />
@@ -192,6 +194,31 @@ function App() {
       <MyMeetings />
     </UserLayout>
   }/> 
+
+  <Route
+  path="/user/calendar"
+  element={
+    <UserLayout>
+      <Calendar />
+    </UserLayout>
+  }/> 
+
+<Route
+  path="/user/smslogs"
+  element={
+    <UserLayout>
+      <MySmsLogs />
+    </UserLayout>
+  }/> 
+
+  <Route
+  path="/user/callhistory"
+  element={
+    <UserLayout>
+      <MyCallHistory />
+    </UserLayout>
+  }/> 
+
 
   <Route
   path="/logout"

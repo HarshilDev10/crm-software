@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { FiEdit, FiEye, FiSearch, FiTrash } from "react-icons/fi";
-import { useParams } from "react-router-dom";
 import api from "../../utils/RoutingApi";
 
 const TasksTable = () => {
   const [tasks, setTasks] = useState([]);
-  const { id } = useParams();
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter,setStatusFilter] = useState("all");
   const [priorityFilter,setPriorityFilter] = useState("all");
@@ -97,8 +95,8 @@ const filteredTasks = tasks.filter((item) => {
 })
 
   useEffect(() => {
-  if (id) fetchTasks();
-  }, [id]);
+  fetchTasks();
+  }, []);
 
   return (
     <div className="p-8 w-full bg-gray-50">
