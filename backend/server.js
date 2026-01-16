@@ -33,20 +33,27 @@ app.use(cors({
   origin:'http://localhost:5173',
   credentials:true
 }));
-app.use(bodyParser.json());
+  app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 app.use(cookieParser())
 
 //MY SQL CONNECTION
 
 const db = mysql.createPool({
-  connectionLimit:10,
-    host:"localhost",
-    user:"root",
-    password:"Harshil@10",
-    database:"crm",
-    port:3306
-})
+  connectionLimit: 10,
+  host: process.env.MYSQLHOST,
+  user: process.env.MYSQLUSER,
+  password: process.env.MYSQLPASSWORD,
+  database: process.env.MYSQLDATABASE,
+  port: process.env.MYSQLPORT,
+
+  ssl: {
+    rejectUnauthorized: false,
+  },
+});
+
+
+
 
 
 
@@ -2754,5 +2761,6 @@ app.get('/calls/history',verifyToken,(req,res)=>{
     res.json(result)
   })
 })
+const PORT = process.env.PORT || 5000;
 
-app.listen(5000,()=>console.log('Server running on port 5000'))
+app.listen(PORT,()=>console.log(`Server running on port ${PORT}`))
