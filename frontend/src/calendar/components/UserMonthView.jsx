@@ -52,8 +52,8 @@ const fetchEvents = async () => {
     <div className="w-full">
 
       {/* HEADER */}
-      <div className="w-full flex justify-between mb-6">
-        <div className="flex gap-3 items-center">
+      <div className="w-full mb-6">
+        <div className="flex justify-center gap-3 items-center">
           <button
             className="px-2 py-1 rounded-lg bg-blue-100 text-blue-700"
             onClick={() => setCurrentDate(new Date(year, month - 1, 1))}
@@ -76,13 +76,17 @@ const fetchEvents = async () => {
           </button>
         </div>
 
+<div className="flex justify-evenly mt-3 md:justify-end md:gap-3">
+
         <div className="flex items-center gap-3">
           <button
             className="bg-blue-100 text-blue-700 px-2 py-1 rounded-lg"
             onClick={() => setCurrentDate(new Date())}
-          >
+            >
             Today
           </button>
+          </div>
+          <div>
 
           <select
   className="bg-blue-100 text-blue-700 px-2 py-1 rounded-lg"
@@ -92,6 +96,7 @@ const fetchEvents = async () => {
   <option value="month">Month</option>
   <option value="day">Day</option>
 </select>
+  </div>
 
         </div>
       </div>

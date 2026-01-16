@@ -361,7 +361,7 @@ const handleSaveFollowUp = async (e) => {
   px-2 py-1 rounded-md shadow-md
   whitespace-nowrap z-10
 ">
-  Request Follow Up
+  Send Follow Up
 </span>
                 </button>
                   </div>
@@ -415,7 +415,7 @@ const handleSaveFollowUp = async (e) => {
       <div className="mt-6 bg-white rounded-2xl shadow-xl border border-gray-200 hidden md:block">
 
   {/* 👉 Enables horizontal scroll only when needed */}
-  <div className="w-full overflow-x-auto ">
+  <div className="w-full overflow-x-auto rounded-2xl ">
     <table className="min-w-[1100px] w-full border-collapse">
 
       {/* TABLE HEAD */}
@@ -524,7 +524,7 @@ const handleSaveFollowUp = async (e) => {
   px-2 py-1 rounded-md shadow-md
   whitespace-nowrap z-10
 ">
-  Request Follow Up
+  Send Follow Up
 </span>
                 </button>
                   </div>

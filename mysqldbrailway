@@ -1,5 +1,6 @@
-MYSQLHOST mysql.railway.internal 
-MYSQLUSER root
-MYSQLPASSWORD oXILjRychhuHvDTMEtaZumOgygMESPXP 
-MYSQLDATABASE railway
-MYSQLPORT 3306
+# MYSQLHOST = maglev.proxy.rlwy.net
+# MYSQLUSER = root
+# MYSQLPASSWORD = oXILjRychhuHvDTMEtaZumOgygMESPXP 
+# MYSQLDATABASE = crm
+# MYSQLPORT = 26728
+

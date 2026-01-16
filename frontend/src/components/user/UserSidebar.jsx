@@ -1,4 +1,4 @@
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useState } from "react";
 import {
   RiMenu2Fill,
@@ -63,7 +63,7 @@ const UserSidebar = () => {
         `}
       >
         {/* HEADER */}
-        <div className="flex items-center justify-between px-4 h-[72px] border-b border-white/10">
+        <div className="flex items-center justify-center px-4 h-[72px] border-b border-white/10">
           <Link to={'/user/profile'}><img src={logo} alt="logo" className="h-9 mx-auto object-contain" /></Link>
           <button
             className="lg:hidden text-white"
@@ -115,7 +115,7 @@ const UserSidebar = () => {
         {/* FOOTER */}
         <div className="h-[48px] flex items-center justify-center border-t border-white/10">
           <p className="text-xs text-slate-400">
-            © ScriptIndia CRM
+            © ScriptIndia
           </p>
         </div>
       </aside>
