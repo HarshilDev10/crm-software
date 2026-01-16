@@ -57,6 +57,16 @@ function App() {
 />
 
 <Route
+  path="/tasks/:id"
+  element={
+    <AdminLayout>
+      <Tasks />
+    </AdminLayout>
+  }
+/>
+
+
+<Route
   path="/admin/report"
   element={
     <AdminLayout>

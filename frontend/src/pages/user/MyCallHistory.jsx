@@ -1,6 +1,39 @@
 import React from 'react'
+import { useState } from 'react';
+import api from '../../utils/RoutingApi';
+import { useEffect } from 'react';
 
 const MyCallHistory = () => {
+  const [callHistory,setCallHistory] = useState([]);
+
+  const fetchCallHistory = async () => {
+    const response = await api.get("/calls/history");
+    setCallHistory(response.data)
+  }
+
+  const formatCallDateTime = (value) => {
+  if (!value) return "—";
+
+  const date = new Date(value);
+
+  if (isNaN(date.getTime())) return "—";
+
+  return date.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second:"2-digit",
+    hour12: true
+  }).replace(",", " - ");
+};
+
+
+  useEffect(()=>{
+    fetchCallHistory();
+  },[])
+
   return (
     <div className="w-full min-h-screen bg-gray-50 px-4 sm:px-6 lg:px-8 py-6">
 
@@ -18,25 +51,46 @@ const MyCallHistory = () => {
         <table className='w-full rounded-2xl'>
             <thead className=''>
                 <tr className=''>
-                    <th className='border border-gray-300 p-2 '>Lead ID</th>
+                    <th className='border border-gray-300 p-2 '>ID</th>
+                    <th className='border border-gray-300 p-2 '>Name</th>
+                    <th className='border border-gray-300 p-2 '>Lead Id</th>
                     <th className='border border-gray-300 p-2 '>Phone</th>
-                    <th className='border border-gray-300 p-2 '>Call Status</th>
-                    <th className='border border-gray-300 p-2 '>Call Start</th>
-                    <th className='border border-gray-300 p-2 '>Call End</th>
-                    <th className='border border-gray-300 p-2 '>Duration</th>
+                    {/* <th className='border border-gray-300 p-2 '>Call Type</th> */}
+                    <th className='border border-gray-300 p-2 '>Status</th>
                     <th className='border border-gray-300 p-2 '>Notes</th>
+                    <th className='border border-gray-300 p-2 '>Call Time</th>
                 </tr>
             </thead>
             <tbody>
-                <tr>
-                    <td className='border border-gray-300 text-center bg-gray-100'>1</td>
-                    <td className='border border-gray-300 text-center bg-gray-100'>9913098634</td>
-                    <td className='border border-gray-300 text-center bg-gray-100'>Picked</td>
-                    <td className='border border-gray-300 text-center bg-gray-100'>12:00</td>
-                    <td className='border border-gray-300 text-center bg-gray-100'>12:03</td>
-                    <td className='border border-gray-300 text-center bg-gray-100'>3 min 12 sec</td>
-                    <td className='border border-gray-300 text-center bg-gray-100'>Discussed about project details.</td>
+              {
+                callHistory.map((item) => (
+                  <tr>
+                    <td className='border border-gray-300 text-center bg-gray-100'>{item.id}</td>
+                    <td className='border border-gray-300 text-center bg-gray-100'>{item.contact_name}</td>
+                    <td className='border border-gray-300 text-center bg-gray-100'>{item.lead_id}</td>
+                    <td className='border border-gray-300 text-center bg-gray-100'>{item.phone}</td>
+                    {/* <td className='border border-gray-300 text-center bg-gray-100 capitalize'>{item.call_type}</td> */}
+<td
+  className={`border border-gray-300 rounded-2xl text-center
+    ${
+      item.status === "completed"
+        ? "bg-green-100 text-green-700 "
+        : item.status === "no_answer"
+        ? "bg-yellow-100 text-yellow-700 "
+        : item.status === "busy"
+        ? "bg-orange-100 text-orange-700"
+        : item.status === "failed"
+        ? "bg-red-100 text-red-700"
+        : "bg-gray-100 text-gray-600"
+    }`}
+>
+  {item.status}
+</td>
+                    <td className='border border-gray-300 text-center bg-gray-100'>{item.notes}</td>
+                    <td className='border border-gray-300 text-center bg-gray-100'>{formatCallDateTime(item.call_time)}</td>
                 </tr>
+                ))
+                }
             </tbody>
         </table>
     </div>

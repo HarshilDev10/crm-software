@@ -99,7 +99,7 @@ const filteredTasks = tasks.filter((item) => {
   }, []);
 
   return (
-    <div className="p-8 w-full bg-gray-50">
+    <div className=" w-full bg-gray-50">
 
       {/* TITLE */}
       <div className="mb-8">
@@ -154,8 +154,98 @@ const filteredTasks = tasks.filter((item) => {
         </div>
       </div>
 
-      {/* TABLE CARD */}
-      <div className="mt-10 bg-white rounded-3xl shadow-xl border border-gray-200 overflow-hidden">
+{/* MOBILE VIEW CARD */}
+{filteredTasks.map((item) => (
+  <div
+    key={item.id}
+    className="bg-white md:hidden rounded-2xl border border-gray-100 shadow-sm p-4 mt-4"
+  >
+    {/* Header */}
+    <div className="flex justify-between items-start">
+      <div>
+        <p className="font-semibold text-gray-800 text-base">
+          {item.title}
+        </p>
+        <p className="text-xs text-gray-400">
+          Task ID: {item.id}
+        </p>
+      </div>
+
+      
+      <p className="p-4 flex gap-3 justify-center">
+                                    <span
+                                      className={`px-3 py-1 rounded-full text-xs font-medium 
+                                        ${
+                                          item.status === "COMPLETED"
+                                            ? "bg-green-100 text-green-700"
+                                            : item.status === "PENDING"
+                                            ? "bg-red-100 text-red-700"
+                                            : item.status === "IN_PROGRESS"
+                                            ? "bg-yellow-100 text-yellow-700"
+                                            : "bg-blue-100 text-blue-700"
+                                        }`}
+                                    >
+                                      {item.status}
+                                    </span>
+                                    {
+                    item.status !== "COMPLETED"
+                      ? <button
+  onClick={() => {
+    setEditTask(item);
+    setStatusValue(item.status);
+    setUpdateTaskModal(true);
+  }}
+>
+  <FiEdit className="text-blue-700" />
+</button>
+
+                      : <span></span>
+                  }
+                  
+                                    
+                                  </p>
+    </div>
+
+    {/* Description */}
+    {item.description && (
+      <p className="text-sm text-gray-500 mt-2 line-clamp-2">
+        {item.description}
+      </p>
+    )}
+
+    {/* Divider */}
+    <div className="border-t border-gray-100 my-3" />
+
+    {/* Meta Info */}
+    <div className="grid grid-cols-2 gap-3 text-sm">
+      <div>
+        <p className="text-xs text-gray-400">Priority</p>
+        <p
+          className={`font-medium ${
+            item.priority === "High"
+              ? "text-red-500"
+              : item.priority === "Medium"
+              ? "text-yellow-500"
+              : "text-green-500"
+          }`}
+        >
+          {item.priority}
+        </p>
+      </div>
+
+      <div>
+        <p className="text-xs text-gray-400">Due Date</p>
+        <p className="font-medium text-gray-700">
+          {formatDate(item.due_date)}
+        </p>
+      </div>
+    </div>
+  </div>
+))}
+
+
+      {/* TABLE CARD DESKTOP */}
+      <div className="mt-10 hidden md:block bg-white rounded-3xl shadow-xl border border-gray-200 overflow-hidden">
 
         <table className="w-full">
           <thead className="bg-gray-100 text-gray-700 text-sm">

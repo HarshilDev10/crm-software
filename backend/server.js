@@ -160,15 +160,16 @@ const verifyToken = (req, res, next) => {
 
 
 /* ================= LIVE SMS ROUTE ================= */
-app.post("/sms/send", async (req, res) => {
-  console.log(req.body)
+app.post("/sms/send", verifyToken, async (req, res) => {
   try {
-    const { phone, message } = req.body;
-
+    let { phone, message, lead_name } = req.body;
 
     if (!phone || !message) {
       return res.status(400).json({ error: "phone and message required" });
     }
+
+    // ✅ FORCE phone to string
+    phone = String(phone).trim();
 
     const to = phone.startsWith("+") ? phone : `+${phone}`;
 
@@ -178,99 +179,48 @@ app.post("/sms/send", async (req, res) => {
       body: message
     });
 
+    // Store SMS log
+    const sql = `
+      INSERT INTO sms_logs (user_id, phone, message, twilio_sid, status, lead_name)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `;
+
+    db.query(
+      sql,
+      [req.user.id, to, message, sms.sid, sms.status,lead_name],
+      (err) => {
+        if (err) console.error("SMS LOG ERROR:", err);
+      }
+    );
+
     res.json({ success: true, sid: sms.sid });
+
   } catch (err) {
-    console.error("❌ SMS ERROR:", err.message);
+    console.error("❌ SMS ERROR:", err);
     res.status(500).json({ error: err.message });
   }
 });
 
+//SMS HISTORY
+app.get('/sms/history',verifyToken,async(req,res)=>{
 
+  const userId = req.user.id;
 
+  const sql = 'SELECT * FROM sms_logs where user_id = ? ORDER BY created_at DESC'
 
-
-app.post("/calls/start", async (req, res) => {
-  try {
-    const { agentPhone, customerPhone } = req.body;
-
-    if (!agentPhone || !customerPhone) {
-      return res.status(400).json({
-        error: "agentPhone and customerPhone are required"
-      });
+  db.query(sql,[userId],(err,result)=>{
+    if(err){
+      console.log(err)
+      res.status(500).json({error:'Error fetching sms data!'})
     }
-
-    const agent = agentPhone.startsWith("+")
-      ? agentPhone
-      : `+${agentPhone}`;
-
-    const customer = customerPhone.startsWith("+")
-      ? customerPhone
-      : `+${customerPhone}`;
-
-    console.log("📞 CALL START");
-    console.log("AGENT:", agent);
-    console.log("CUSTOMER:", customer);
-
-    const call = await client.calls.create({
-      to: agent,                       // agent phone rings
-      from: process.env.TWILIO_NUMBER, // your Twilio number
-      url: `${process.env.BASE_URL}/calls/connect?to=${customer}`
-    });
-
-    console.log("✅ CALL SID:", call.sid);
-
-    res.json({
-      success: true,
-      sid: call.sid,
-      status: call.status
-    });
-
-  } catch (err) {
-    console.error("❌ CALL ERROR:", err.message);
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.post("/calls/connect", (req, res) => {
-  const VoiceResponse = require("twilio").twiml.VoiceResponse;
-  const response = new VoiceResponse();
-
-  const to = req.query.to;
-
-  if (!to) {
-    response.say("Invalid destination number");
-  } else {
-    response.dial(to);
-  }
-
-  res.type("text/xml");
-  res.send(response.toString());
-});
+    res.json(result)
+  })
 
 
-app.post("/calls/status", async (req, res) => {
-  const { CallSid, CallStatus, CallDuration } = req.body;
+})
 
-  await db.query(
-    `UPDATE call_logs
-     SET status=?, duration=?
-     WHERE call_sid=?`,
-    [CallStatus, CallDuration || 0, CallSid]
-  );
 
-  res.sendStatus(200);
-});
 
-app.get("/calls/history", verifyToken, async (req, res) => {
-  const [rows] = await db.query(
-    `SELECT * FROM call_logs
-     WHERE user_id=?
-     ORDER BY created_at DESC`,
-    [req.user.id]
-  );
-
-  res.json(rows);
-});
 //LOGOUT 
 app.post("/logout", (req, res) => {
   res.clearCookie("token", {
@@ -330,43 +280,38 @@ app.get('/users/:id',(req,res)=>{
 })
 
 // UPDATE USER
-app.put('/users/:id', verifyToken,authorize('admin'),(req, res) => {
+app.put("/users/:id", verifyToken, authorize("admin"), (req, res) => {
   const { id } = req.params;
-  const {
-    name,
-    email,
-    password,
-    role,
-    department,
-    designation,
-    gender
-  } = req.body;
+  const { name, department, designation, gender } = req.body;
+
+  if (!name || !department || !designation || !gender) {
+    return res.status(400).json({ message: "All fields are required" });
+  }
 
   const sql = `
     UPDATE users
-    SET 
-      name = ?,
-      email = ?,
-      password = ?,
-      role = ?,
-      department = ?,
-      designation = ?,
-      gender = ?
+    SET name = ?, department = ?, designation = ?, gender = ?
     WHERE id = ?
   `;
 
   db.query(
     sql,
-    [name, email, password, role, department, designation, gender, id],
+    [name, department, designation, gender, id],
     (err, result) => {
       if (err) {
-        console.log(err);
-        return res.status(500).json({ error: 'Error updating user!' });
+        console.error(err);
+        return res.status(500).json({ message: "Database error" });
       }
-      res.json({ message: 'User updated successfully' });
+
+      if (result.affectedRows === 0) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      res.json({ message: "User updated successfully" });
     }
   );
 });
+
 
 
 //ADD USER
@@ -450,6 +395,30 @@ app.get("/leads/today", verifyToken,authorize('admin'),(req, res) => {
   });
 });
 
+//GET LEADS TODAY DATA
+app.get(
+  "/leads/data/today",
+  verifyToken,
+  (req, res) => {
+    const sql = `
+      SELECT *
+      FROM leads
+      WHERE created_at >= CURDATE()
+        AND created_at < CURDATE() + INTERVAL 1 DAY
+    `;
+
+    db.query(sql, (err, result) => {
+      if (err) {
+        console.error(err);
+        return res.status(500).json({ error: "Failed to load data!" });
+      }
+      res.json(result);
+    });
+  }
+);
+
+
+
 //GET CONVERTED LEADS 
 app.get("/leads/converted", verifyToken,authorize('admin'),(req, res) => {
 
@@ -464,6 +433,27 @@ app.get("/leads/converted", verifyToken,authorize('admin'),(req, res) => {
   });
 });
 
+//GET CONVERTED LEADS DATA 
+app.get(
+  "/leads/data/converted",
+  verifyToken,
+  (req, res) => {
+    const sql = `
+      SELECT *
+      FROM leads
+      WHERE lead_status = 'CONVERTED';
+    `;
+
+    db.query(sql, (err, result) => {
+      if (err) {
+        console.error(err);
+        return res.status(500).json({ error: "Failed to load data!" });
+      }
+      res.json(result);
+    });
+  }
+);
+
 //GET LOST LEADS
 app.get("/leads/lost",verifyToken,authorize('admin'), (req, res) => {
 
@@ -477,6 +467,27 @@ app.get("/leads/lost",verifyToken,authorize('admin'), (req, res) => {
     res.json({ total: result[0].total });
   });
 });
+
+//GET LOST LEADS DATA
+app.get(
+  "/leads/data/lost",
+  verifyToken,
+  (req, res) => {
+    const sql = `
+      SELECT *
+      FROM leads
+      WHERE lead_status = 'LOST';
+    `;
+
+    db.query(sql, (err, result) => {
+      if (err) {
+        console.error(err);
+        return res.status(500).json({ error: "Failed to load data!" });
+      }
+      res.json(result);
+    });
+  }
+);
 
 //GET PENDING LEADS
 app.get("/leads/pending", verifyToken,authorize('admin'),(req, res) => {
@@ -1292,15 +1303,17 @@ app.post('/tasks/add', verifyToken, authorize('admin'), (req, res) => {
     return res.status(400).json({ error: "Title and due date are required" });
   }
 
+  const start_date = new Date();
+
   const taskSql = `
     INSERT INTO tasks
-    (title, description, status, priority, due_date, assigned_to)
+    (title, description, status, priority,start_date, due_date, assigned_to)
     VALUES (?, ?, ?, ?, ?, ?)
   `;
 
   db.query(
     taskSql,
-    [title, description, status, priority, due_date, assigned_to || null],
+    [title, description, status, priority, start_date, due_date, assigned_to || null],
     (err, result) => {
       if (err) {
         console.error("Error adding task:", err);
@@ -1319,8 +1332,8 @@ app.post('/tasks/add', verifyToken, authorize('admin'), (req, res) => {
 
       const calendarValues = [
         `Task: ${title}`,       // title
-        due_date,               // start_datetime
-        null,                   // end_datetime
+        start_date,               // start_datetime
+        due_date,                   // end_datetime
         'task',                 // event_type
         priority,               // priority
         assigned_to || userId,  // calendar owner
@@ -1669,7 +1682,7 @@ app.get("/reports/active",verifyToken, (req, res) => {
 app.get('/user/profile', verifyToken, (req, res) => {
   const userId = req.user.id;
 
-  const sql = 'SELECT id, name, email, role, department, designation, gender FROM users WHERE id = ?';
+  const sql = 'SELECT id, name, email, role, department, designation, gender, created_at FROM users WHERE id = ?';
 
   db.query(sql, [userId], (err, result) => {
     if (err) {
@@ -2569,6 +2582,7 @@ app.get('/user/followups', verifyToken, (req, res) => {
   });
 });
 
+
 //-------------------
 // CALENDAR
 //-------------------
@@ -2668,6 +2682,77 @@ app.delete("/calendar/events/:id", verifyToken, (req, res) => {
   });
 });
 
+//-------------------
+// CALL LOGS
+//-------------------
+app.post("/calls/log", verifyToken, (req, res) => {
+  const { lead_id, contact_name, phone } = req.body;
 
+  if (!phone) {
+    return res.status(400).json({ error: "Phone is required" });
+  }
+
+  const sql = `
+    INSERT INTO call_history
+    (user_id, lead_id, contact_name, phone)
+    VALUES (?, ?, ?, ?)
+  `;
+
+  db.query(
+    sql,
+    [req.user.id, lead_id || null, contact_name || null, phone],
+    (err, result) => {
+      if (err) {
+        console.error(err);
+        return res.status(500).json({ error: "Failed to log call" });
+      }
+      res.json({ success: true, call_id: result.insertId });
+    }
+  );
+});
+
+app.put("/calls/:id/status", verifyToken, (req, res) => {
+  const { id } = req.params;
+  const { status, notes } = req.body;
+
+  if (!status) {
+    return res.status(400).json({ error: "Status is required" });
+  }
+
+  const sql = `
+    UPDATE call_history
+    SET status = ?, notes = ?
+    WHERE id = ?
+  `;
+
+  db.query(sql, [status, notes || null, id], (err, result) => {
+    if (err) {
+      console.error(err);
+      return res.status(500).json({ error: "DB update failed" });
+    }
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: "Call not found" });
+    }
+
+    res.json({ success: true });
+  });
+});
+
+//Get Call History
+app.get('/calls/history',verifyToken,(req,res)=>{
+  
+  const userId = req.user.id;
+
+  const sql = "SELECT * FROM call_history where user_id = ?"
+
+  db.query(sql,[userId],(err,result)=>{
+    if(err){
+      console.log(err)
+      res.status(500).json({error:'Error fetching data!'})
+    }
+    res.json(result)
+  })
+})
 
 app.listen(5000,()=>console.log('Server running on port 5000'))

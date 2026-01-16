@@ -1,9 +1,10 @@
 import React from "react";
 import { useState } from "react";
-import axios from "axios";
 import { useEffect } from "react";
 import { FiUsers, FiTrendingUp, FiDollarSign, FiBarChart2, FiAlertTriangle, FiClock } from "react-icons/fi";
 import BadgeMax from "../ui/BadgeMax";
+import { Link } from "react-router-dom";
+import api from "../../utils/RoutingApi";
 
 
 const Dashboard = () => {
@@ -18,6 +19,55 @@ const Dashboard = () => {
   const [leadsLastWeek,setLeadsLastWeek] = useState(0);
   const [leadsConvertedLastWeek,setLeadsConvertedLastWeek] = useState(0);
   const [lostLeadsLastWeek,setLostLeadsLastWeek] = useState(0);
+
+  const [leadsTodayData,setleadsTodayData] = useState([]);
+
+  const [leadsTodayModal,setLeadsTodayModal] = useState(false);
+
+  const [leadsConvertedData,setleadsConvertedData] = useState([]);
+
+  const [leadsConvertedModal,setLeadsConvertedModal] = useState(false);
+
+  const [leadsLostData,setleadsLostData] = useState([]);
+
+  const [leadsLostModal,setLeadsLostModal] = useState(false);
+  const [followupModal,setFollowupModal] = useState(false);
+
+  const handleFolloUps = async () => {
+    setFollowupModal(true)
+
+  }
+
+  const handleLeadsToday = async () => {
+  try {
+    const response = await api.get("/leads/data/today");
+    setleadsTodayData(response.data);
+    setLeadsTodayModal(true);
+  } catch (err) {
+    console.error("Failed to load today's leads", err);
+  }
+};
+
+const handleConvertedLeads = async () => {
+  try {
+    const response = await api.get("/leads/data/converted");
+    setleadsConvertedData(response.data);
+    setLeadsConvertedModal(true);
+  } catch (err) {
+    console.error("Failed to load today's leads", err);
+  }
+};
+
+const handleLostLeads = async () => {
+  try {
+    const response = await api.get("/leads/data/lost");
+    setleadsLostData(response.data);
+    setLeadsLostModal(true);
+  } catch (err) {
+    console.error("Failed to load today's leads", err);
+  }
+};
+
 
   //Growth Percentage Logic
   const growthPercentage = leadsLastWeek === 0 
@@ -41,7 +91,7 @@ const lostGrowthFormatted = lostGrowth.toFixed(1);
 
   const fetchLostLastWeek = async () => {
   try {
-    const res = await axios.get("http://localhost:5000/leads/lost_percentage");
+    const res = await api.get("/leads/lost_percentage");
     setLostLeadsLastWeek(res.data.total);
   } catch (err) {
     console.log("Error fetching lost last week", err);
@@ -50,7 +100,7 @@ const lostGrowthFormatted = lostGrowth.toFixed(1);
 
   const fetchConvertedLastWeek = async () => {
   try {
-    const res = await axios.get("http://localhost:5000/leads/converted_percentage");
+    const res = await api.get("/leads/converted_percentage");
     setLeadsConvertedLastWeek(res.data.total);
   } catch (err) {
     console.log("Error fetching converted last week", err);
@@ -59,7 +109,7 @@ const lostGrowthFormatted = lostGrowth.toFixed(1);
 
   const fetchRecentLeads = async () => {
     try{
-      const response = await axios.get('http://localhost:5000/leads/recent')
+      const response = await api.get('/leads/recent')
       setRecentLeads(response.data)
     }catch(err){
       console.log(err)
@@ -68,7 +118,7 @@ const lostGrowthFormatted = lostGrowth.toFixed(1);
 
   const fetchLeadsToday = async () => {
     try{
-      const response = await axios.get('http://localhost:5000/leads/today')
+      const response = await api.get('/leads/today')
       setLeadsToday(response.data.total)
     }catch(err){
       console.log(err)
@@ -77,7 +127,7 @@ const lostGrowthFormatted = lostGrowth.toFixed(1);
 
   const fetchLeadsLastWeek = async () => {
     try{
-      const response = await axios.get('http://localhost:5000/leads/percentage')
+      const response = await api.get('/leads/percentage')
       setLeadsLastWeek(response.data.total)
     }catch(err){
       console.log(err)
@@ -86,7 +136,7 @@ const lostGrowthFormatted = lostGrowth.toFixed(1);
 
   const fetchConvertedLeads = async () => {
     try{
-      const response = await axios.get('http://localhost:5000/leads/converted')
+      const response = await api.get('/leads/converted')
       setConvertedLeads(response.data.total)
     }catch(error){
       console.log(error)
@@ -95,7 +145,7 @@ const lostGrowthFormatted = lostGrowth.toFixed(1);
 
   const fetchLostLeads = async () => {
     try{
-      const response = await axios.get('http://localhost:5000/leads/lost')
+      const response = await api.get('/leads/lost')
       setLostLeads(response.data.total)
     }catch(error){
       console.log(error)
@@ -105,7 +155,7 @@ const lostGrowthFormatted = lostGrowth.toFixed(1);
 
   const fetchPendingLeads = async () => {
     try{
-      const response = await axios.get('http://localhost:5000/leads/pending')
+      const response = await api.get('/leads/pending')
       setPendingLeads(response.data.total)
     }catch(error){
       console.log(error)
@@ -115,7 +165,7 @@ const lostGrowthFormatted = lostGrowth.toFixed(1);
 
   const fetchTotalLeads = async() => {
     try{
-      const response = await  axios.get('http://localhost:5000/leads/total')
+      const response = await api.get('/leads/total')
       setTotalLeads(response.data.total)
     }catch (err){
       console.log(err)
@@ -124,7 +174,7 @@ const lostGrowthFormatted = lostGrowth.toFixed(1);
 
   const fetchTotalDepartments = async () => {
     try{
-      const response = await axios.get('http://localhost:5000/departments/total')
+      const response = await api.get('/departments/total')
       setTotalDepartments(response.data.total)
     }catch(err){
       console.log(err)
@@ -133,7 +183,7 @@ const lostGrowthFormatted = lostGrowth.toFixed(1);
 
   const fetchTotalDesignations = async () => {
     try{
-      const response = await axios.get('http://localhost:5000/designations/sumup/total')
+      const response = await api.get('/designations/sumup/total')
       setTotalDesignations(response.data.total)
     }catch(err){
       console.log(err)
@@ -159,7 +209,7 @@ const lostGrowthFormatted = lostGrowth.toFixed(1);
 
     {/* PAGE TITLE */}
     <div className="mb-6">
-      <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-800">
+      <h1 className="text-2xl mt-4 sm:text-3xl lg:text-4xl font-bold text-gray-800">
         Dashboard
       </h1>
       <p className="text-sm sm:text-base text-gray-500 mt-1">
@@ -171,10 +221,13 @@ const lostGrowthFormatted = lostGrowth.toFixed(1);
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
 
       {/* LEADS TODAY */}
+     
       <div className="p-5 bg-white rounded-2xl shadow-md border border-gray-100 flex justify-between items-center">
         <div>
-          <p className="text-gray-500 text-sm">Leads Today</p>
-          <h2 className="text-3xl font-bold text-gray-900">{leadsToday}</h2>
+          <p className="text-gray-500 text-sm text-left">Leads Today</p>
+           <button onClick={handleLeadsToday} className="hover:cursor-pointer">
+          <h2 className="text-3xl font-bold text-gray-900 text-left">{leadsToday}</h2>
+          </button>
           <p className={`text-xs mt-1 font-medium ${growthPercentage >= 0 ? "text-green-600" : "text-red-600"}`}>
             {growthPercentage >= 0 ? "↑" : "↓"} {Math.abs(growthFormatted)}% vs last week
           </p>
@@ -187,8 +240,10 @@ const lostGrowthFormatted = lostGrowth.toFixed(1);
       {/* CONVERTED */}
       <div className="p-5 bg-white rounded-2xl shadow-md border border-gray-100 flex justify-between items-center">
         <div>
-          <p className="text-gray-500 text-sm">Converted</p>
-          <h2 className="text-3xl font-bold text-gray-900">{convertedLeads}</h2>
+          <p className="text-gray-500 text-sm text-left">Converted</p>
+          <button onClick={handleConvertedLeads} className="hover:cursor-pointer">
+          <h2 className="text-3xl font-bold text-gray-900 text-left">{convertedLeads}</h2>
+      </button>
           <p className={`text-xs mt-1 font-medium ${convertedPercentage >= 0 ? "text-green-600" : "text-red-600"}`}>
             {convertedPercentage >= 0 ? "↑" : "↓"} {Math.abs(convertedFormatted)}% vs last week
           </p>
@@ -201,8 +256,10 @@ const lostGrowthFormatted = lostGrowth.toFixed(1);
       {/* LOST */}
       <div className="p-5 bg-white rounded-2xl shadow-md border border-gray-100 flex justify-between items-center">
         <div>
-          <p className="text-gray-500 text-sm">Lost</p>
-          <h2 className="text-3xl font-bold text-gray-900">{lostLeads}</h2>
+          <p className="text-gray-500 text-sm text-left">Lost</p>
+      <button onClick={handleLostLeads} className="hover:cursor-pointer">
+          <h2 className="text-3xl font-bold text-gray-900 text-left">{lostLeads}</h2>
+      </button>
           <p className={`text-xs mt-1 font-medium ${lostGrowth >= 0 ? "text-red-600" : "text-green-600"}`}>
             {lostGrowth >= 0 ? "↑" : "↓"} {Math.abs(lostGrowthFormatted)}% vs last week
           </p>
@@ -213,10 +270,12 @@ const lostGrowthFormatted = lostGrowth.toFixed(1);
       </div>
 
       {/* PENDING */}
-      <div className="p-5 bg-white rounded-2xl shadow-md border border-gray-100 flex justify-between items-center">
+      <div className="p-7 bg-white rounded-2xl shadow-md border border-gray-100 flex justify-between items-center">
         <div>
-          <p className="text-gray-500 text-sm">Pending Follow-ups</p>
-          <h2 className="text-3xl font-bold text-gray-900">{pendingLeads}</h2>
+          <p className="text-gray-500 text-sm text-left">Pending Follow-ups</p>
+      <button onClick={handleLeadsToday} className="hover:cursor-pointer">
+          <h2 className="text-3xl font-bold text-gray-900 text-left">{pendingLeads}</h2>
+      </button>
         </div>
         <div className="p-3 bg-yellow-50 rounded-xl">
           <FiClock size={26} className="text-yellow-600" />
@@ -279,22 +338,334 @@ const lostGrowthFormatted = lostGrowth.toFixed(1);
       {/* SIDE STATS */}
       <div className="space-y-4">
         <div className="p-5 bg-white rounded-2xl shadow-lg border border-gray-100">
+          <Link to={'/admin/leads'}>
           <h2 className="text-3xl font-bold text-blue-600">{totalLeads}</h2>
+          </Link>
           <p className="text-gray-600 font-medium">Total Leads</p>
         </div>
 
         <div className="p-5 bg-white rounded-2xl shadow-lg border border-gray-100">
+          <Link to={'/admin/departments'}>
           <h2 className="text-3xl font-bold text-purple-600">{totalDepartments}</h2>
+          </Link>
           <p className="text-gray-600 font-medium">Departments</p>
         </div>
 
         <div className="p-5 bg-white rounded-2xl shadow-lg border border-gray-100">
+          <Link to={'/admin/designations'}>
           <h2 className="text-3xl font-bold text-green-600">{totalDesignations}</h2>
+          </Link>
           <p className="text-gray-600 font-medium">Designations</p>
         </div>
       </div>
 
     </div>
+
+{
+  
+leadsTodayModal && (
+      <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50">
+<div className="
+  bg-white
+  rounded-2xl
+  shadow-xl
+  border border-gray-200
+  relative
+  w-[95vw] sm:w-[90vw] lg:w-[80vw] xl:w-[70vw]
+  max-h-[90vh]
+  flex flex-col
+">
+
+          {/* CLOSE */}
+          <button
+            className="absolute top-3 right-3 text-gray-600 text-lg hover:cursor-pointer"
+            onClick={()=>setLeadsTodayModal(false)}
+          >
+            ✖
+          </button>
+          {leadsTodayData.length === 0 ? (
+  <p className="text-center text-gray-500 py-6 w-180">
+    No leads today
+  </p>
+) : (
+<div className="hidden md:block overflow-x-auto overflow-y-auto max-h-[65vh]">
+  <table className="min-w-[900px] w-full text-sm">
+
+            <thead>
+              <tr>
+                <th className="border px-6 py-3 border-gray-200 whitespace-nowrap">
+ID</th>
+                <th className="border px-6 py-3 border-gray-200 whitespace-nowrap">
+Name</th>
+                <th className="border px-6 py-3 border-gray-200 whitespace-nowrap">
+Company</th>
+                <th className="border px-6 py-3 border-gray-200 whitespace-nowrap">
+Email</th>
+                <th className="border px-6 py-3 border-gray-200 whitespace-nowrap">
+Phone</th>
+                <th className="border px-6 py-3 border-gray-200 whitespace-nowrap">
+Assigned To</th>
+              </tr>
+              </thead>
+              <tbody>
+
+          {
+            leadsTodayData.map((item) => (
+          <tr key={item.id}>
+            <td className="border px-3 py-2 text-center border-gray-200 whitespace-nowrap">
+{item.id}</td>
+            <td className="border px-3 py-2 text-center border-gray-200 whitespace-nowrap">
+{item.name}</td>
+            <td className="border px-3 py-2 text-center border-gray-200 whitespace-nowrap">
+{item.company}</td>
+            <td className="border px-3 py-2 text-center border-gray-200 whitespace-nowrap">
+{item.email}</td>
+            <td className="border px-3 py-2 text-center border-gray-200 whitespace-nowrap">
+{item.phone}</td>
+            <td className="border px-3 py-2 text-center border-gray-200 whitespace-nowrap">
+{item.assigned_to}</td>
+          </tr>    
+              
+            ))
+          }
+          </tbody>
+          </table>
+          </div>)}
+
+          
+
+              <div>
+
+          </div>
+<div className="space-y-3 md:hidden overflow-y-auto max-h-[65vh]">
+  {leadsTodayData.map(item => (
+    <div key={item.id} className="border border-gray-200 rounded-xl p-4 shadow-md">
+      <p className="font-semibold">{item.name}</p>
+      <p className="text-sm text-gray-500">{item.company}</p>
+
+      <div className="mt-2 text-sm">
+        <p><b>Email:</b> {item.email}</p>
+        <p><b>Phone:</b> {item.phone}</p>
+        <p><b>Assigned:</b> {item.assigned_to || "—"}</p>
+      </div>
+    </div>
+  ))}
+</div>
+
+        </div>
+        
+        
+        
+      </div>
+    )}
+
+    
+
+{leadsConvertedModal && (
+  <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50">
+
+    {/* MODAL */}
+    <div className="
+      bg-white
+      rounded-2xl
+      shadow-xl
+      border border-gray-200
+      relative
+      w-[95vw] sm:w-[90vw] lg:w-[80vw] xl:w-[70vw]
+      max-h-[90vh]
+      p-4 sm:p-6
+      flex flex-col
+    ">
+
+      {/* CLOSE */}
+      <button
+        className="absolute top-3 right-3 text-gray-600 text-lg"
+        onClick={() => setLeadsConvertedModal(false)}
+      >
+        ✖
+      </button>
+
+      {/* EMPTY STATE */}
+      {leadsConvertedData.length === 0 ? (
+        <p className="text-center text-gray-500 py-10">
+          No converted leads!
+        </p>
+      ) : (
+        <>
+          {/* DESKTOP TABLE */}
+          <div className="hidden md:block overflow-x-auto overflow-y-auto max-h-[65vh] rounded-lg border border-gray-200">
+            <table className="min-w-[900px] w-full text-sm">
+              <thead className="bg-gray-50">
+                <tr>
+                  {["ID","Name","Company","Email","Phone","Assigned To"].map(h => (
+                    <th
+                      key={h}
+                      className="border px-4 py-2 border-gray-200 whitespace-nowrap"
+                    >
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {leadsConvertedData.map(item => (
+                  <tr key={item.id} className="hover:bg-gray-50">
+                    <td className="border px-3 py-2 text-center">{item.id}</td>
+                    <td className="border px-3 py-2">{item.name}</td>
+                    <td className="border px-3 py-2">{item.company}</td>
+                    <td className="border px-3 py-2">{item.email}</td>
+                    <td className="border px-3 py-2">{item.phone}</td>
+                    <td className="border px-3 py-2 text-center">
+                      {item.assigned_to || "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* MOBILE CARDS */}
+          <div className="md:hidden space-y-3 overflow-y-auto max-h-[65vh]">
+            {leadsConvertedData.map(item => (
+              <div
+                key={item.id}
+                className="border rounded-xl p-4 shadow-sm"
+              >
+                <p className="font-semibold text-gray-800">
+                  {item.name}
+                </p>
+                <p className="text-sm text-gray-500">
+                  {item.company}
+                </p>
+
+                <div className="mt-2 text-sm space-y-1">
+                  <p><b>Email:</b> {item.email}</p>
+                  <p><b>Phone:</b> {item.phone}</p>
+                  <p><b>Assigned:</b> {item.assigned_to || "—"}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  </div>
+)}
+
+{leadsLostModal && (
+  <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50">
+
+    {/* MODAL */}
+    <div
+      className="
+        bg-white
+        rounded-2xl
+        shadow-xl
+        border border-gray-200
+        relative
+        w-[95vw] sm:w-[90vw] lg:w-[80vw] xl:w-[70vw]
+        max-h-[90vh]
+        p-4 sm:p-6
+        flex flex-col
+      "
+    >
+      {/* CLOSE */}
+      <button
+        className="absolute top-3 right-3 text-gray-600 text-lg"
+        onClick={() => setLeadsLostModal(false)}
+      >
+        ✖
+      </button>
+
+      {/* EMPTY STATE */}
+      {leadsLostData.length === 0 ? (
+        <p className="text-center text-gray-500 py-10">
+          🎉 Congratulations! No leads lost yet.
+        </p>
+      ) : (
+        <>
+          {/* DESKTOP TABLE */}
+          <div className="hidden md:block overflow-x-auto overflow-y-auto max-h-[65vh] rounded-lg border border-gray-200">
+            <table className="min-w-[900px] w-full text-sm">
+              <thead className="bg-gray-50">
+                <tr>
+                  {["ID", "Name", "Company", "Email", "Phone", "Assigned To"].map(
+                    (h) => (
+                      <th
+                        key={h}
+                        className="border px-4 py-2 border-gray-200 whitespace-nowrap"
+                      >
+                        {h}
+                      </th>
+                    )
+                  )}
+                </tr>
+              </thead>
+
+              <tbody>
+                {leadsLostData.map((item) => (
+                  <tr key={item.id} className="hover:bg-gray-50">
+                    <td className="border px-3 py-2 text-center">{item.id}</td>
+                    <td className="border px-3 py-2">{item.name}</td>
+                    <td className="border px-3 py-2">{item.company}</td>
+                    <td className="border px-3 py-2">{item.email}</td>
+                    <td className="border px-3 py-2">{item.phone}</td>
+                    <td className="border px-3 py-2 text-center">
+                      {item.assigned_to || "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* MOBILE CARDS */}
+          <div className="md:hidden space-y-3 overflow-y-auto max-h-[65vh]">
+            {leadsLostData.map((item) => (
+              <div
+                key={item.id}
+                className="border border-gray-200 rounded-xl p-4 shadow-md"
+              >
+                <p className="font-semibold text-gray-800">{item.name}</p>
+                <p className="text-sm text-gray-500">{item.company}</p>
+
+                <div className="mt-2 text-sm space-y-1">
+                  <p>
+                    <b>Email:</b> {item.email}
+                  </p>
+                  <p>
+                    <b>Phone:</b> {item.phone}
+                  </p>
+                  <p>
+                    <b>Assigned:</b> {item.assigned_to || "—"}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  </div>
+)}
+
+
+
+    {followupModal && (
+      <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50">
+        <div className="bg-white p-6 rounded-2xl w-[420px] shadow-xl border border-gray-200 relative">
+
+          {/* CLOSE */}
+          <button
+            className="absolute top-3 right-3 text-gray-600 text-lg hover:cursor-pointer"
+            onClick={()=>setFollowupModal(false)}
+          >
+            ✖
+          </button>
+
+        </div>
+      </div>
+    )}
 
   </div>
 );

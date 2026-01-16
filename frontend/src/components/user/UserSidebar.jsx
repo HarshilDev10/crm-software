@@ -59,11 +59,12 @@ const UserSidebar = () => {
           transform transition-transform duration-300 z-50
           ${open ? "translate-x-0" : "-translate-x-full"}
           lg:translate-x-0
+          
         `}
       >
         {/* HEADER */}
         <div className="flex items-center justify-between px-4 h-[72px] border-b border-white/10">
-          <img src={logo} alt="logo" className="h-9 mx-auto object-contain" />
+          <Link to={'/user/profile'}><img src={logo} alt="logo" className="h-9 mx-auto object-contain" /></Link>
           <button
             className="lg:hidden text-white"
             onClick={() => setOpen(false)}

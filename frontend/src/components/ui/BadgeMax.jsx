@@ -214,7 +214,7 @@ const handleClearAll = async () => {
       </div>
 
       {/* PAGINATION */}
-      {notifications.length > 0 && (
+      {/* {notifications.length > 0 && (
         <div className="flex justify-center items-center gap-4 py-3 ">
           <button
             onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
@@ -240,7 +240,7 @@ const handleClearAll = async () => {
             Next
           </button>
         </div>
-      )}
+      )} */}
 
       {/* FOOTER ACTIONS */}
       <div className="flex justify-between px-6 py-4 rounded-2xl bg-gray-50">

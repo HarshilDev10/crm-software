@@ -48,25 +48,25 @@ const Departments = () => {
         status:false
     })
 
-    const items_per_page = 10;
-const [currentPage, setCurrentPage] = useState(1);
+//     const items_per_page = 10;
+// const [currentPage, setCurrentPage] = useState(1);
 
-const totalPages = Math.max(
-  1,
-  Math.ceil(filteredDepartments.length / items_per_page)
-);
+// const totalPages = Math.max(
+//   1,
+//   Math.ceil(filteredDepartments.length / items_per_page)
+// );
 
-useEffect(() => {
-  if (filteredDepartments.length === 0) {
-    setCurrentPage(1);
-  } else if (currentPage > totalPages) {
-    setCurrentPage(totalPages);
-  }
-}, [filteredDepartments.length, totalPages]);
+// useEffect(() => {
+//   if (filteredDepartments.length === 0) {
+//     setCurrentPage(1);
+//   } else if (currentPage > totalPages) {
+//     setCurrentPage(totalPages);
+//   }
+// }, [filteredDepartments.length, totalPages]);
 
-const startIndex = (currentPage - 1) * items_per_page;
-const endIndex = startIndex + items_per_page;
-const paginatedDepartments = filteredDepartments.slice(startIndex, endIndex);
+// const startIndex = (currentPage - 1) * items_per_page;
+// const endIndex = startIndex + items_per_page;
+// const paginatedDepartments = filteredDepartments.slice(startIndex, endIndex);
 
     const fetchDepartments = async () => {
         try{
@@ -154,7 +154,7 @@ const paginatedDepartments = filteredDepartments.slice(startIndex, endIndex);
 
     {/* PAGE TITLE */}
     <div className="mb-6">
-      <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-800">
+      <h1 className="text-2xl mt-4 sm:text-3xl lg:text-4xl font-bold text-gray-800">
         Departments
       </h1>
       <p className="text-sm sm:text-base text-gray-500 mt-1">
@@ -202,7 +202,7 @@ const paginatedDepartments = filteredDepartments.slice(startIndex, endIndex);
 
     {/* ================= MOBILE VIEW (CARDS) ================= */}
     <div className="grid grid-cols-1 gap-4 md:hidden">
-      {paginatedDepartments.map((item) => (
+      {filteredDepartments.map((item) => (
         <div
           key={item.department_id}
           className="bg-white p-4 rounded-xl shadow border border-gray-200"
@@ -272,8 +272,8 @@ const paginatedDepartments = filteredDepartments.slice(startIndex, endIndex);
         </thead>
 
         <tbody>
-          {paginatedDepartments.length > 0 ? (
-            paginatedDepartments.map((item, index) => (
+          {filteredDepartments.length > 0 ? (
+            filteredDepartments.map((item, index) => (
               <tr
                 key={item.department_id}
                 className={`${index % 2 === 0 ? "bg-white" : "bg-gray-100"} hover:bg-gray-200`}
@@ -339,7 +339,7 @@ const paginatedDepartments = filteredDepartments.slice(startIndex, endIndex);
     </div>
 
     {/* PAGINATION */}
-    {filteredDepartments.length > 0 && (
+    {/* {filteredDepartments.length > 0 && (
       <div className="flex justify-center items-center gap-4 mt-6">
         <button
           onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
@@ -361,7 +361,135 @@ const paginatedDepartments = filteredDepartments.slice(startIndex, endIndex);
           Next
         </button>
       </div>
+    )} */}
+     {/* ADD MODAL */}
+    {isModal && (
+      <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50">
+        <div className="bg-white p-6 rounded-2xl w-[420px] shadow-xl border border-gray-200 relative">
+
+          {/* CLOSE */}
+          <button
+            className="absolute top-3 right-3 text-gray-600 text-lg hover:cursor-pointer"
+            onClick={() => setIsModal(false)}
+          >
+            ✖
+          </button>
+
+          <h2 className="text-xl font-semibold mb-4 text-gray-800">Add Department</h2>
+
+          <form onSubmit={handleSave} className="space-y-4">
+
+            <input
+              name="name"
+              placeholder="Department Name"
+              className="w-full px-4 py-2 border rounded-xl shadow-sm hover:cursor-pointer"
+              onChange={handleChange}
+            />
+
+            <input
+              name="description"
+              placeholder="Description"
+              className="w-full px-4 py-2 border rounded-xl shadow-sm hover:cursor-pointer"
+              onChange={handleChange}
+            />
+
+            <label className="flex items-center gap-2 text-gray-700 hover:cursor-pointer">
+              <input type="checkbox" name="status" onChange={handleChange} />
+              Active
+            </label>
+
+            <div className="flex justify-end gap-3 mt-4">
+              <button
+                type="button"
+                className="px-4 py-2 border rounded-lg hover:bg-gray-100 hover:cursor-pointer"
+                onClick={() => setIsModal(false)}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="submit"
+                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 hover:cursor-pointer"
+              >
+                Submit
+              </button>
+            </div>
+
+          </form>
+        </div>
+      </div>
     )}
+
+    {/* EDIT MODAL */}
+    {EditModal && (
+      <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50">
+        <div className="bg-gray-100 p-6 rounded-2xl w-[420px] shadow-xl border border-gray-200 relative">
+
+          <button
+            className="absolute top-3 right-3 text-gray-600 text-lg hover:cursor-pointer"
+            onClick={() => setEditModal(false)}
+          >
+            ✖
+          </button>
+
+          <h2 className="text-xl font-semibold mb-4 text-gray-800">Edit Department</h2>
+
+          <form onSubmit={handleEdit} className="space-y-4">
+
+            <input
+              disabled
+              value={editForm.department_id}
+              className="w-full px-4 py-2 rounded-xl shadow-sm bg-gray-100"
+            />
+
+            <input
+              value={editForm.name}
+              onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+              className="w-full px-4 py-2 rounded-xl shadow-sm hover:cursor-pointer"
+            />
+
+            <input
+              value={editForm.description}
+              onChange={(e) =>
+                setEditForm({ ...editForm, description: e.target.value })
+              }
+              className="w-full px-4 py-2 rounded-xl shadow-sm hover:cursor-pointer"
+            />
+
+            <label className="flex items-center gap-2 text-gray-700 hover:cursor-pointer">
+              <input
+                type="checkbox"
+                checked={editForm.status}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, status: e.target.checked })
+                }
+              />
+              Active
+            </label>
+
+            <div className="flex justify-end gap-3 mt-4">
+              <button
+                type="button"
+                className="px-4 py-2 border rounded-lg hover:bg-gray-100 hover:cursor-pointer"
+                onClick={() => setEditModal(false)}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="submit"
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 hover:cursor-pointer"
+              >
+                Submit
+              </button>
+            </div>
+
+          </form>
+
+        </div>
+      </div>
+    )}
+
 
   </div>
 );

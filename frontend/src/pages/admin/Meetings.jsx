@@ -89,7 +89,7 @@ const Meetings = () => {
     {/* HEADER */}
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-gray-800">
+        <h1 className="text-2xl mt-4 sm:text-3xl font-bold text-gray-800">
           Meetings
         </h1>
         <p className="text-sm sm:text-base text-gray-500">
@@ -218,7 +218,7 @@ const Meetings = () => {
                   </span>
                 </td>
 
-                <td className="p-4 text-center truncate max-w-[200px]"><a href={m.meet_link} target="blank" className="px-2 py-1 rounded-lg bg-blue-100 text-blue-600">
+                <td className="p-4 text-center truncate max-w-[200px]"><a href={m.meet_link} target="blank" className="px-2 py-1 rounded-lg bg-blue-600 text-white hover:bg-blue-500">
                   Join
                 </a>
                 </td>

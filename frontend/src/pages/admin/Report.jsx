@@ -29,8 +29,8 @@ const closeViewModal = () => {
 };
 
 
-  const items_per_page = 10;
-  const [currentPage, setCurrentPage] = useState(1);
+  // const items_per_page = 10;
+  // const [currentPage, setCurrentPage] = useState(1);
 
   /* ================= FETCH PROJECT REPORTS ================= */
 
@@ -76,24 +76,24 @@ const closeViewModal = () => {
 
   /* ================= PAGINATION ================= */
 
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredReports.length / items_per_page)
-  );
+  // const totalPages = Math.max(
+  //   1,
+  //   Math.ceil(filteredReports.length / items_per_page)
+  // );
 
-  useEffect(() => {
-    if (filteredReports.length === 0) {
-      setCurrentPage(1);
-    } else if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
-    }
-  }, [filteredReports.length, totalPages]);
+  // useEffect(() => {
+  //   if (filteredReports.length === 0) {
+  //     setCurrentPage(1);
+  //   } else if (currentPage > totalPages) {
+  //     setCurrentPage(totalPages);
+  //   }
+  // }, [filteredReports.length, totalPages]);
 
-  const startIndex = (currentPage - 1) * items_per_page;
-  const paginatedReports = filteredReports.slice(
-    startIndex,
-    startIndex + items_per_page
-  );
+  // const startIndex = (currentPage - 1) * items_per_page;
+  // const paginatedReports = filteredReports.slice(
+  //   startIndex,
+  //   startIndex + items_per_page
+  // );
 
   /* ================= FORMAT DATE ================= */
 
@@ -140,7 +140,7 @@ const handleSubmit = async () => {
 
       {/* HEADER */}
       <div className="mb-6">
-        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900">
+        <h1 className="text-2xl mt-4 sm:text-3xl lg:text-4xl font-bold text-gray-900">
           Project Reports
         </h1>
         <p className="text-gray-500 mt-1">
@@ -167,9 +167,9 @@ const handleSubmit = async () => {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="px-4 py-2 rounded-xl bg-white shadow"
           >
-            <option value="all">All</option>
-            <option value="WORKING">Working</option>
-            <option value="CLOSED">Closed</option>
+            <option className="text-[10px]" value="all">All</option>
+            <option className="text-[10px]" value="WORKING">Working</option>
+            <option className="text-[10px]" value="CLOSED">Closed</option>
           </select>
 
           <input
@@ -183,7 +183,7 @@ const handleSubmit = async () => {
 
       {/* ================= MOBILE CARDS ================= */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 lg:hidden">
-        {paginatedReports.map((item) => (
+        {filteredReports.map((item) => (
           <div
             key={item.report_id}
             className="bg-white rounded-xl p-4 shadow-md"
@@ -216,7 +216,7 @@ const handleSubmit = async () => {
             <div className="flex gap-2 mt-4">
               <button
                 onClick={() => openViewModal(item)}
-                className="flex-1 bg-gray-100 rounded-lg py-1"
+                className="flex-1 bg-gray-100 rounded-lg py-2"
               >
                 View
               </button>
@@ -228,7 +228,7 @@ const handleSubmit = async () => {
                     setForm({ title: item.project_name, message: "" });
                     setModal(true);
                   }}
-                  className="flex-1 bg-blue-100 text-blue-600 rounded-lg py-1"
+                  className="flex-1 bg-blue-100 text-blue-600 rounded-lg px-2 py-2"
                 >
                   Request
                 </button>
@@ -253,7 +253,7 @@ const handleSubmit = async () => {
             </tr>
           </thead>
           <tbody>
-            {paginatedReports.map((item) => (
+            {filteredReports.map((item) => (
               <tr key={item.report_id} className="text-center hover:bg-gray-50 text-xs">
                 <td className="p-4">{item.report_id}</td>
                 <td className="p-4">
@@ -266,7 +266,7 @@ const handleSubmit = async () => {
                 <td className="p-4 space-x-2">
                   <button
                     onClick={() => openViewModal(item)}
-                    className="bg-gray-100 px-3 py-1 rounded"
+                    className="bg-gray-100 px-3 py-2 rounded hover:cursor-pointer hover:bg-gray-300"
                   >
                     View
                   </button>
@@ -277,7 +277,7 @@ const handleSubmit = async () => {
                         setForm({ title: item.project_name, message: "" });
                         setModal(true);
                       }}
-                      className="bg-blue-100 text-blue-600 px-2 py-1 rounded"
+                      className="bg-blue-100 text-blue-600 px-2 py-2 rounded hover:bg-blue-600 hover:cursor-pointer hover:text-white"
                     >
                       Request Update
                     </button>
@@ -290,7 +290,7 @@ const handleSubmit = async () => {
       </div>
 
       {/* PAGINATION */}
-      <div className="flex justify-center items-center gap-4 mt-6">
+      {/* <div className="flex justify-center items-center gap-4 mt-6">
         <button
           disabled={currentPage === 1}
           onClick={() => setCurrentPage((p) => p - 1)}
@@ -308,13 +308,13 @@ const handleSubmit = async () => {
         >
           Next
         </button>
-      </div>
+      </div> */}
 
       {/* VIEW MODAL */}
       {viewModal && viewReport && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
           <div className="bg-white max-w-2xl w-full p-6 rounded-xl">
-            <h2 className="text-xl font-semibold mb-4">
+            <h2 className="text-xl font-semibold mb-4 ">
               Project Report Details
             </h2>
             <p><b>Project:</b> {viewReport.project_name}</p>

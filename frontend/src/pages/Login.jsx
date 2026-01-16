@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import api from "../utils/RoutingApi";
+import { FiEye, FiEyeOff, FiLock, FiMail } from "react-icons/fi";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -9,6 +10,9 @@ const Login = () => {
     email: "",
     password: ""
   });
+
+  const [showPassword,setShowPassword] = useState(false);
+  
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -21,10 +25,6 @@ const Login = () => {
       const res = await api.post("/login", form,{
         withCredentials:true
       });
-
-      // Save user in storage
-      localStorage.setItem("user", JSON.stringify(res.data));
-
       // Role based redirect
       if (res.data.role === "admin") {
         navigate("/admin/dashboard");
@@ -46,32 +46,44 @@ const Login = () => {
       >
         <h2 className="text-2xl font-bold text-center text-blue-600">Login</h2>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Email Address
-          </label>
-          <input
-            type="email"
-            name="email"
-            value={form.email}
-            onChange={handleChange}
-            placeholder="Enter your email"
-            className="w-full border border-gray-300 rounded-md px-4 py-2 text-sm"
-          />
-        </div>
+<div className="relative w-full">
+  <FiMail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm" />
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+  <input
+    type="email"
+    name="email"
+    value={form.email}
+    onChange={handleChange}
+    placeholder="Enter your email"
+    className="w-full pl-9 pr-4 py-2 text-sm text-gray-700 border-gray-300 bg-gray-100 rounded-md focus:outline-none"
+  />
+</div>
+
+
+        <div className="relative w-full">
+          {/* <label className="block text-sm font-medium text-gray-700 mb-1">
             Password
-          </label>
+          </label> */}
+          <FiLock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></FiLock>
           <input
-            type="password"
+            type={showPassword ? 'text' : 'password'}
             name="password"
             value={form.password}
             onChange={handleChange}
             placeholder="Enter your password"
-            className="w-full border border-gray-300 rounded-md px-4 py-2 text-sm"
+            className="w-full pl-9 text-gray-700 border-gray-300 bg-gray-100 rounded-md px-4 py-2 text-sm"
           />
+          <button
+    type="button"
+    onClick={() => setShowPassword(!showPassword)}
+    className="absolute right-3 top-1/2 -translate-y-1/2"
+  >
+    {showPassword ? <FiEyeOff className="text-gray-500" /> : <FiEye className="text-gray-500" />}
+  </button>
+        </div>
+
+        <div className="flex justify-end italic text-gray-500">
+          <p>Forgot Password ?</p>
         </div>
 
         <button
@@ -80,7 +92,13 @@ const Login = () => {
         >
           Login
         </button>
+
+        <div className="text-gray-500 text-sm text-center">
+        Didnt have an account ? <Link to={'/register'} className="italic">Register Now</Link>
+      </div>
       </form>
+
+      
     </div>
   );
 };

@@ -92,7 +92,7 @@ const submitProjectAction = async () => {
 
 
   return (
-    <div className="p-8 w-full bg-gray-50">
+    <div className=" w-full bg-gray-50">
 
       {/* HEADER */}
 <div className="mb-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">

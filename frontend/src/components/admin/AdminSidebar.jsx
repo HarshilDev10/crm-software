@@ -64,7 +64,7 @@ const AdminSidebar = () => {
       >
         {/* HEADER */}
         <div className="flex items-center justify-between px-4 h-[72px] border-b border-white/10">
-          <img src={logo} alt="logo" className="h-9 ml-10" />
+          <Link to={'/admin/dashboard'}><img src={logo} alt="logo" className="h-9 ml-10" /></Link>
           <button
             className="lg:hidden text-white"
             onClick={() => setOpen(false)}

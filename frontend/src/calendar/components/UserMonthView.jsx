@@ -7,16 +7,16 @@ import {
   getEventDate,
 } from "../../utils/dateUtils";
 import api from "../../utils/RoutingApi";
+import DayView from "./DayView";
 
 const UserMonthView = () => {
-  
-
-  
 
   const [events, setEvents] = useState([]);
     
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
+  const [viewType, setViewType] = useState("month");
+
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
@@ -34,7 +34,6 @@ const UserMonthView = () => {
 const fetchEvents = async () => {
   try {
     const response = await api.get("/user/calendar/events");
-    console.log("Calendar events:", response.data);
     setEvents(response.data);
   } catch (err) {
     console.error(err);
@@ -85,10 +84,15 @@ const fetchEvents = async () => {
             Today
           </button>
 
-          <select className="bg-blue-100 text-blue-700 px-2 py-1 rounded-lg">
-            <option>Month</option>
-            <option>Day</option>
-          </select>
+          <select
+  className="bg-blue-100 text-blue-700 px-2 py-1 rounded-lg"
+  value={viewType}
+  onChange={(e) => setViewType(e.target.value)}
+>
+  <option value="month">Month</option>
+  <option value="day">Day</option>
+</select>
+
         </div>
       </div>
 
@@ -102,25 +106,36 @@ const fetchEvents = async () => {
       </div>
 
       {/* MONTH GRID */}
-      <div className="grid grid-cols-7 gap-2">
+      {
+        viewType === 'month' && (
+
+          <div className="grid grid-cols-7 gap-2">
         {monthDays.map((date, index) => {
           const dayEvents = events.filter((event) =>
             isSameDay(getEventDate(event), date)
-          );
+        );
 
-          const isCurrentMonth = date.getMonth() === month;
-
-          return (
-            <div
-  key={index}
+        const isCurrentMonth = date.getMonth() === month;
+        
+        return (
+          <div
+          key={index}
   onClick={() => setSelectedDate(date)}
   className={`
     relative
+                h-[80px]
+                w-[50px]
+                rounded-lg
+                md:w-[168px]
+                md:h-[100px]
+                border
+                border-gray-200
+                p-1.5
     ${!isCurrentMonth ? "bg-gray-100 text-gray-400 hover:cursor-pointer" : ""}
     ${isToday(date) ? "ring-1 ring-blue-600 border-l-2 border-blue-600 hover:cursor-pointer" : ""}
     ${isSameDay(date, selectedDate) ? "border-l-2 border-gray-600 hover:cursor-pointer" : ""}
     rounded-lg
-  `}
+    `}
 >
   <DayCell date={date} dayEvents={dayEvents} />
 
@@ -131,6 +146,16 @@ const fetchEvents = async () => {
           );
         })}
       </div>
+)}
+
+{viewType === "day" && (
+  <DayView
+    selectedDate={selectedDate}
+    events={events}
+    isAdmin={false}
+  />
+)}
+
     </div>
   );
 };

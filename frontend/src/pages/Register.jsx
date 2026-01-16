@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import api from "../utils/RoutingApi";
 
 const Register = () => {
@@ -93,44 +93,44 @@ const Register = () => {
 
         {/* Full Name */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          {/* <label className="block text-sm font-medium text-gray-700 mb-1">
             Full Name
-          </label>
+          </label> */}
           <input
             type="text"
             onChange={handleChange}
             value={form.name}
             name="name"
             placeholder="Enter your full name"
-            className="w-full border border-gray-300 rounded-md px-4 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+            className="w-full border-gray-300 rounded-md bg-gray-100 text-gray-700 px-4 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
           />
         </div>
 
         {/* Email */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          {/* <label className="block text-sm font-medium text-gray-700 mb-1">
             Email Address
-          </label>
+          </label> */}
           <input
             type="email"
             value={form.email}
             name="email"
             onChange={handleChange}
             placeholder="Enter your email"
-            className="w-full border border-gray-300 rounded-md px-4 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+            className="w-full  border-gray-300 rounded-md bg-gray-100 text-gray-700 px-4 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
           />
         </div>
 
         {/* Department Dropdown */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          {/* <label className="block text-sm font-medium text-gray-700 mb-1">
             Department
-          </label>
+          </label> */}
           <select
             name="department"
             value={form.department}
             onChange={handleChange}
-            className="w-full border border-gray-300 rounded-md px-4 py-2 text-sm focus:border-blue-500"
+            className="w-full  border-gray-300 rounded-md bg-gray-100 text-gray-700 px-4 py-2 text-sm focus:border-blue-500"
           >
             <option value="">Select department</option>
 
@@ -144,14 +144,14 @@ const Register = () => {
 
         {/* Designation Dropdown */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          {/* <label className="block text-sm font-medium text-gray-700 mb-1">
             Designation
-          </label>
+          </label> */}
           <select
             name="designation"
             value={form.designation}
             onChange={handleChange}
-            className="w-full border border-gray-300 rounded-md px-4 py-2 text-sm focus:border-blue-500"
+            className="w-full  border-gray-300 rounded-md bg-gray-100 text-gray-700 px-4 py-2 text-sm focus:border-blue-500"
             disabled={!form.department}
           >
             <option value="">Select designation</option>
@@ -166,9 +166,9 @@ const Register = () => {
 
         {/* Gender */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          {/* <label className="block text-sm font-medium text-gray-700 mb-1">
             Gender
-          </label>
+          </label> */}
 
           <div className="flex items-center gap-4">
             <label className="flex items-center gap-2">
@@ -208,18 +208,20 @@ const Register = () => {
 
         {/* Password */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          {/* <label className="block text-sm font-medium text-gray-700 mb-1">
             Password
-          </label>
+          </label> */}
           <input
             type="password"
             value={form.password}
             name="password"
             onChange={handleChange}
             placeholder="Create password"
-            className="w-full border border-gray-300 rounded-md px-4 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+            className="w-full  border-gray-300 rounded-md bg-gray-100 text-gray-700 px-4 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
           />
         </div>
+
+        
 
         {/* Submit */}
         <button
@@ -228,6 +230,10 @@ const Register = () => {
         >
           Register
         </button>
+
+        <div>
+          <p className="text-center italic"><Link to={'/login'} className="text-gray-700 ">Already have an account ?</Link></p>
+        </div>
       </form>
     </div>
   );

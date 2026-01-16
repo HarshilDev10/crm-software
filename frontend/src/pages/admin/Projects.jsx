@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import api from '../../utils/RoutingApi';
-import { FiEdit, FiEye } from 'react-icons/fi';
+import { FiEdit, FiEye, FiSearch } from 'react-icons/fi';
 import { FiX } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 
@@ -10,7 +10,10 @@ const Projects = () => {
     const [selectedProject, setSelectedProject] = useState(null);
     const [assignModal, setAssignModal] = useState(false);
     const [users,setUsers] = useState([]);
-    const [assignedUser, setAssignUser] = useState("")
+    const [assignedUser, setAssignedUser] = useState("");
+    const [searchTerm,setSearchTerm] = useState("");
+    // const [openEditModal,setOpenEditModal] = useState(false);
+    // const [form , setForm] = useState([]);
 
     const fetchUsers = async() => {
         try{
@@ -28,10 +31,10 @@ const Projects = () => {
         fetchUsers();
     },[assignModal])
 
-    const handleView = async(project) => {
-        setSelectedProject(project)
-        setViewModal(true)
-    }
+    // const handleView = async(project) => {
+    //     setSelectedProject(project)
+    //     setViewModal(true)
+    // }
 
     const fetchProjects = async() => {
         try{
@@ -62,15 +65,21 @@ const handleAssign = async() => {
 
         toast.success('Project Assigned Successfully!')
         setAssignModal(false)
-        setAssignUser("")
+        setAssignedUser("")
         fetchProjects();
     }catch (err) {
   console.error("Assign error:", err.response?.data || err.message);
   toast.error("Failed to assign user!");
 }
-
-
 }
+const filterProject = projects.filter((item) => {
+    const matchesSearch =
+      String(item.project_id).includes(searchTerm) ||
+      item.project_name?.toLowerCase().includes(searchTerm.toLowerCase());
+
+      return matchesSearch
+});
+
 
     useEffect(()=>{
         fetchProjects();
@@ -81,7 +90,7 @@ const handleAssign = async() => {
 
       {/* HEADER */}
       <div className="mb-6">
-        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900">
+        <h1 className="text-2xl mt-4 sm:text-3xl lg:text-4xl font-bold text-gray-900">
           Projects
         </h1>
         <p className="text-gray-500 mt-1">
@@ -89,9 +98,25 @@ const handleAssign = async() => {
         </p>
       </div>
 
+      {/* FILTERS */}
+            <div className="flex flex-col lg:flex-row lg:justify-between gap-4 mb-6">
+              <div className="relative w-full sm:max-w-sm">
+                <FiSearch className="absolute left-3 top-3 text-gray-400" />
+                <input
+                  type="search"
+                  placeholder="Search by project..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 rounded-xl bg-white shadow"
+                />
+              </div>
+              
+            </div>
+      
+
       {/* ================= MOBILE CARDS ================= */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 lg:hidden">
-        {projects.map((item) => (
+        {filterProject.map((item) => (
           <div
             key={item.project_id}
             className="bg-white rounded-xl p-4 shadow-md"
@@ -166,7 +191,7 @@ const handleAssign = async() => {
             </tr>
           </thead>
           <tbody>
-            {projects.map((item, index) => (
+            {filterProject.map((item, index) => (
               <tr
                 key={item.project_id}
                 className={`text-center hover:bg-gray-50 ${

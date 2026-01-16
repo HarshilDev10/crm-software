@@ -44,68 +44,68 @@ const isOverdue = (dueDate) => {
 
 
 //To Do Pagination
-const items_per_page = 3;
-const [currentPageToDo, setCurrentPageToDo] = useState(1);
+// const items_per_page = 3;
+// const [currentPageToDo, setCurrentPageToDo] = useState(1);
 
-const totalPagesToDo = Math.max(
-  1,
-  Math.ceil(todoTasks.length / items_per_page)
-);
+// const totalPagesToDo = Math.max(
+//   1,
+//   Math.ceil(todoTasks.length / items_per_page)
+// );
 
-useEffect(() => {
-  if (todoTasks.length === 0) {
-    setCurrentPageToDo(1);
-  } else if (currentPageToDo > totalPagesToDo) {
-    setCurrentPageToDo(totalPagesToDo);
-  }
-}, [todoTasks.length, totalPagesToDo]);
+// useEffect(() => {
+//   if (todoTasks.length === 0) {
+//     setCurrentPageToDo(1);
+//   } else if (currentPageToDo > totalPagesToDo) {
+//     setCurrentPageToDo(totalPagesToDo);
+//   }
+// }, [todoTasks.length, totalPagesToDo]);
 
-const startIndexToDo = (currentPageToDo - 1) * items_per_page;
-const endIndexToDo = startIndexToDo + items_per_page;
-const paginatedToDo = todoTasks.slice(startIndexToDo, endIndexToDo);
-
-
-//In Progress Pagination
-const [currentPageInProgress, setCurrentPageInProgress] = useState(1);
-
-const totalPagesInProgress = Math.max(
-  1,
-  Math.ceil(inProgressData.length / items_per_page)
-);
+// const startIndexToDo = (currentPageToDo - 1) * items_per_page;
+// const endIndexToDo = startIndexToDo + items_per_page;
+// const paginatedToDo = todoTasks.slice(startIndexToDo, endIndexToDo);
 
 
-useEffect(() => {
-  if (inProgressData.length === 0) {
-    setCurrentPageInProgress(1);
-  } else if (currentPageInProgress > totalPagesInProgress) {
-    setCurrentPageInProgress(totalPagesInProgress);
-  }
-}, [inProgressData.length, totalPagesInProgress]);
+// //In Progress Pagination
+// const [currentPageInProgress, setCurrentPageInProgress] = useState(1);
 
-const startIndexInProgress = (currentPageInProgress - 1) * items_per_page;
-const endIndexInProgress = startIndexInProgress + items_per_page;
-const paginatedInProgress = inProgressData.slice(startIndexInProgress, endIndexInProgress);
-
-//Completed Pagination
-const [currentPageCompleted, setCurrentPageCompleted] = useState(1);
-
-const totalPagesCompleted = Math.max(
-  1,
-  Math.ceil(completedTaskData.length / items_per_page)
-);
+// const totalPagesInProgress = Math.max(
+//   1,
+//   Math.ceil(inProgressData.length / items_per_page)
+// );
 
 
-useEffect(() => {
-  if (completedTaskData.length === 0) {
-    setCurrentPageCompleted(1);
-  } else if (currentPageCompleted > totalPagesCompleted) {
-    setCurrentPageCompleted(totalPagesCompleted);
-  }
-}, [completedTaskData.length, totalPagesCompleted]);
+// useEffect(() => {
+//   if (inProgressData.length === 0) {
+//     setCurrentPageInProgress(1);
+//   } else if (currentPageInProgress > totalPagesInProgress) {
+//     setCurrentPageInProgress(totalPagesInProgress);
+//   }
+// }, [inProgressData.length, totalPagesInProgress]);
 
-const startIndexCompleted = (currentPageCompleted - 1) * items_per_page;
-const endIndexCompleted = startIndexCompleted + items_per_page;
-const paginatedCompleted = completedTaskData.slice(startIndexCompleted, endIndexCompleted);
+// const startIndexInProgress = (currentPageInProgress - 1) * items_per_page;
+// const endIndexInProgress = startIndexInProgress + items_per_page;
+// const paginatedInProgress = inProgressData.slice(startIndexInProgress, endIndexInProgress);
+
+// //Completed Pagination
+// const [currentPageCompleted, setCurrentPageCompleted] = useState(1);
+
+// const totalPagesCompleted = Math.max(
+//   1,
+//   Math.ceil(completedTaskData.length / items_per_page)
+// );
+
+
+// useEffect(() => {
+//   if (completedTaskData.length === 0) {
+//     setCurrentPageCompleted(1);
+//   } else if (currentPageCompleted > totalPagesCompleted) {
+//     setCurrentPageCompleted(totalPagesCompleted);
+//   }
+// }, [completedTaskData.length, totalPagesCompleted]);
+
+// const startIndexCompleted = (currentPageCompleted - 1) * items_per_page;
+// const endIndexCompleted = startIndexCompleted + items_per_page;
+// const paginatedCompleted = completedTaskData.slice(startIndexCompleted, endIndexCompleted);
 
 
 
@@ -291,13 +291,14 @@ const paginatedCompleted = completedTaskData.slice(startIndexCompleted, endIndex
   <div className="p-8 w-full bg-gray-50">
 
     {/* PAGE HEADER */}
-    <div className="flex justify-between items-center mb-8">
-      <div>
-        <h1 className="text-4xl font-bold text-gray-800">Tasks</h1>
-        <p className="text-gray-500">Manage and track your tasks efficiently.</p>
-      </div>
+    <div className="mb-6">
+      <h1 className="text-2xl mt-4 sm:text-3xl lg:text-4xl font-bold text-gray-800">
+        Tasks
+      </h1>
+      <p className="text-sm sm:text-base text-gray-500 mt-1">
+        Manage all the tasks and assign tasks.
+      </p>
     </div>
-
     <div className="">
             <button
         onClick={() => setModal(true)}
@@ -382,7 +383,7 @@ const paginatedCompleted = completedTaskData.slice(startIndexCompleted, endIndex
       <div className="bg-gray-100 p-5 rounded-xl shadow-sm ">
         <h3 className="font-semibold mb-4 text-gray-700">To Do ({todoTasks.length})</h3>
 
-        {paginatedToDo.map((item) => (
+        {todoTasks.map((item) => (
           <div key={item.id} className="bg-white p-4 rounded-xl shadow-md mb-4  hover:shadow-md transition">
 
             {/* TITLE + ICONS */}
@@ -432,50 +433,6 @@ const paginatedCompleted = completedTaskData.slice(startIndexCompleted, endIndex
             </div>
           </div>
         ))}
-        {paginatedToDo.length > 0 && (
-  <div className="flex justify-center items-center gap-4 mt-6">
-
-    {/* LEFT ARROW */}
-    <button
-      onClick={() =>
-        setCurrentPageToDo((p) => Math.max(1, p - 1))
-      }
-      disabled={currentPageToDo === 1}
-      className="p-2 rounded-full border 
-                 text-blue-600 
-                 disabled:opacity-40 
-                 hover:bg-blue-600 hover:text-white 
-                 transition hover:cursor-pointer"
-      aria-label="Previous page"
-    >
-      <FiChevronLeft size={22} />
-    </button>
-
-    {/* PAGE INDICATOR */}
-    <span className="text-blue-600 font-medium">
-      {currentPageToDo} / {totalPagesToDo}
-    </span>
-
-    {/* RIGHT ARROW */}
-    <button
-      onClick={() =>
-        setCurrentPageToDo((p) =>
-          Math.min(totalPagesToDo, p + 1)
-        )
-      }
-      disabled={currentPageToDo === totalPagesToDo}
-      className="p-2 rounded-full border 
-                 text-blue-600 
-                 disabled:opacity-40 
-                 hover:bg-blue-600 hover:text-white 
-                 transition hover:cursor-pointer"
-      aria-label="Next page"
-    >
-      <FiChevronRight size={22} />
-    </button>
-
-  </div>
-)}
 
       </div>
 
@@ -484,7 +441,7 @@ const paginatedCompleted = completedTaskData.slice(startIndexCompleted, endIndex
       <div className="bg-gray-100 p-5 rounded-xl shadow-sm">
         <h3 className="font-semibold mb-4 text-gray-700">In Progress ({inProgressData.length})</h3>
 
-        {paginatedInProgress.map((item) => (
+        {inProgressData.map((item) => (
           <div key={item.id} className="bg-white p-4 rounded-xl shadow-md mb-4  hover:shadow-md transition">
 
             {/* TITLE + ICONS */}
@@ -526,50 +483,6 @@ const paginatedCompleted = completedTaskData.slice(startIndexCompleted, endIndex
           </div>
           
         ))}
-        {paginatedInProgress.length > 0 && (
-  <div className="flex justify-center items-center gap-4 mt-6">
-
-    {/* LEFT ARROW */}
-    <button
-      onClick={() =>
-        setCurrentPageInProgress((p) => Math.max(1, p - 1))
-      }
-      disabled={currentPageInProgress === 1}
-      className="p-2 rounded-full border 
-                 text-blue-600 
-                 disabled:opacity-40 
-                 hover:bg-blue-600 hover:text-white 
-                 transition hover:cursor-pointer"
-      aria-label="Previous page"
-    >
-      <FiChevronLeft size={22} />
-    </button>
-
-    {/* PAGE INDICATOR */}
-    <span className="text-blue-600 font-medium">
-      {currentPageInProgress} / {totalPagesInProgress}
-    </span>
-
-    {/* RIGHT ARROW */}
-    <button
-      onClick={() =>
-        setCurrentPageInProgress((p) =>
-          Math.min(totalPagesInProgress, p + 1)
-        )
-      }
-      disabled={currentPageInProgress === totalPagesInProgress}
-      className="p-2 rounded-full border 
-                 text-blue-600 
-                 disabled:opacity-40 
-                 hover:bg-blue-600 hover:text-white 
-                 transition hover:cursor-pointer"
-      aria-label="Next page"
-    >
-      <FiChevronRight size={22} />
-    </button>
-
-  </div>
-)}
 
       </div>
       
@@ -578,7 +491,7 @@ const paginatedCompleted = completedTaskData.slice(startIndexCompleted, endIndex
       <div className="bg-gray-100 p-5 rounded-xl shadow-sm">
         <h3 className="font-semibold mb-4 text-gray-700">Completed ({completedTaskData.length})</h3>
 
-        {paginatedCompleted.map((item) => (
+        {completedTaskData.map((item) => (
           <div key={item.id} className="bg-white p-4 rounded-xl shadow-md mb-4  hover:shadow-md transition">
 
             {/* TITLE + ICONS */}
@@ -605,50 +518,7 @@ const paginatedCompleted = completedTaskData.slice(startIndexCompleted, endIndex
             </div>
           </div>
         ))}
-        {paginatedCompleted.length > 0 && (
-  <div className="flex justify-center items-center gap-4 mt-6">
-
-    {/* LEFT ARROW */}
-    <button
-      onClick={() =>
-        setCurrentPageCompleted((p) => Math.max(1, p - 1))
-      }
-      disabled={currentPageCompleted === 1}
-      className="p-2 rounded-full border 
-                 text-blue-600 
-                 disabled:opacity-40 
-                 hover:bg-blue-600 hover:text-white 
-                 transition hover:cursor-pointer"
-      aria-label="Previous page"
-    >
-      <FiChevronLeft size={22} />
-    </button>
-
-    {/* PAGE INDICATOR */}
-    <span className="text-blue-600 font-medium">
-      {currentPageCompleted} / {totalPagesCompleted}
-    </span>
-
-    {/* RIGHT ARROW */}
-    <button
-      onClick={() =>
-        setCurrentPageCompleted((p) =>
-          Math.min(totalPagesCompleted, p + 1)
-        )
-      }
-      disabled={currentPageCompleted === totalPagesCompleted}
-      className="p-2 rounded-full border 
-                 text-blue-600 
-                 disabled:opacity-40 
-                 hover:bg-blue-600 hover:text-white 
-                 transition hover:cursor-pointer"
-      aria-label="Next page"
-    >
-      <FiChevronRight size={22} />
-    </button>
-
-  </div>
-)}
+        
 
       </div>
       

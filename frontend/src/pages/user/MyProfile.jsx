@@ -50,9 +50,9 @@ const MyProfile = () => {
         </div>
 
         {/* SECTION TITLE */}
-        <h3 className="text-xl font-semibold text-gray-800 mb-4 pb-2">
+        {/* <h3 className="text-xl font-semibold text-gray-800 mb-4 pb-2">
           Personal Information
-        </h3>
+        </h3> */}
 
         {/* GRID DETAILS */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -112,19 +112,10 @@ const MyProfile = () => {
                         <div>
             <p className="text-xs text-gray-500">Joined At</p>
             <p className="text-base font-semibold">{formatDate(users.created_at)}</p>
-                        </div>
+              </div>
           </div>
 
-        </div>
-
-        {/* ABOUT SECTION */}
-        <div className="mt-10 p-6 bg-gray-50 shadow-md rounded-xl">
-          <h3 className="text-xl font-semibold mb-2">About Me</h3>
-          <p className="text-gray-700 text-sm leading-relaxed">
-            This space can be used to display additional information about the user.
-            You may later replace this with dynamic content from the backend.
-          </p>
-        </div>
+        </div>      
       </div>
     </div>
   );

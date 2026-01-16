@@ -3,6 +3,7 @@ import { FiEdit, FiTrash, FiSearch, FiFilter, FiPlus, FiEye } from "react-icons/
 import { useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../../utils/RoutingApi";
+import { RiAlarmLine, RiChat1Line, RiPhoneLine } from "react-icons/ri";
 
 
 const MyLeads = () => {
@@ -17,12 +18,18 @@ const [statusValue,setStatusValue] = useState("");
 const [activeLeads, setActiveLeads] = useState([]);
 const [followModal,setFollowModal] = useState(false);
 const [selectedLead,setSelectedLead] = useState(null);
+const [showCallModal,setShowCallModal] = useState(false);
+const [callStatus, setCallStatus] = useState("completed");
+const [callNotes, setCallNotes] = useState("");
+const [selectedCallId, setSelectedCallId] = useState(null);
 
-const sendSms = async (phone) => {
+
+const sendSms = async (lead) => {
   try {
     const res = await api.post("/sms/send", {
-      phone: phone,
-      message: "Hello Harshil Patel!, thanks for showing interest in Script India. Our team will get in touch with you shortly."
+      phone: lead.phone,
+      lead_name:lead.name,
+      message: `Hello ${lead.name}, thanks for showing interest in Script India. Our team will get in touch with you shortly.`
     });
 
     toast.success("SMS sent successfully");
@@ -70,22 +77,42 @@ const updateLeadStatus = async () => {
   }
 };
 
-const startCall = async (agentPhone, customerPhone) => {
+const handleCall = async (item) => {
   try {
-    const res = await api.post("/calls/start", {
-      agentPhone,
-      customerPhone
+    const res = await api.post("/calls/log", {
+      lead_id: item.id,
+      contact_name: item.name,
+      phone: item.phone
     });
 
-    console.log("CALL STARTED:", res.data);
-    toast.success("Calling started");
+    setSelectedCallId(res.data.call_id);
 
+    setShowCallModal(true);
+
+    const phone = item.phone.startsWith("+")
+      ? item.phone
+      : `+${item.phone}`;
+
+    window.location.href = `tel:${phone}`;
   } catch (err) {
-    console.error("CALL ERROR:", err.response?.data || err.message);
-    toast.error("Call failed");
+    console.error("Call log failed", err);
   }
 };
 
+const handleUpdateCall = async () => {
+  try {
+    await api.put(`/calls/${selectedCallId}/status`, {
+      status: callStatus,
+      notes: callNotes
+    });
+
+    setShowCallModal(false);
+    setCallNotes("");
+    setCallStatus("completed");
+  } catch (err) {
+    console.error("Failed to update call", err);
+  }
+};
 
 
 const formatDate = (dateString) => {
@@ -238,8 +265,154 @@ const handleSaveFollowUp = async (e) => {
 
       </div>
 
-      {/* TABLE CARD */}
-      <div className="mt-6 bg-white rounded-2xl shadow-xl border border-gray-200">
+{/* MOBILE CARD VIEW */}
+{filteredLeads.map((item) => (
+  <div
+    key={item.id}
+    className="bg-white rounded-2xl md:hidden shadow-sm border border-gray-100 p-4 mt-4"
+  >
+    {/* Header */}
+    <div className="flex justify-between items-start mb-2">
+      <div>
+        <p className="font-semibold text-gray-800 text-base">
+          {item.name}
+        </p>
+        <p className="text-xs text-gray-400">
+          Lead ID: {item.id}
+        </p>
+      </div>
+
+      <span className="text-xs px-2 py-1 rounded-full bg-blue-100 text-blue-600">
+        {item.lead_status}
+      </span>
+    </div>
+
+    
+
+    {/* Divider */}
+    <div className="border-t border-gray-100 my-3" />
+
+    {/* Meta Info */}
+    <div className="flex justify-between gap-3 text-sm">
+      <div>
+        <p className="text-xs text-gray-400">Company</p>
+        <p className="text-gray-700 font-medium">
+          {item.company || "-"}
+        </p>
+      </div>
+
+      {/* Contact Info */}
+    <div className="space-y-1 text-sm text-gray-600">
+      <p>📧 {item.email}</p>
+      <p>📞 {item.phone}</p>
+    </div>
+
+      
+
+      
+    </div>
+<div className="flex justify-between mt-4">
+
+<div>
+        <p className="text-xs text-gray-400">Source</p>
+        <p className="text-gray-700 font-medium">
+          {item.lead_source}
+        </p>
+      </div>
+<div>
+        <p className="text-xs text-gray-400">Priority</p>
+        <p
+          className={`font-medium ${
+            item.priority === "High"
+              ? "text-red-500"
+              : item.priority === "Medium"
+              ? "text-yellow-500"
+              : "text-green-500"
+            }`}
+        >
+          {item.priority}
+        </p>
+      </div>
+            </div>
+
+<div className="flex justify-between">
+
+    {/* Description */}
+    {item.description && (
+      <p className="text-sm text-gray-500 mt-3 line-clamp-2">
+        {item.description}
+      </p>
+    )}
+
+    <div className="">
+      <div className="flex mt-2 sm:flex-row gap-2 justify-center">
+                <div className="relative group">
+
+                <button
+                  className="px-3 py-2 rounded-full bg-blue-100 text-blue-700 hover:bg-blue-600 hover:text-white hover:cursor-pointer"
+                  onClick={() => openFollowModal(item)}
+                  >
+                <RiAlarmLine size={19}></RiAlarmLine>
+<span className="
+  hidden group-hover:block
+  absolute bottom-full mt-2 mb-1
+  left-1/2 -translate-x-1/2
+  bg-white text-gray-600 text-xs
+  px-2 py-1 rounded-md shadow-md
+  whitespace-nowrap z-10
+">
+  Request Follow Up
+</span>
+                </button>
+                  </div>
+                  <div className="relative group">
+
+                <button
+                  className="px-3 py-2 rounded-4xl bg-green-100 text-green-700 hover:bg-green-600 hover:text-white hover:cursor-pointer"
+                  onClick={() => handleCall(item)}
+                  >
+                  <RiPhoneLine size={19}></RiPhoneLine>
+<span className="
+  hidden group-hover:block
+  absolute bottom-full mt-2 mb-1
+  left-1/2 -translate-x-1/2
+  bg-white text-gray-600 text-xs
+  px-2 py-1 rounded-md shadow-md
+  whitespace-nowrap z-10
+">
+  Call Now
+</span>
+                </button>
+                {/* <a href="tel:9913098634" className="p-2 rounded-lg bg-purple-100 text-purple-600 ">Call</a> */}
+                  </div>
+                  <div className="relative group">
+                <button
+                  className="px-3 py-2 rounded-4xl bg-purple-100 text-purple-700 hover:bg-purple-600 hover:text-white hover:cursor-pointer"
+                  onClick={() => sendSms(item)}
+                  >
+                  <RiChat1Line size={19}></RiChat1Line>
+<span className="
+  hidden group-hover:block
+  absolute bottom-full mt-2 mb-1
+  left-1/2 -translate-x-1/2
+  bg-white text-gray-600 text-xs
+  px-2 py-1 rounded-md shadow-md
+  whitespace-nowrap z-10
+">
+  Sent SMS
+</span>
+                </button>
+                  </div>
+              </div>
+
+      </div>
+    </div>
+  </div>
+))}
+
+
+      {/* TABLE CARD DESKTOP VIEW */}
+      <div className="mt-6 bg-white rounded-2xl shadow-xl border border-gray-200 hidden md:block">
 
   {/* 👉 Enables horizontal scroll only when needed */}
   <div className="w-full overflow-x-auto ">
@@ -336,24 +509,63 @@ const handleSaveFollowUp = async (e) => {
             {/* ACTIONS */}
             <td className="p-3">
               <div className="flex flex-col sm:flex-row gap-2 justify-center">
+                <div className="relative group">
+
                 <button
-                  className="px-3 py-1 rounded-lg bg-blue-100 text-blue-700"
+                  className="px-3 py-2 rounded-full bg-blue-100 text-blue-700 hover:bg-blue-600 hover:text-white hover:cursor-pointer"
                   onClick={() => openFollowModal(item)}
-                >
-                  Follow Up
+                  >
+                <RiAlarmLine size={19}></RiAlarmLine>
+<span className="
+  hidden group-hover:block
+  absolute bottom-full mt-2 mb-1
+  left-1/2 -translate-x-1/2
+  bg-white text-gray-600 text-xs
+  px-2 py-1 rounded-md shadow-md
+  whitespace-nowrap z-10
+">
+  Request Follow Up
+</span>
                 </button>
+                  </div>
+                  <div className="relative group">
+
                 <button
-                  className="px-3 py-1 rounded-lg bg-green-100 text-green-700 hover:bg-green-600 hover:text-white"
-                  onClick={() => startCall(item.phone)}
-                >
-                  Call Now
+                  className="px-3 py-2 rounded-4xl bg-green-100 text-green-700 hover:bg-green-600 hover:text-white hover:cursor-pointer"
+                  onClick={() => handleCall(item)}
+                  >
+                  <RiPhoneLine size={19}></RiPhoneLine>
+<span className="
+  hidden group-hover:block
+  absolute bottom-full mt-2 mb-1
+  left-1/2 -translate-x-1/2
+  bg-white text-gray-600 text-xs
+  px-2 py-1 rounded-md shadow-md
+  whitespace-nowrap z-10
+">
+  Call Now
+</span>
                 </button>
+                {/* <a href="tel:9913098634" className="p-2 rounded-lg bg-purple-100 text-purple-600 ">Call</a> */}
+                  </div>
+                  <div className="relative group">
                 <button
-                  className="px-3 py-1 rounded-lg bg-purple-100 text-purple-700 hover:bg-purple-600 hover:text-white"
-                  onClick={() => sendSms(item.phone)}
-                >
-                  Text
+                  className="px-3 py-2 rounded-4xl bg-purple-100 text-purple-700 hover:bg-purple-600 hover:text-white hover:cursor-pointer"
+                  onClick={() => sendSms(item)}
+                  >
+                  <RiChat1Line size={19}></RiChat1Line>
+<span className="
+  hidden group-hover:block
+  absolute bottom-full mt-2 mb-1
+  left-1/2 -translate-x-1/2
+  bg-white text-gray-600 text-xs
+  px-2 py-1 rounded-md shadow-md
+  whitespace-nowrap z-10
+">
+  Sent SMS
+</span>
                 </button>
+                  </div>
               </div>
             </td>
 
@@ -708,6 +920,63 @@ const handleSaveFollowUp = async (e) => {
   </div>
 )}
 
+{showCallModal && (
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+    <div className="bg-white w-full max-w-md rounded-lg shadow-lg p-6">
+
+      {/* Header */}
+      <div className="flex justify-between items-center mb-4">
+        <h2 className="text-lg font-semibold">Update Call Outcome</h2>
+        <button onClick={() => setShowCallModal(false)}>✕</button>
+      </div>
+
+      {/* Status */}
+      <div className="mb-4">
+        <label className="block text-sm font-medium mb-1">Call Status</label>
+        <select
+          value={callStatus}
+          onChange={(e) => setCallStatus(e.target.value)}
+          className="w-full border rounded px-3 py-2 text-sm"
+        >
+          <option value="completed">Completed</option>
+          <option value="no_answer">No Answer</option>
+          <option value="busy">Busy</option>
+          <option value="failed">Failed</option>
+        </select>
+      </div>
+
+      {/* Notes */}
+      <div className="mb-6">
+        <label className="block text-sm font-medium mb-1">Notes</label>
+        <textarea
+          rows="3"
+          value={callNotes}
+          onChange={(e) => setCallNotes(e.target.value)}
+          placeholder="Add call notes..."
+          className="w-full border rounded px-3 py-2 text-sm resize-none"
+        />
+      </div>
+
+      {/* Actions */}
+      <div className="flex justify-end gap-3">
+        <button
+          onClick={() => setShowCallModal(false)}
+          className="px-4 py-2 text-sm border rounded"
+        >
+          Cancel
+        </button>
+
+        <button
+          onClick={handleUpdateCall}
+          className="px-4 py-2 text-sm bg-blue-600 text-white rounded"
+        >
+          Save
+        </button>
+      </div>
+
+    </div>
+  </div>
+)}
 
 
 
