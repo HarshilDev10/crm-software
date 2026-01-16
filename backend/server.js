@@ -1,3 +1,4 @@
+const secretkey = process.env.JWT_SECRET;
 
 
 // ================== LOAD ENV ==================
