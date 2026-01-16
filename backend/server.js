@@ -32,15 +32,19 @@ console.log("TWILIO NUMBER:", process.env.TWILIO_NUMBER);
 
 const app = express();
 app.set("trust proxy", 1);
+
 app.use(
   cors({
     origin: (origin, callback) => {
       const allowedOrigins = [
         "http://localhost:5173",
-        process.env.FRONTEND_URL,
+        "https://crm-software-alpha.vercel.app"
       ];
 
-      if (!origin || allowedOrigins.includes(origin)) {
+      // allow non-browser tools like Postman
+      if (!origin) return callback(null, true);
+
+      if (allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
         callback(new Error("Not allowed by CORS"));
@@ -50,6 +54,8 @@ app.use(
   })
 );
 
+
+app.options("*", cors());
 
   app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
