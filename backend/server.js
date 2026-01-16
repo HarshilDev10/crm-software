@@ -1,5 +1,19 @@
+
+
+// ================== LOAD ENV ==================
 require("dotenv").config();
-const twilio = require("twilio")
+
+// ================== IMPORTS ==================
+const express = require("express");
+const cors = require("cors");
+const mysql = require("mysql2");
+const bodyParser = require("body-parser");
+const cookieParser = require("cookie-parser");
+const bcrypt = require("bcrypt");
+const jwt = require("jsonwebtoken");
+const cron = require("node-cron");
+const twilio = require("twilio");
+
 
 const client = twilio(
   process.env.TWILIO_ACCOUNT_SID,
@@ -15,22 +29,8 @@ console.log("TWILIO NUMBER:", process.env.TWILIO_NUMBER);
 
 
 
-const express = require('express');
-const cors = require('cors');
-const mysql = require('mysql2');
-const bodyParser = require('body-parser');
-const bcrypt = require('bcrypt');
-const jwt = require('jsonwebtoken');
-const cron = require("node-cron");
-const cookieParser = require('cookie-parser')
-const saltRounds = 10;
-const secretkey = 'HARSHIL10'
-
-app.set("trust proxy", 1);
-
-
-
 const app = express();
+app.set("trust proxy", 1);
 app.use(
   cors({
     origin: [
