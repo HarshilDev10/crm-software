@@ -26,13 +26,21 @@ const cookieParser = require('cookie-parser')
 const saltRounds = 10;
 const secretkey = 'HARSHIL10'
 
+app.set("trust proxy", 1);
+
 
 
 const app = express();
-app.use(cors({
-  origin:'http://localhost:5173',
-  credentials:true
-}));
+app.use(
+  cors({
+    origin: [
+      "http://localhost:5173",
+      process.env.FRONTEND_URL, // Vercel URL
+    ],
+    credentials: true,
+  })
+);
+
   app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 app.use(cookieParser())
@@ -132,9 +140,11 @@ app.post('/login', (req, res) => {
 
         res.cookie("token", token, {
   httpOnly: true,
-  secure: false,   // MUST be false on localhost
-  sameSite: "lax"
+  secure: true,        // MUST be true in production
+  sameSite: "none",    // REQUIRED for cross-domain
+  maxAge: 24 * 60 * 60 * 1000
 });
+
 
         console.log(token)
 
@@ -231,11 +241,11 @@ app.get('/sms/history',verifyToken,async(req,res)=>{
 //LOGOUT 
 app.post("/logout", (req, res) => {
   res.clearCookie("token", {
-    httpOnly: true,
-    secure: false,
-    sameSite: "lax",
-    path: "/"
-  });
+  httpOnly: true,
+  secure: true,
+  sameSite: "none",
+});
+
 
   return res.status(200).json({ success: true });
 });
