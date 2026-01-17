@@ -158,7 +158,7 @@ const filteredTasks = tasks.filter((item) => {
 {filteredTasks.map((item) => (
   <div
     key={item.id}
-    className="bg-white md:hidden rounded-2xl border border-gray-100 shadow-sm p-4 mt-4"
+    className="bg-white md:hidden rounded-2xl border border-gray-100 shadow-sm p-4 mt-4 pb-8"
   >
     {/* Header */}
     <div className="flex justify-between items-start">

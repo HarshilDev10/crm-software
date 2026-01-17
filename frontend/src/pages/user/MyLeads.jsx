@@ -269,7 +269,7 @@ const handleSaveFollowUp = async (e) => {
 {filteredLeads.map((item) => (
   <div
     key={item.id}
-    className="bg-white rounded-2xl md:hidden shadow-sm border border-gray-100 p-4 mt-4"
+    className="bg-white rounded-2xl md:hidden shadow-sm border border-gray-100 p-4 mt-4 pb-8"
   >
     {/* Header */}
     <div className="flex justify-between items-start mb-2">
@@ -301,25 +301,7 @@ const handleSaveFollowUp = async (e) => {
         </p>
       </div>
 
-      {/* Contact Info */}
-    <div className="space-y-1 text-sm text-gray-600">
-      <p>📧 {item.email}</p>
-      <p>📞 {item.phone}</p>
-    </div>
-
-      
-
-      
-    </div>
-<div className="flex justify-between mt-4">
-
-<div>
-        <p className="text-xs text-gray-400">Source</p>
-        <p className="text-gray-700 font-medium">
-          {item.lead_source}
-        </p>
-      </div>
-<div>
+      <div>
         <p className="text-xs text-gray-400">Priority</p>
         <p
           className={`font-medium ${
@@ -333,6 +315,25 @@ const handleSaveFollowUp = async (e) => {
           {item.priority}
         </p>
       </div>
+
+      
+
+      
+    </div>
+    {/* Contact Info */}
+    <div className="space-y-1 text-sm text-gray-600">
+      <p>📧 {item.email}</p>
+      <p>📞 {item.phone}</p>
+    </div>
+<div className="flex justify-between mt-4">
+
+<div>
+        <p className="text-xs text-gray-400">Source</p>
+        <p className="text-gray-700 font-medium">
+          {item.lead_source}
+        </p>
+      </div>
+
             </div>
 
 <div className="flex justify-between">

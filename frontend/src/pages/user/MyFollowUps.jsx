@@ -37,7 +37,7 @@ const fetchFollowUps = async () => {
     </div>
 
     {/* ================= MOBILE VIEW (CARDS) ================= */}
-    <div className="grid grid-cols-1 gap-4 md:hidden">
+    <div className="grid grid-cols-1 gap-4 md:hidden pb-8">
       {followups.map((item) => (
         <div
           key={item.id}

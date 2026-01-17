@@ -102,7 +102,7 @@ const fetchEvents = async () => {
       </div>
 
       {/* WEEKDAYS */}
-      <div className="grid grid-cols-7 text-sm font-medium text-gray-600 mb-2">
+      <div className="grid grid-cols-7 text-sm font-medium text-gray-600 mb-2 pb-6">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
           <div key={day} className="text-center py-2">
             {day}
