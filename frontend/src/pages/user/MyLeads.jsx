@@ -268,7 +268,7 @@ const handleSaveFollowUp = async (e) => {
       </div>
 
 {/* MOBILE CARD VIEW */}
-<div className="md:hidden space-y-4 pb-24">
+<div className="md:hidden space-y-4 mt-6 pb-24">
   {filteredLeads.map((item) => (
     <div
       key={item.id}

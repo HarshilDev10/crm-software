@@ -33,7 +33,7 @@ const MyProfile = () => {
   if (!users) return <div className="p-10">Loading...</div>;
 
   return (
-   <div className="w-full bg-gray-50 px-4 sm:px-6 lg:px-8 py-6">
+<div className="w-full min-h-screen bg-gray-50 px-4 sm:px-6 lg:px-8 py-6 pb-24">
   {/* MAIN CARD */}
   <div className="bg-white w-full max-w-5xl mx-auto rounded-2xl shadow-sm p-4 sm:p-6 lg:p-8">
 
