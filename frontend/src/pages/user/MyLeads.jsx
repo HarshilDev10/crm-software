@@ -269,151 +269,126 @@ const handleSaveFollowUp = async (e) => {
 
 {/* MOBILE CARD VIEW */}
 <div className="md:hidden space-y-4 pb-24">
-{filteredLeads.map((item) => (
-  <div
-    key={item.id}
-className="bg-white rounded-2xl md:hidden shadow-sm border border-gray-100 p-4 mt-4"
-  >
-    {/* Header */}
-<div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
-      <div>
-        <p className="font-semibold text-gray-800 text-base">
-          {item.name}
-        </p>
-        <p className="text-xs text-gray-400">
-          Lead ID: {item.id}
-        </p>
-      </div>
+  {filteredLeads.map((item) => (
+    <div
+      key={item.id}
+      className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4"
+    >
+      {/* HEADER */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-semibold text-gray-900 text-base truncate">
+            {item.name}
+          </p>
+          <p className="text-xs text-gray-400">
+            Lead ID: {item.id}
+          </p>
+        </div>
 
-      <span className="text-xs px-2 py-1 rounded-full bg-blue-100 text-blue-600">
-        {item.lead_status}
-      </span>
-    </div>
-
-    
-
-    {/* Divider */}
-    <div className="border-t border-gray-100 my-3" />
-
-    {/* Meta Info */}
-    <div className="flex justify-between gap-3 text-sm">
-      <div>
-        <p className="text-xs text-gray-400">Company</p>
-        <p className="text-gray-700 font-medium">
-          {item.company || "-"}
-        </p>
-      </div>
-
-      <div>
-        <p className="text-xs text-gray-400">Priority</p>
-        <p
-          className={`font-medium ${
-            item.priority === "High"
-              ? "text-red-500"
-              : item.priority === "Medium"
-              ? "text-yellow-500"
-              : "text-green-500"
+        <span
+          className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium
+            ${
+              item.lead_status === "CONVERTED"
+                ? "bg-green-100 text-green-700"
+                : item.lead_status === "IN_PROGRESS"
+                ? "bg-yellow-100 text-yellow-700"
+                : item.lead_status === "FOLLOW_UP"
+                ? "bg-blue-100 text-blue-700"
+                : "bg-gray-100 text-gray-600"
             }`}
         >
-          {item.priority}
-        </p>
+          {item.lead_status}
+        </span>
       </div>
 
-      
+      {/* COMPANY + PRIORITY */}
+      <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+        <div>
+          <p className="text-xs text-gray-400">Company</p>
+          <p className="font-medium text-gray-700 truncate">
+            {item.company || "—"}
+          </p>
+        </div>
 
-      
-    </div>
-    {/* Contact Info */}
-    <div className="space-y-1 text-sm text-gray-600">
-      <p>📧 {item.email}</p>
-      <p>📞 {item.phone}</p>
-    </div>
-<div className="flex justify-between mt-4">
+        <div className="text-right">
+          <p className="text-xs text-gray-400">Priority</p>
+          <span
+            className={`inline-block text-xs font-semibold px-2 py-0.5 rounded-full
+              ${
+                item.priority === "URGENT"
+                  ? "bg-red-100 text-red-700"
+                  : item.priority === "HIGH"
+                  ? "bg-orange-100 text-orange-700"
+                  : item.priority === "MEDIUM"
+                  ? "bg-yellow-100 text-yellow-700"
+                  : "bg-gray-100 text-gray-600"
+              }`}
+          >
+            {item.priority}
+          </span>
+        </div>
+      </div>
 
-<div>
+      {/* CONTACT INFO */}
+      <div className="mt-3 space-y-1 text-sm text-gray-600">
+        <p className="truncate">📧 {item.email}</p>
+        <p>📞 {item.phone}</p>
+      </div>
+
+      {/* SOURCE */}
+      <div className="mt-3">
         <p className="text-xs text-gray-400">Source</p>
-        <p className="text-gray-700 font-medium">
+        <p className="text-sm font-medium text-gray-700">
           {item.lead_source}
         </p>
       </div>
 
-            </div>
+      {/* DESCRIPTION */}
+      {item.description && (
+        <p className="mt-3 text-sm text-gray-500 line-clamp-2">
+          {item.description}
+        </p>
+      )}
 
-<div className="flex justify-between">
+      {/* ACTIONS */}
+      <div className="mt-4 pt-3 border-t border-gray-100 flex justify-around">
+        {/* FOLLOW UP */}
+        <button
+          onClick={() => openFollowModal(item)}
+          className="flex flex-col items-center gap-1 text-blue-600"
+        >
+          <div className="p-2 rounded-full bg-blue-100">
+            <RiAlarmLine size={18} />
+          </div>
+          <span className="text-[11px]">Follow</span>
+        </button>
 
-    {/* Description */}
-    {item.description && (
-      <p className="text-sm text-gray-500 mt-3 line-clamp-2">
-        {item.description}
-      </p>
-    )}
+        {/* CALL */}
+        <button
+          onClick={() => handleCall(item)}
+          className="flex flex-col items-center gap-1 text-green-600"
+        >
+          <div className="p-2 rounded-full bg-green-100">
+            <RiPhoneLine size={18} />
+          </div>
+          <span className="text-[11px]">Call</span>
+        </button>
 
-    <div className="">
-      <div className="flex mt-2 sm:flex-row gap-2 justify-center">
-                <div className="relative group">
-
-                <button
-                  className="px-3 py-2 rounded-full bg-blue-100 text-blue-700 hover:bg-blue-600 hover:text-white hover:cursor-pointer"
-                  onClick={() => openFollowModal(item)}
-                  >
-                <RiAlarmLine size={19}></RiAlarmLine>
-<span className="
-  hidden group-hover:block
-  absolute bottom-full mt-2 mb-1
-  left-1/2 -translate-x-1/2
-  bg-white text-gray-600 text-xs
-  px-2 py-1 rounded-md shadow-md
-  whitespace-nowrap z-10
-">
-  Send Follow Up
-</span>
-                </button>
-                  </div>
-                  <div className="relative group">
-
-                <button
-                  className="px-3 py-2 rounded-4xl bg-green-100 text-green-700 hover:bg-green-600 hover:text-white hover:cursor-pointer"
-                  onClick={() => handleCall(item)}
-                  >
-                  <RiPhoneLine size={19}></RiPhoneLine>
-<span className="
-  hidden group-hover:block
-  absolute bottom-full mt-2 mb-1
-  left-1/2 -translate-x-1/2
-  bg-white text-gray-600 text-xs
-  px-2 py-1 rounded-md shadow-md
-  whitespace-nowrap z-10
-">
-  Call Now
-</span>
-                </button>
-                {/* <a href="tel:9913098634" className="p-2 rounded-lg bg-purple-100 text-purple-600 ">Call</a> */}
-                  </div>
-                  <div className="relative group">
-                <button
-                  className="px-3 py-2 rounded-4xl bg-purple-100 text-purple-700 hover:bg-purple-600 hover:text-white hover:cursor-pointer"
-                  onClick={() => sendSms(item)}
-                  >
-                  <RiChat1Line size={19}></RiChat1Line>
-<span className="
-  hidden group-hover:block
-  absolute bottom-full mt-2 mb-1
-  left-1/2 -translate-x-1/2
-  bg-white text-gray-600 text-xs
-  px-2 py-1 rounded-md shadow-md
-  whitespace-nowrap z-10
-">
-  Sent SMS
-</span>
-                </button>
-                  </div>
-              </div>
-
+        {/* SMS */}
+        <button
+          onClick={() => sendSms(item)}
+          className="flex flex-col items-center gap-1 text-purple-600"
+        >
+          <div className="p-2 rounded-full bg-purple-100">
+            <RiChat1Line size={18} />
+          </div>
+          <span className="text-[11px]">SMS</span>
+        </button>
       </div>
     </div>
-  </div>
-))}
+  ))}
 </div>
+
 
       {/* TABLE CARD DESKTOP VIEW */}
 <div className="mt-6 bg-white rounded-2xl shadow-sm border border-gray-200 hidden md:block">
