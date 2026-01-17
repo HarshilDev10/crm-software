@@ -164,7 +164,7 @@ const submitProjectAction = async () => {
               <div className="flex justify-between">
                 <span className="text-gray-500">Assigned By</span>
                 <span className="font-medium">
-                  {project.assigned_by_name || "—"} ({project.assigned_by_designation})
+                  {project.assigned_by_name || "—"}<span className="text-xs">({project.assigned_by_designation})</span> 
                 </span>
               </div>
 

@@ -208,18 +208,20 @@ const handleSaveFollowUp = async (e) => {
 
 
   return (
-    <div className=" w-full bg-gray-50">
+<div className="w-full min-h-screen bg-gray-50 px-4 sm:px-6 lg:px-8 py-6 pb-24">
 
       {/* TITLE */}
       <div className="mb-8">
-        <h1 className="text-4xl font-bold text-gray-900">Leads</h1>
+<h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900">
+  Leads
+</h1>
         <p className="text-gray-500 mt-1">Manage and track all leads efficiently.</p>
       </div>
 
       {/* SEARCH + ACTION BUTTONS */}
       <div className="flex justify-between items-center flex-wrap gap-4">
 
-        <div className="relative w-80">
+<div className="relative w-full sm:w-80">
           <FiSearch className="absolute left-3 top-3 text-gray-400 text-lg" />
           <input
             type="search"
@@ -266,13 +268,14 @@ const handleSaveFollowUp = async (e) => {
       </div>
 
 {/* MOBILE CARD VIEW */}
+<div className="md:hidden space-y-4 pb-24">
 {filteredLeads.map((item) => (
   <div
     key={item.id}
-    className="bg-white rounded-2xl md:hidden shadow-sm border border-gray-100 p-4 mt-4 pb-8"
+className="bg-white rounded-2xl md:hidden shadow-sm border border-gray-100 p-4 mt-4"
   >
     {/* Header */}
-    <div className="flex justify-between items-start mb-2">
+<div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
       <div>
         <p className="font-semibold text-gray-800 text-base">
           {item.name}
@@ -410,10 +413,10 @@ const handleSaveFollowUp = async (e) => {
     </div>
   </div>
 ))}
-
+</div>
 
       {/* TABLE CARD DESKTOP VIEW */}
-      <div className="mt-6 bg-white rounded-2xl shadow-xl border border-gray-200 hidden md:block">
+<div className="mt-6 bg-white rounded-2xl shadow-sm border border-gray-200 hidden md:block">
 
   {/* 👉 Enables horizontal scroll only when needed */}
   <div className="w-full overflow-x-auto rounded-2xl ">
@@ -587,7 +590,7 @@ const handleSaveFollowUp = async (e) => {
 {viewModal && selectedLead && (
   <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
 
-    <div className="bg-white w-[75%] rounded-2xl p-6 shadow-2xl relative">
+<div className="bg-white w-full max-w-4xl rounded-2xl p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
 
       {/* Close Button */}
       <button
@@ -734,7 +737,7 @@ const handleSaveFollowUp = async (e) => {
 {statusModal && (
   <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
 
-    <div className="bg-white w-[350px] rounded-xl p-6 shadow-xl relative">
+<div className="bg-white w-full max-w-4xl rounded-2xl p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
 
       {/* Close Button */}
       <button
@@ -786,7 +789,7 @@ const handleSaveFollowUp = async (e) => {
 {followModal && selectedLead && (
   <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
 
-    <div className="bg-white w-[450px] rounded-2xl p-6 shadow-xl border border-gray-200 relative">
+<div className="bg-white w-full max-w-4xl rounded-2xl p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
 
       {/* CLOSE BUTTON */}
       <button
@@ -923,7 +926,7 @@ const handleSaveFollowUp = async (e) => {
 
 {showCallModal && (
   <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-    <div className="bg-white w-full max-w-md rounded-lg shadow-lg p-6">
+<div className="bg-white w-full max-w-4xl rounded-2xl p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
 
       {/* Header */}
       <div className="flex justify-between items-center mb-4">

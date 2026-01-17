@@ -49,7 +49,7 @@ const fetchEvents = async () => {
 
 
   return (
-    <div className="w-full">
+<div className="w-full min-h-screen bg-gray-50 px-4 sm:px-6 lg:px-8 py-6 pb-24">
 
       {/* HEADER */}
       <div className="w-full mb-6">
@@ -61,7 +61,7 @@ const fetchEvents = async () => {
             ◀
           </button>
 
-          <h1 className="font-semibold">
+<h1 className="text-lg sm:text-xl lg:text-2xl font-semibold">
             {currentDate.toLocaleDateString("en-IN", {
               month: "long",
               year: "numeric",
@@ -76,7 +76,7 @@ const fetchEvents = async () => {
           </button>
         </div>
 
-<div className="flex justify-evenly mt-3 md:justify-end md:gap-3">
+<div className="flex flex-col sm:flex-row sm:justify-end gap-3 mt-3">
 
         <div className="flex items-center gap-3">
           <button
@@ -102,7 +102,7 @@ const fetchEvents = async () => {
       </div>
 
       {/* WEEKDAYS */}
-      <div className="grid grid-cols-7 text-sm font-medium text-gray-600 mb-2 pb-6">
+<div className="grid grid-cols-7 text-sm font-medium text-gray-600 mb-2">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
           <div key={day} className="text-center py-2">
             {day}
@@ -114,7 +114,7 @@ const fetchEvents = async () => {
       {
         viewType === 'month' && (
 
-          <div className="grid grid-cols-7 gap-2">
+<div className="grid grid-cols-7 gap-2 pb-24">
         {monthDays.map((date, index) => {
           const dayEvents = events.filter((event) =>
             isSameDay(getEventDate(event), date)
@@ -129,10 +129,10 @@ const fetchEvents = async () => {
   className={`
     relative
                 h-[80px]
-                w-[50px]
-                rounded-lg
-                md:w-[168px]
-                md:h-[100px]
+w-full
+md:w-[168px]
+md:h-[100px]
+
                 border
                 border-gray-200
                 p-1.5
@@ -154,12 +154,15 @@ const fetchEvents = async () => {
 )}
 
 {viewType === "day" && (
-  <DayView
-    selectedDate={selectedDate}
-    events={events}
-    isAdmin={false}
-  />
+  <div className="pb-24">
+    <DayView
+      selectedDate={selectedDate}
+      events={events}
+      isAdmin={false}
+    />
+  </div>
 )}
+
 
     </div>
   );

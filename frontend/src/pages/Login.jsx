@@ -91,7 +91,7 @@ const handleSubmit = async (e) => {
   </button>
         </div>
 
-        <div className="flex justify-end italic text-gray-500">
+        <div className="flex justify-end text-xs text-gray-500">
           <p>Forgot Password ?</p>
         </div>
 

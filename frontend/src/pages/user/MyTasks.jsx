@@ -99,21 +99,27 @@ const filteredTasks = tasks.filter((item) => {
   }, []);
 
   return (
-    <div className=" w-full bg-gray-50">
+    <div className="w-full min-h-screen bg-gray-50 px-4 sm:px-6 lg:px-8 py-6 pb-24">
+
 
       {/* TITLE */}
       <div className="mb-8">
-        <h1 className="text-4xl font-bold text-gray-900">My Tasks</h1>
+        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900">
+  My Tasks
+</h1>
+
         <p className="text-gray-500 mt-1">
           Track and manage your assigned tasks efficiently.
         </p>
       </div>
 
       {/* SEARCH + FILTERS */}
-      <div className="flex justify-between items-center flex-wrap gap-4">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
+
 
         {/* SEARCH */}
-        <div className="relative w-80">
+        <div className="relative w-full sm:w-80">
+
           <FiSearch className="absolute left-3 top-3 text-gray-400 text-lg" />
           <input
             type="search"
@@ -155,10 +161,13 @@ const filteredTasks = tasks.filter((item) => {
       </div>
 
 {/* MOBILE VIEW CARD */}
+<div className="md:hidden space-y-4 pb-24">
+
+
 {filteredTasks.map((item) => (
   <div
     key={item.id}
-    className="bg-white md:hidden rounded-2xl border border-gray-100 shadow-sm p-4 mt-4 pb-8"
+    className="bg-white md:hidden rounded-2xl border border-gray-100 shadow-sm p-4 mt-4"
   >
     {/* Header */}
     <div className="flex justify-between items-start">
@@ -183,7 +192,7 @@ const filteredTasks = tasks.filter((item) => {
                                             : item.status === "IN_PROGRESS"
                                             ? "bg-yellow-100 text-yellow-700"
                                             : "bg-blue-100 text-blue-700"
-                                        }`}
+                                          }`}
                                     >
                                       {item.status}
                                     </span>
@@ -223,7 +232,7 @@ const filteredTasks = tasks.filter((item) => {
         <p
           className={`font-medium ${
             item.priority === "High"
-              ? "text-red-500"
+            ? "text-red-500"
               : item.priority === "Medium"
               ? "text-yellow-500"
               : "text-green-500"
@@ -242,10 +251,11 @@ const filteredTasks = tasks.filter((item) => {
     </div>
   </div>
 ))}
+</div>
 
 
       {/* TABLE CARD DESKTOP */}
-      <div className="mt-10 hidden md:block bg-white rounded-3xl shadow-xl border border-gray-200 overflow-hidden">
+<div className="mt-10 hidden md:block bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
 
         <table className="w-full">
           <thead className="bg-gray-100 text-gray-700 text-sm">
@@ -352,7 +362,7 @@ const filteredTasks = tasks.filter((item) => {
       {updateTaskModal && (
   <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
 
-    <div className="bg-white w-[350px] rounded-xl p-6 shadow-xl relative">
+<div className="bg-white w-full max-w-3xl rounded-2xl p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
 
       {/* Close Button */}
       <button
@@ -401,7 +411,7 @@ const filteredTasks = tasks.filter((item) => {
       {taskViewModal && viewTasks && (
   <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
 
-    <div className="bg-white w-[75%] rounded-2xl p-6 shadow-2xl relative">
+<div className="bg-white w-full max-w-3xl rounded-2xl p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
 
       {/* Close Button */}
       <button
