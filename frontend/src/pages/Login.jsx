@@ -18,17 +18,21 @@ const Login = () => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
- const handleSubmit = async (e) => {
+const handleSubmit = async (e) => {
   e.preventDefault();
 
   try {
-    // 1️⃣ Login (cookie is set here)
-    await api.post("/login", form);
+    // 1️⃣ Login request
+    await api.post("/login", form, {
+      withCredentials: true,
+    });
 
-    // 2️⃣ Confirm session (IMPORTANT for mobile)
-    const me = await api.get("/me");
+    // 2️⃣ IMMEDIATELY verify cookie (Safari-safe)
+    const me = await api.get("/me", {
+      withCredentials: true,
+    });
 
-    // 3️⃣ Redirect AFTER cookie exists
+    // 3️⃣ Redirect AFTER cookie confirmed
     if (me.data.role === "admin") {
       navigate("/admin/dashboard");
     } else {
@@ -36,10 +40,11 @@ const Login = () => {
     }
 
   } catch (err) {
+    console.error(err);
     alert("Login failed!");
-    console.log(err);
   }
 };
+
 
 
   return (
