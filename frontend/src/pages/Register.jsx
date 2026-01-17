@@ -12,6 +12,51 @@ const Register = () => {
     password: ""
   });
 
+  const [errors,setErrors] = useState({})
+
+  const validateForm = () => {
+    let newErrors = {};
+
+    //Name
+    if(!form.name.trim()) {
+      newErrors.name = 'Name is required!'
+    }
+
+    //Email 
+    if(!form.email.trim()) {
+      newErrors.email = "Email is required!"
+    } else if (!/^\S+@\S+\.\S+$/.test(form.email)) {
+      newErrors.email = "Enter a valid email address!"
+    }
+
+    // Department
+  if (!form.department) {
+    newErrors.department = "Please select a department";
+  }
+
+  // Designation
+  if (!form.designation) {
+    newErrors.designation = "Please select a designation";
+  }
+
+  // Gender
+  if (!form.gender) {
+    newErrors.gender = "Please select gender";
+  }
+
+  // Password
+  if (!form.password) {
+    newErrors.password = "Password is required";
+  } else if (form.password.length < 6) {
+    newErrors.password = "Password must be at least 6 characters";
+  }
+
+  setErrors(newErrors);
+
+  return Object.keys(newErrors).length === 0; 
+
+  }
+
   const [departments, setDepartments] = useState([]);
   const [designations, setDesignations] = useState([]);
 
@@ -19,16 +64,19 @@ const Register = () => {
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
+    setErrors((prev) => ({
+    ...prev,
+    [e.target.name]: ""
+  }));
   };
 
   // Submit Form
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!form.name || !form.email || !form.password) {
-  alert("Name, Email and Password are required");
-  return;
-}
+    if(!validateForm()){
+      return
+    }
 
 
     try {
@@ -110,6 +158,11 @@ const Register = () => {
             placeholder="Enter your full name"
             className="w-full border-gray-300 rounded-md bg-gray-100 text-gray-700 px-4 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
           />
+          {
+            errors.name && (
+              <p className="text-xs text-red-600 mt-1">{errors.name}</p>
+            )
+          }
         </div>
 
         {/* Email */}
@@ -125,6 +178,9 @@ const Register = () => {
             placeholder="Enter your email"
             className="w-full  border-gray-300 rounded-md bg-gray-100 text-gray-700 px-4 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
           />
+          {errors.email && (
+  <p className="text-xs text-red-600 mt-1">{errors.email}</p>
+)}
         </div>
 
         {/* Department Dropdown */}
@@ -146,6 +202,9 @@ const Register = () => {
               </option>
             ))}
           </select>
+          {errors.department && (
+  <p className="text-xs text-red-600 mt-1">{errors.department}</p>
+)}
         </div>
 
         {/* Designation Dropdown */}
@@ -168,6 +227,9 @@ const Register = () => {
               </option>
             ))}
           </select>
+          {errors.designation && (
+  <p className="text-xs text-red-600 mt-1">{errors.designation}</p>
+)}
         </div>
 
         {/* Gender */}
@@ -210,6 +272,9 @@ const Register = () => {
               <span className="text-sm">Others</span>
             </label>
           </div>
+          {errors.gender && (
+  <p className="text-xs text-red-600 mt-1">{errors.gender}</p>
+)}
         </div>
 
         {/* Password */}
@@ -225,6 +290,9 @@ const Register = () => {
             placeholder="Create password"
             className="w-full  border-gray-300 rounded-md bg-gray-100 text-gray-700 px-4 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
           />
+          {errors.password && (
+  <p className="text-xs text-red-600 mt-1">{errors.password}</p>
+)}
         </div>
 
         

@@ -1,18 +1,39 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { FiEdit, FiTrash, FiSearch, FiFilter, FiPlus } from "react-icons/fi";
 import toast from "react-hot-toast";
 import api from "../../utils/RoutingApi";
+import { TableSkeleton, CardSkeleton, InlineLoader } from "../../components/common/Skeleton";
+import ErrorState from "../../components/common/ErrorState";
+import ConfirmModal from "../../components/common/ConfirmModal";
+import { useDebounce } from "../../utils/useApi";
 
 const Leads = () => {
   const [leads, setLeads] = useState([]);
-  const [searchTerm,setSearchTerm] = useState("")
-  const [modalOpen,setModalOpen] = useState(false)
-  const [assignModal,setAssignModal] = useState(false)
-  const [users,setUsers] = useState([])
-  const [selectedLeadID,setSelectedLeadID] = useState(null)
+  const [searchTerm, setSearchTerm] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [assignModal, setAssignModal] = useState(false);
+  const [users, setUsers] = useState([]);
+  const [selectedLeadID, setSelectedLeadID] = useState(null);
   const [assignUserId, setAssignUserId] = useState("");
   const [isEdit, setIsEdit] = useState(false);
-const [editLeadId, setEditLeadId] = useState(null);
+  const [editLeadId, setEditLeadId] = useState(null);
+  
+  // Loading and error states
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  
+  // Confirm modal state
+  const [confirmModal, setConfirmModal] = useState({
+    isOpen: false,
+    onConfirm: null,
+    title: "",
+    message: "",
+    itemId: null
+  });
+
+  // Debounce search term
+  const debouncedSearchTerm = useDebounce(searchTerm, 300);
 
 
   const [form,setformData] = useState({
@@ -68,76 +89,96 @@ const toggleSelectAll = () => {
 };
 
 
-const deleteSelected = async () => {
-  if (!window.confirm("Delete selected leads?")) return;
-
-  try {
-    await api.post("/leads/delete_many", {
-      ids: selectedIds,
-    });
-
-    toast.success("Selected leads deleted!");
-    fetchLeads();
-    setSelectedIds([]);
-  } catch (err) {
-    console.log(err);
-  }
+const deleteSelected = () => {
+  if (selectedIds.length === 0) return;
+  
+  setConfirmModal({
+    isOpen: true,
+    onConfirm: async () => {
+      try {
+        setSubmitting(true);
+        await api.post("/leads/delete_many", {
+          ids: selectedIds,
+        });
+        toast.success("Selected leads deleted!");
+        fetchLeads();
+        setSelectedIds([]);
+      } catch (err) {
+        console.error(err);
+        toast.error(err.response?.data?.message || "Failed to delete leads");
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    title: "Delete Selected Leads",
+    message: `Are you sure you want to delete ${selectedIds.length} lead(s)? This action cannot be undone.`,
+    itemId: null
+  });
 };
 
 
   const handleSave = async (e) => {
-  e.preventDefault();
+    e.preventDefault();
 
-  try {
-    if (isEdit) {
-      await api.put(`/leads/${editLeadId}`, form);
-      toast.success("Lead Updated Successfully!");
-    } else {
-      await api.post("/leads", form);
-      toast.success("Lead Added Successfully!");
+    setSubmitting(true);
+    try {
+      if (isEdit) {
+        await api.put(`/leads/${editLeadId}`, form);
+        toast.success("Lead Updated Successfully!");
+      } else {
+        await api.post("/leads", form);
+        toast.success("Lead Added Successfully!");
+      }
+
+      setformData({
+        name: "",
+        company: "",
+        email: "",
+        phone: "",
+        lead_source: "",
+        lead_status: "",
+        priority: "",
+        description: "",
+      });
+
+      setIsEdit(false);
+      setEditLeadId(null);
+      setModalOpen(false);
+      fetchLeads();
+    } catch (err) {
+      console.error(err);
+      toast.error(err.response?.data?.message || "Something went wrong!");
+    } finally {
+      setSubmitting(false);
     }
-
-    setformData({
-      name: "",
-      company: "",
-      email: "",
-      phone: "",
-      lead_source: "",
-      lead_status: "",
-      priority: "",
-      description: "",
-    });
-
-    setIsEdit(false);
-    setEditLeadId(null);
-    setModalOpen(false);
-    fetchLeads();
-
-  } catch (err) {
-    console.log(err);
-    toast.error("Something went wrong!");
-  }
-};
+  };
 
 
   const handleChange = (e) => {
     setformData({...form,[e.target.name]:e.target.value})
   }
 
-  const handleDelete = async (id) => {
-    if(!window.confirm('Are you sure you want to delete?')){
-      return;
-    }
-
-      try{
-        await api.delete(`/leads/${id}`)
-        toast.success('Lead Deleted Successfully!')
-        fetchLeads();
-      }catch(err){
-        toast.error('Error Deleting Leads!')
-        console.log(err)
-      }
-  }
+  const handleDelete = (id) => {
+    setConfirmModal({
+      isOpen: true,
+      onConfirm: async () => {
+        try {
+          setSubmitting(true);
+          await api.delete(`/leads/${id}`);
+          toast.success('Lead Deleted Successfully!');
+          fetchLeads();
+        } catch (err) {
+          console.error(err);
+          toast.error(err.response?.data?.message || 'Error Deleting Lead!');
+        } finally {
+          setSubmitting(false);
+        }
+      },
+      title: "Delete Lead",
+      message: "Are you sure you want to delete this lead? This action cannot be undone.",
+      itemId: id
+    });
+  };
 
   const handleAddLead = () => {
   setIsEdit(false);
@@ -159,17 +200,31 @@ const deleteSelected = async () => {
 
 
 
-  const fetchLeads = async () => {
+  const fetchLeads = useCallback(async () => {
     try {
+      setLoading(true);
+      setError(null);
       const response = await api.get("/leads");
-      setLeads(response.data);
+      setLeads(response.data || []);
     } catch (err) {
-      console.log("Error Fetching Data!", err);
+      console.error("Error Fetching Data!", err);
+      setError(err.response?.data?.message || "Failed to load leads. Please try again.");
+      toast.error("Failed to load leads");
+    } finally {
+      setLoading(false);
     }
-  };
+  }, []);
 
   const filteredLeads = leads.filter((item) => {
-    const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase()) || item.company.toLowerCase().includes(searchTerm.toLowerCase()) || String(item.id).toLowerCase().includes(searchTerm.toLowerCase()) || item.email.toLowerCase().includes(searchTerm.toLowerCase()) || String(item.phone).toLowerCase().includes(searchTerm.toLowerCase()) || item.lead_source.toLowerCase().includes(searchTerm.toLowerCase()) || item.lead_status.toLowerCase().includes(searchTerm.toLowerCase())
+    const searchLower = debouncedSearchTerm.toLowerCase();
+    const matchesSearch = !debouncedSearchTerm || 
+      item.name?.toLowerCase().includes(searchLower) || 
+      item.company?.toLowerCase().includes(searchLower) || 
+      String(item.id).toLowerCase().includes(searchLower) || 
+      item.email?.toLowerCase().includes(searchLower) || 
+      String(item.phone).toLowerCase().includes(searchLower) || 
+      item.lead_source?.toLowerCase().includes(searchLower) || 
+      item.lead_status?.toLowerCase().includes(searchLower);
 
     const matchesStatus = statusFilter === "all" ? true : item.lead_status === statusFilter;
 
@@ -179,14 +234,15 @@ const deleteSelected = async () => {
   })
 
 
-  const fetchUsers = async() => {
-    try{
+  const fetchUsers = useCallback(async () => {
+    try {
       const response = await api.get('/users');
-      setUsers(response.data)
-    }catch(err){
-      console.log(err)
+      setUsers(response.data || []);
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to load users");
     }
-  }
+  }, []);
 
   const handleAssign = (id) => {
     setSelectedLeadID(id);
@@ -263,7 +319,8 @@ const paginatedLeads = filteredLeads.slice(startIndex, endIndex);
           placeholder="Search leads..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full pl-10 pr-4 py-2 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-blue-300"
+          className="w-full pl-10 pr-4 py-2 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-blue-300 border border-gray-200"
+          aria-label="Search leads"
         />
       </div>
 
@@ -313,9 +370,38 @@ const paginatedLeads = filteredLeads.slice(startIndex, endIndex);
       </div>
     </div>
 
+    {/* Loading State */}
+    {loading && (
+      <>
+        <CardSkeleton count={3} />
+        <TableSkeleton rows={8} cols={11} />
+      </>
+    )}
+
+    {/* Error State */}
+    {!loading && error && (
+      <ErrorState
+        title="Failed to Load Leads"
+        message={error}
+        onRetry={fetchLeads}
+        showHomeButton={false}
+      />
+    )}
+
+    {/* Content */}
+    {!loading && !error && (
+      <>
     {/* ================= MOBILE VIEW (CARDS) ================= */}
     <div className="grid grid-cols-1 gap-4 md:hidden">
-      {paginatedLeads.map((item) => (
+      {paginatedLeads.length === 0 ? (
+        <div className="text-center py-12 bg-white rounded-xl shadow border border-gray-200">
+          <p className="text-gray-500 text-lg">No leads found</p>
+          {searchTerm && (
+            <p className="text-sm text-gray-400 mt-2">Try adjusting your search or filters</p>
+          )}
+        </div>
+      ) : (
+        paginatedLeads.map((item) => (
         <div
           key={item.id}
           className="bg-white p-4 rounded-xl shadow border border-gray-200"
@@ -374,10 +460,19 @@ const paginatedLeads = filteredLeads.slice(startIndex, endIndex);
             </div>
           </div>
         </div>
-      ))}
+      ))
+      )}
     </div>
 
     {/* ================= DESKTOP VIEW (TABLE) ================= */}
+    {paginatedLeads.length === 0 ? (
+      <div className="hidden md:block text-center py-12 bg-white rounded-xl shadow border border-gray-200">
+        <p className="text-gray-500 text-lg">No leads found</p>
+        {searchTerm && (
+          <p className="text-sm text-gray-400 mt-2">Try adjusting your search or filters</p>
+        )}
+      </div>
+    ) : (
     <div className="hidden md:block bg-white rounded-2xl shadow-xl border border-gray-200 overflow-x-auto">
       <table className="w-full text-sm">
         <thead className="bg-gray-100 text-gray-700">
@@ -458,6 +553,10 @@ const paginatedLeads = filteredLeads.slice(startIndex, endIndex);
         </tbody>
       </table>
     </div>
+    )}
+      </>
+    )}
+
 {/* ADD LEADS MODAL */}
       {modalOpen && (
   <div className="fixed text-xs inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
@@ -689,6 +788,16 @@ const paginatedLeads = filteredLeads.slice(startIndex, endIndex);
     </div>
   </div>
 )}
+
+{/* Confirm Modal */}
+<ConfirmModal
+  isOpen={confirmModal.isOpen}
+  onClose={() => setConfirmModal({ ...confirmModal, isOpen: false })}
+  onConfirm={confirmModal.onConfirm || (() => {})}
+  title={confirmModal.title}
+  message={confirmModal.message}
+  variant="danger"
+/>
 
   </div>
 );
