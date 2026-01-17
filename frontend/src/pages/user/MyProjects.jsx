@@ -92,17 +92,21 @@ const submitProjectAction = async () => {
 
 
   return (
-    <div className=" w-full bg-gray-50">
+    <div className="w-full min-h-screen bg-gray-50 px-4 sm:px-6 lg:px-8 py-6 pb-24">
+
 
       {/* HEADER */}
 <div className="mb-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
-        <h1 className="text-4xl font-bold text-gray-900">My Projects</h1>
+        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900">
+  My Projects
+</h1>
+
         <p className="text-gray-500 mt-1">
           Projects assigned to you by the organization.
         </p>
         </div>
-        <div className="flex gap-3 mb-6">
+        <div className="flex gap-3">
   <button
     onClick={() => setWorkFilter("all")}
     className={`px-4 py-2 rounded-lg text-sm 
@@ -137,7 +141,8 @@ const submitProjectAction = async () => {
       </div>
 
       {/* PROJECT LIST */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 pb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 pb-24">
+
 
         {filteredProjects.length > 0 ? ( filteredProjects.map((project) => (
           <div
@@ -240,7 +245,7 @@ const submitProjectAction = async () => {
 
       </div>
       {viewModal && selectedProject && (
-  <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+<div className="bg-white w-full max-w-2xl rounded-2xl shadow-xl p-6 relative max-h-[90vh] overflow-y-auto">
     <div className="bg-white w-full max-w-2xl rounded-2xl shadow-xl p-6 relative">
 
       {/* MODAL HEADER */}
