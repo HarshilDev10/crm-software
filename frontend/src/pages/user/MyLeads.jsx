@@ -394,8 +394,8 @@ const handleSaveFollowUp = async (e) => {
 <div className="mt-6 bg-white rounded-2xl shadow-sm border border-gray-200 hidden md:block">
 
   {/* 👉 Enables horizontal scroll only when needed */}
-  <div className="w-full overflow-x-auto rounded-2xl ">
-    <table className="min-w-[1100px] w-full border-collapse">
+<div className="relative w-full overflow-x-auto rounded-2xl">
+<table className="min-w-[1100px] border-collapse">
 
       {/* TABLE HEAD */}
       <thead className="bg-gray-100 text-gray-700 text-sm">

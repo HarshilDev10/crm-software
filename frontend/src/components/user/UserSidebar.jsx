@@ -53,16 +53,14 @@ const UserSidebar = () => {
 
       {/* SIDEBAR */}
       <aside
-  className={`
-    fixed lg:static top-0 left-0
-    min-h-screen w-[220px] lg:w-[240px]
-    bg-[#0b1d36] flex flex-col shadow-xl
-    overflow-hidden
-    transform transition-transform duration-300 z-50
-    ${open ? "translate-x-0" : "-translate-x-full"}
-    lg:translate-x-0
-  `}
+  className="
+    fixed lg:static top-0 left-0 min-h-screen
+    w-[240px] min-w-[240px] max-w-[240px]
+    flex-shrink-0
+    bg-[#0b1d36] flex flex-col shadow-xl overflow-hidden
+"
 >
+
 
         {/* HEADER */}
         <div className="flex items-center justify-center px-4 h-[72px] border-b border-white/10">
