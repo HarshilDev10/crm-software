@@ -1,8 +1,8 @@
-const secretkey = process.env.JWT_SECRET;
 
 
 // ================== LOAD ENV ==================
 require("dotenv").config();
+const secretkey = process.env.JWT_SECRET;
 
 // ================== IMPORTS ==================
 const express = require("express");
@@ -35,10 +35,13 @@ app.set("trust proxy", 1);
 
 app.use(
   cors({
-    origin: "https://crm-software-alpha.vercel.app",
+    origin: [
+      "https://crm-software-alpha.vercel.app"
+    ],
     credentials: true,
   })
 );
+
 
 
   app.use(bodyParser.json());
@@ -68,6 +71,8 @@ const db = mysql.createPool({
 
 //REGISTER USERS
 app.post("/register",async (req, res) => {
+  const saltRounds = 10;
+
   console.log("REQ BODY:", req.body);
     const { name, email, password, department, designation, gender } = req.body;
 
@@ -140,10 +145,11 @@ app.post('/login', (req, res) => {
 
         res.cookie("token", token, {
   httpOnly: true,
-  secure: true,        // MUST be true in production
-  sameSite: "none",    // REQUIRED for cross-domain
+  secure: true,
+  sameSite: "none",
   maxAge: 24 * 60 * 60 * 1000
 });
+
 
 
         console.log(token)

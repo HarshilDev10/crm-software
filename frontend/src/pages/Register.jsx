@@ -25,6 +25,12 @@ const Register = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    if (!form.name || !form.email || !form.password) {
+  alert("Name, Email and Password are required");
+  return;
+}
+
+
     try {
       await api.post("/register", form);
       alert("Registered Successfully");

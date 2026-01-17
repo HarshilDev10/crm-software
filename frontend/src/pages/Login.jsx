@@ -18,25 +18,29 @@ const Login = () => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+ const handleSubmit = async (e) => {
+  e.preventDefault();
 
-    try {
-      const res = await api.post("/login", form,{
-        withCredentials:true
-      });
-      // Role based redirect
-      if (res.data.role === "admin") {
-        navigate("/admin/dashboard");
-      } else {
-        navigate(`/user/profile`);
-      }
+  try {
+    // 1️⃣ Login (cookie is set here)
+    await api.post("/login", form);
 
-    } catch (err) {
-      alert("Login failed!");
-      console.log(err)
+    // 2️⃣ Confirm session (IMPORTANT for mobile)
+    const me = await api.get("/me");
+
+    // 3️⃣ Redirect AFTER cookie exists
+    if (me.data.role === "admin") {
+      navigate("/admin/dashboard");
+    } else {
+      navigate("/user/profile");
     }
-  };
+
+  } catch (err) {
+    alert("Login failed!");
+    console.log(err);
+  }
+};
+
 
   return (
     <div className="flex items-center justify-center min-h-screen bg-gray-100 p-4">
