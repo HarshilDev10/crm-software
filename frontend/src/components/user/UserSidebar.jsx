@@ -53,15 +53,21 @@ const UserSidebar = () => {
 
       {/* SIDEBAR */}
       <aside
-        className={`
-          fixed lg:static top-0 left-0 min-h-screen w-[260px]
-          bg-[#0b1d36] flex flex-col shadow-xl overflow-hidden
-          transform transition-transform duration-300 z-50
-          ${open ? "translate-x-0" : "-translate-x-full"}
-          lg:translate-x-0
-          
-        `}
-      >
+  className="
+    fixed lg:static top-0 left-0
+    h-screen
+    w-[260px] min-w-[260px] shrink-0
+    bg-[#0b1d36]
+    flex flex-col
+    shadow-xl
+    overflow-hidden
+    transform transition-transform duration-300
+    z-50
+    ${open ? 'translate-x-0' : '-translate-x-full'}
+    lg:translate-x-0
+  "
+>
+
         {/* HEADER */}
         <div className="flex items-center justify-center px-4 h-[72px] border-b border-white/10">
           <Link to={'/user/profile'}><img src={logo} alt="logo" className="h-9 mx-auto object-contain" /></Link>
