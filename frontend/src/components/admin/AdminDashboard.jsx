@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useCallback, useMemo, memo } from "react";
+import React from "react";
+import { useState } from "react";
+import { useEffect } from "react";
 import { FiUsers, FiTrendingUp, FiDollarSign, FiBarChart2, FiAlertTriangle, FiClock } from "react-icons/fi";
 import BadgeMax from "../ui/BadgeMax";
 import { Link } from "react-router-dom";
 import api from "../../utils/RoutingApi";
-import { StatsSkeleton, ListItemSkeleton, InlineLoader } from "../common/Skeleton";
-import ErrorState from "../common/ErrorState";
 
 
 const Dashboard = () => {
@@ -32,70 +32,62 @@ const Dashboard = () => {
 
   const [leadsLostModal,setLeadsLostModal] = useState(false);
   const [followupModal,setFollowupModal] = useState(false);
+
+  const handleFolloUps = async () => {
+    setFollowupModal(true)
+
+  }
+
+  const handleLeadsToday = async () => {
+  try {
+    const response = await api.get("/leads/data/today");
+    setleadsTodayData(response.data);
+    setLeadsTodayModal(true);
+  } catch (err) {
+    console.error("Failed to load today's leads", err);
+  }
+};
+
+const handleConvertedLeads = async () => {
+  try {
+    const response = await api.get("/leads/data/converted");
+    setleadsConvertedData(response.data);
+    setLeadsConvertedModal(true);
+  } catch (err) {
+    console.error("Failed to load today's leads", err);
+  }
+};
+
+const handleLostLeads = async () => {
+  try {
+    const response = await api.get("/leads/data/lost");
+    setleadsLostData(response.data);
+    setLeadsLostModal(true);
+  } catch (err) {
+    console.error("Failed to load today's leads", err);
+  }
+};
+
+
+  //Growth Percentage Logic
+  const growthPercentage = leadsLastWeek === 0 
+  ? (leadsToday > 0 ? 100 : 0)
+  : ((leadsToday - leadsLastWeek) / leadsLastWeek) * 100;
+
+  const growthFormatted = growthPercentage.toFixed(1);
   
-  // Loading and error states
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  //Converted Leads Percentage
+  const convertedPercentage = leadsConvertedLastWeek === 0 ? (convertedLeads > 0 ? 100 : 0) : ((convertedLeads - leadsConvertedLastWeek)/leadsConvertedLastWeek)*100;
 
-  const handleFollowUps = useCallback(() => {
-    setFollowupModal(true);
-  }, []);
+  const convertedFormatted = convertedPercentage.toFixed(1)
 
-  const handleLeadsToday = useCallback(async () => {
-    try {
-      const response = await api.get("/leads/data/today");
-      setleadsTodayData(response.data);
-      setLeadsTodayModal(true);
-    } catch (err) {
-      console.error("Failed to load today's leads", err);
-    }
-  }, []);
+  //Lost Leads Percentage
+  const lostGrowth =
+lostLeadsLastWeek === 0
+    ? (lostLeads > 0 ? 100 : 0)
+    : ((lostLeads - lostLeadsLastWeek) / lostLeadsLastWeek) * 100;
 
-  const handleConvertedLeads = useCallback(async () => {
-    try {
-      const response = await api.get("/leads/data/converted");
-      setleadsConvertedData(response.data);
-      setLeadsConvertedModal(true);
-    } catch (err) {
-      console.error("Failed to load converted leads", err);
-    }
-  }, []);
-
-  const handleLostLeads = useCallback(async () => {
-    try {
-      const response = await api.get("/leads/data/lost");
-      setleadsLostData(response.data);
-      setLeadsLostModal(true);
-    } catch (err) {
-      console.error("Failed to load lost leads", err);
-    }
-  }, []);
-
-
-  // Memoized percentage calculations
-  const growthPercentage = useMemo(() => {
-    return leadsLastWeek === 0 
-      ? (leadsToday > 0 ? 100 : 0)
-      : ((leadsToday - leadsLastWeek) / leadsLastWeek) * 100;
-  }, [leadsToday, leadsLastWeek]);
-
-  const growthFormatted = useMemo(() => growthPercentage.toFixed(1), [growthPercentage]);
-  
-  const convertedPercentage = useMemo(() => {
-    return leadsConvertedLastWeek === 0 
-      ? (convertedLeads > 0 ? 100 : 0) 
-      : ((convertedLeads - leadsConvertedLastWeek) / leadsConvertedLastWeek) * 100;
-  }, [convertedLeads, leadsConvertedLastWeek]);
-
-  const convertedFormatted = useMemo(() => convertedPercentage.toFixed(1), [convertedPercentage]);
-
-  const lostGrowth = useMemo(() => {
-    return lostLeadsLastWeek === 0
-      ? (lostLeads > 0 ? 100 : 0)
-      : ((lostLeads - lostLeadsLastWeek) / lostLeadsLastWeek) * 100;
-  }, [lostLeads, lostLeadsLastWeek]);
-
-  const lostGrowthFormatted = useMemo(() => lostGrowth.toFixed(1), [lostGrowth]);
+const lostGrowthFormatted = lostGrowth.toFixed(1);
 
   const fetchLostLastWeek = async () => {
   try {
@@ -199,33 +191,18 @@ const Dashboard = () => {
   }
 
   useEffect(() => {
-    const loadDashboardData = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        await Promise.all([
-          fetchLeadsToday(),
-          fetchConvertedLeads(),
-          fetchLostLeads(),
-          fetchPendingLeads(),
-          fetchTotalLeads(),
-          fetchTotalDepartments(),
-          fetchTotalDesignations(),
-          fetchRecentLeads(),
-          fetchLeadsLastWeek(),
-          fetchConvertedLastWeek(),
-          fetchLostLastWeek()
-        ]);
-      } catch (err) {
-        console.error("Dashboard loading error:", err);
-        setError("Failed to load dashboard data. Please refresh the page.");
-      } finally {
-        setLoading(false);
-      }
-    };
-    
-    loadDashboardData();
-  }, [])
+    fetchLeadsToday();
+    fetchConvertedLeads();
+    fetchLostLeads();
+    fetchPendingLeads();
+    fetchTotalLeads();
+    fetchTotalDepartments();
+    fetchTotalDesignations();
+    fetchRecentLeads();
+    fetchLeadsLastWeek();
+    fetchConvertedLastWeek();
+    fetchLostLastWeek();
+  },[])
 
   return (
   <div className="w-full min-h-screen bg-gray-50 px-4 sm:px-6 lg:px-8 py-6">
@@ -245,15 +222,11 @@ const Dashboard = () => {
 
       {/* LEADS TODAY */}
      
-      <div className="p-5 bg-white rounded-2xl shadow-md border border-gray-100 flex justify-between items-center card-hover animate-fade-in">
+      <div className="p-5 bg-white rounded-2xl shadow-md border border-gray-100 flex justify-between items-center">
         <div>
           <p className="text-gray-500 text-sm text-left">Leads Today</p>
-          <button 
-            onClick={handleLeadsToday} 
-            className="hover:cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 rounded"
-            aria-label="View leads today details"
-          >
-            <h2 className="text-3xl font-bold text-gray-900 text-left">{leadsToday}</h2>
+           <button onClick={handleLeadsToday} className="hover:cursor-pointer">
+          <h2 className="text-3xl font-bold text-gray-900 text-left">{leadsToday}</h2>
           </button>
           <p className={`text-xs mt-1 font-medium ${growthPercentage >= 0 ? "text-green-600" : "text-red-600"}`}>
             {growthPercentage >= 0 ? "↑" : "↓"} {Math.abs(growthFormatted)}% vs last week
@@ -265,16 +238,12 @@ const Dashboard = () => {
       </div>
 
       {/* CONVERTED */}
-      <div className="p-5 bg-white rounded-2xl shadow-md border border-gray-100 flex justify-between items-center card-hover animate-fade-in" style={{ animationDelay: '100ms' }}>
+      <div className="p-5 bg-white rounded-2xl shadow-md border border-gray-100 flex justify-between items-center">
         <div>
           <p className="text-gray-500 text-sm text-left">Converted</p>
-          <button 
-            onClick={handleConvertedLeads} 
-            className="hover:cursor-pointer focus:outline-none focus:ring-2 focus:ring-purple-500 rounded"
-            aria-label="View converted leads details"
-          >
-            <h2 className="text-3xl font-bold text-gray-900 text-left">{convertedLeads}</h2>
-          </button>
+          <button onClick={handleConvertedLeads} className="hover:cursor-pointer">
+          <h2 className="text-3xl font-bold text-gray-900 text-left">{convertedLeads}</h2>
+      </button>
           <p className={`text-xs mt-1 font-medium ${convertedPercentage >= 0 ? "text-green-600" : "text-red-600"}`}>
             {convertedPercentage >= 0 ? "↑" : "↓"} {Math.abs(convertedFormatted)}% vs last week
           </p>
@@ -285,16 +254,12 @@ const Dashboard = () => {
       </div>
 
       {/* LOST */}
-      <div className="p-5 bg-white rounded-2xl shadow-md border border-gray-100 flex justify-between items-center card-hover animate-fade-in" style={{ animationDelay: '200ms' }}>
+      <div className="p-5 bg-white rounded-2xl shadow-md border border-gray-100 flex justify-between items-center">
         <div>
           <p className="text-gray-500 text-sm text-left">Lost</p>
-          <button 
-            onClick={handleLostLeads} 
-            className="hover:cursor-pointer focus:outline-none focus:ring-2 focus:ring-red-500 rounded"
-            aria-label="View lost leads details"
-          >
-            <h2 className="text-3xl font-bold text-gray-900 text-left">{lostLeads}</h2>
-          </button>
+      <button onClick={handleLostLeads} className="hover:cursor-pointer">
+          <h2 className="text-3xl font-bold text-gray-900 text-left">{lostLeads}</h2>
+      </button>
           <p className={`text-xs mt-1 font-medium ${lostGrowth >= 0 ? "text-red-600" : "text-green-600"}`}>
             {lostGrowth >= 0 ? "↑" : "↓"} {Math.abs(lostGrowthFormatted)}% vs last week
           </p>
@@ -305,16 +270,12 @@ const Dashboard = () => {
       </div>
 
       {/* PENDING */}
-      <div className="p-7 bg-white rounded-2xl shadow-md border border-gray-100 flex justify-between items-center card-hover animate-fade-in" style={{ animationDelay: '300ms' }}>
+      <div className="p-7 bg-white rounded-2xl shadow-md border border-gray-100 flex justify-between items-center">
         <div>
           <p className="text-gray-500 text-sm text-left">Pending Follow-ups</p>
-          <button 
-            onClick={handleFollowUps} 
-            className="hover:cursor-pointer focus:outline-none focus:ring-2 focus:ring-yellow-500 rounded"
-            aria-label="View pending follow-ups details"
-          >
-            <h2 className="text-3xl font-bold text-gray-900 text-left">{pendingLeads}</h2>
-          </button>
+      <button onClick={handleLeadsToday} className="hover:cursor-pointer">
+          <h2 className="text-3xl font-bold text-gray-900 text-left">{pendingLeads}</h2>
+      </button>
         </div>
         <div className="p-3 bg-yellow-50 rounded-xl">
           <FiClock size={26} className="text-yellow-600" />
@@ -332,10 +293,7 @@ const Dashboard = () => {
         </h2>
 
         <div className="space-y-3">
-          {recentLeads.length === 0 ? (
-            <p className="text-center text-gray-500 py-6">No recent leads</p>
-          ) : (
-          recentLeads.map((item) => (
+          {recentLeads.map((item) => (
             <div
               key={item.id}
               className="p-4 bg-gray-50 rounded-xl border border-gray-200 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3"
@@ -373,8 +331,7 @@ const Dashboard = () => {
                 </span>
               </div>
             </div>
-          ))
-          )}
+          ))}
         </div>
       </div>
 
@@ -404,34 +361,25 @@ const Dashboard = () => {
 
     </div>
 
-    {leadsTodayModal && (
-      <div 
-        className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 modal-backdrop animate-fade-in p-4"
-        onClick={(e) => {
-          if (e.target === e.currentTarget) setLeadsTodayModal(false);
-        }}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="leads-today-modal-title"
-      >
-        <div className="
-          bg-white
-          rounded-2xl
-          shadow-xl
-          border border-gray-200
-          relative
-          w-[95vw] sm:w-[90vw] lg:w-[80vw] xl:w-[70vw]
-          max-h-[90vh]
-          flex flex-col
-          modal-content animate-scale-in
-        ">
+{
+  
+leadsTodayModal && (
+      <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50">
+<div className="
+  bg-white
+  rounded-2xl
+  shadow-xl
+  border border-gray-200
+  relative
+  w-[95vw] sm:w-[90vw] lg:w-[80vw] xl:w-[70vw]
+  max-h-[90vh]
+  flex flex-col
+">
 
           {/* CLOSE */}
           <button
-            className="absolute top-3 right-3 text-gray-600 text-lg hover:text-gray-900 hover:bg-gray-100 rounded-lg p-1 
-              transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-gray-400 z-10"
-            onClick={() => setLeadsTodayModal(false)}
-            aria-label="Close modal"
+            className="absolute top-3 right-3 text-gray-600 text-lg hover:cursor-pointer"
+            onClick={()=>setLeadsTodayModal(false)}
           >
             ✖
           </button>
@@ -513,39 +461,29 @@ Assigned To</th>
 
     
 
-    {leadsConvertedModal && (
-      <div 
-        className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 modal-backdrop animate-fade-in p-4"
-        onClick={(e) => {
-          if (e.target === e.currentTarget) setLeadsConvertedModal(false);
-        }}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="converted-leads-modal-title"
-      >
-        {/* MODAL */}
-        <div className="
-          bg-white
-          rounded-2xl
-          shadow-xl
-          border border-gray-200
-          relative
-          w-[95vw] sm:w-[90vw] lg:w-[80vw] xl:w-[70vw]
-          max-h-[90vh]
-          p-4 sm:p-6
-          flex flex-col
-          modal-content animate-scale-in
-        ">
+{leadsConvertedModal && (
+  <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50">
 
-          {/* CLOSE */}
-          <button
-            className="absolute top-3 right-3 text-gray-600 text-lg hover:text-gray-900 hover:bg-gray-100 rounded-lg p-1 
-              transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-gray-400 z-10"
-            onClick={() => setLeadsConvertedModal(false)}
-            aria-label="Close modal"
-          >
-            ✖
-          </button>
+    {/* MODAL */}
+    <div className="
+      bg-white
+      rounded-2xl
+      shadow-xl
+      border border-gray-200
+      relative
+      w-[95vw] sm:w-[90vw] lg:w-[80vw] xl:w-[70vw]
+      max-h-[90vh]
+      p-4 sm:p-6
+      flex flex-col
+    ">
+
+      {/* CLOSE */}
+      <button
+        className="absolute top-3 right-3 text-gray-600 text-lg"
+        onClick={() => setLeadsConvertedModal(false)}
+      >
+        ✖
+      </button>
 
       {/* EMPTY STATE */}
       {leadsConvertedData.length === 0 ? (
@@ -614,40 +552,30 @@ Assigned To</th>
   </div>
 )}
 
-    {leadsLostModal && (
-      <div 
-        className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 modal-backdrop animate-fade-in p-4"
-        onClick={(e) => {
-          if (e.target === e.currentTarget) setLeadsLostModal(false);
-        }}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="lost-leads-modal-title"
+{leadsLostModal && (
+  <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50">
+
+    {/* MODAL */}
+    <div
+      className="
+        bg-white
+        rounded-2xl
+        shadow-xl
+        border border-gray-200
+        relative
+        w-[95vw] sm:w-[90vw] lg:w-[80vw] xl:w-[70vw]
+        max-h-[90vh]
+        p-4 sm:p-6
+        flex flex-col
+      "
+    >
+      {/* CLOSE */}
+      <button
+        className="absolute top-3 right-3 text-gray-600 text-lg"
+        onClick={() => setLeadsLostModal(false)}
       >
-        {/* MODAL */}
-        <div
-          className="
-            bg-white
-            rounded-2xl
-            shadow-xl
-            border border-gray-200
-            relative
-            w-[95vw] sm:w-[90vw] lg:w-[80vw] xl:w-[70vw]
-            max-h-[90vh]
-            p-4 sm:p-6
-            flex flex-col
-            modal-content animate-scale-in
-          "
-        >
-          {/* CLOSE */}
-          <button
-            className="absolute top-3 right-3 text-gray-600 text-lg hover:text-gray-900 hover:bg-gray-100 rounded-lg p-1 
-              transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-gray-400 z-10"
-            onClick={() => setLeadsLostModal(false)}
-            aria-label="Close modal"
-          >
-            ✖
-          </button>
+        ✖
+      </button>
 
       {/* EMPTY STATE */}
       {leadsLostData.length === 0 ? (
@@ -724,23 +652,13 @@ Assigned To</th>
 
 
     {followupModal && (
-      <div 
-        className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 modal-backdrop animate-fade-in p-4"
-        onClick={(e) => {
-          if (e.target === e.currentTarget) setFollowupModal(false);
-        }}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="followup-modal-title"
-      >
-        <div className="bg-white p-6 rounded-2xl w-full max-w-[420px] shadow-xl border border-gray-200 relative modal-content animate-scale-in">
+      <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50">
+        <div className="bg-white p-6 rounded-2xl w-[420px] shadow-xl border border-gray-200 relative">
 
           {/* CLOSE */}
           <button
-            className="absolute top-3 right-3 text-gray-600 text-lg hover:text-gray-900 hover:bg-gray-100 rounded-lg p-1 
-              transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-gray-400"
-            onClick={() => setFollowupModal(false)}
-            aria-label="Close modal"
+            className="absolute top-3 right-3 text-gray-600 text-lg hover:cursor-pointer"
+            onClick={()=>setFollowupModal(false)}
           >
             ✖
           </button>

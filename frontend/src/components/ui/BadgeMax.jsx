@@ -133,33 +133,19 @@ const handleClearAll = async () => {
       >
         <MailIcon
           fontSize="large"
-          className="text-blue-600 rounded-full p-2 bg-blue-100 hover:cursor-pointer 
-            hover:scale-110 hover:bg-blue-200 transition-all duration-200 
-            focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-full"
-          role="button"
-          tabIndex={0}
-          aria-label={`${mailCount} unread notifications`}
+          className="text-blue-600 rounded-full p-2 bg-blue-100 hover:cursor-pointer hover:scale-105"
         />
       </Badge>
 
       {/* MODAL */}
       {modal && (
-  <div 
-    className="fixed inset-0 flex justify-end bg-black/20 backdrop-blur-sm z-50 modal-backdrop animate-fade-in"
-    onClick={(e) => {
-      if (e.target === e.currentTarget) setModal(false);
-    }}
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="notifications-modal-title"
-  >
-    <div className="bg-white w-full max-w-[900px] h-[600px] rounded-2xl shadow-2xl flex flex-col 
-      modal-content animate-slide-in-right">
+  <div className="fixed inset-0 flex justify-end bg-black/20 z-50">
+    <div className="bg-white w-[900px] h-[600px] rounded-2xl shadow-2xl flex flex-col">
 
       {/* HEADER */}
       <div className="flex justify-between items-center px-6 py-4 ">
         <div>
-          <h2 id="notifications-modal-title" className="text-2xl font-bold text-gray-800">
+          <h2 className="text-2xl font-bold text-gray-800">
             Notifications
           </h2>
           <p className="text-sm text-gray-500">
@@ -169,9 +155,7 @@ const handleClearAll = async () => {
 
         <button
           onClick={() => setModal(false)}
-          className="px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 
-            transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-gray-400"
-          aria-label="Close notifications modal"
+          className="px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700"
         >
           Close
         </button>

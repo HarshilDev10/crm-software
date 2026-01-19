@@ -38,49 +38,43 @@ const AdminSidebar = () => {
     <>
       {/* MOBILE HAMBURGER */}
       <button
-        className="lg:hidden fixed top-4 left-4 z-50 bg-white p-2 rounded-lg shadow-md hover:shadow-lg 
-          transition-all duration-200 hover:scale-110 active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        className="lg:hidden fixed top-4 left-4 z-50 bg-white p-2 rounded-lg shadow"
         onClick={() => setOpen(true)}
-        aria-label="Open navigation menu"
-        aria-expanded={open}
       >
-        <RiMenu2Fill size={22} className="text-gray-700" />
+        <RiMenu2Fill size={22} />
       </button>
 
       {/* OVERLAY */}
       {open && (
         <div
-          className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40 lg:hidden animate-fade-in"
+          className="fixed inset-0 bg-black/40 z-40 lg:hidden"
           onClick={() => setOpen(false)}
-          aria-hidden="true"
         />
       )}
 
       {/* SIDEBAR */}
-      <aside
+      <div
         className={`
           fixed lg:static top-0 left-0 h-screen w-[260px]
           bg-[#0b1d36] flex flex-col shadow-xl
-          transform transition-transform duration-300 ease-in-out z-50
-          ${open ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
+          transform transition-transform duration-300 z-50
+          ${open ? "translate-x-0" : "-translate-x-full"}
+          lg:translate-x-0
         `}
-        aria-label="Admin navigation"
       >
         {/* HEADER */}
         <div className="flex items-center justify-between px-4 h-[72px] border-b border-white/10">
           <Link to={'/admin/dashboard'}><img src={logo} alt="logo" className="h-9 ml-10" /></Link>
           <button
-            className="lg:hidden text-white hover:bg-white/10 rounded-lg p-1 transition-colors duration-200 
-              focus:outline-none focus:ring-2 focus:ring-white/50"
+            className="lg:hidden text-white"
             onClick={() => setOpen(false)}
-            aria-label="Close navigation menu"
           >
             <RiCloseFill size={24} />
           </button>
         </div>
 
         {/* MENU */}
-        <nav className="flex-1 px-3 py-5 space-y-1 overflow-y-auto scrollbar-hide" aria-label="Admin menu">
+        <div className="flex-1 px-3 py-5 space-y-1">
           {menu.map((item, index) => {
             const active = location.pathname === item.path;
 
@@ -90,34 +84,28 @@ const AdminSidebar = () => {
                 to={item.path}
                 onClick={() => setOpen(false)}
                 className={`
-                  relative flex items-center gap-4 px-4 py-3 rounded-lg
+                  flex items-center gap-4 px-4 py-3 rounded-lg
                   text-sm md:text-[15px] font-semibold
-                  transition-all duration-200 ease-in-out
-                  transform hover:translate-x-1
-                  focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-inset
+                  transition-all
                   ${
                     active
-                      ? "bg-blue-600 text-white shadow-md"
+                      ? "bg-blue-600 text-white"
                       : "text-slate-300 hover:bg-white/10 hover:text-white"
                   }
                 `}
-                aria-current={active ? "page" : undefined}
-                style={{ animationDelay: `${index * 30}ms` }}
               >
-                <span className={`text-[20px] transition-transform duration-200 ${active ? "scale-110" : ""}`}>
-                  {item.icon}
-                </span>
-                <span className="whitespace-nowrap">{item.name}</span>
+                <span className="text-[20px]">{item.icon}</span>
+                {item.name}
               </Link>
             );
           })}
-        </nav>
+        </div>
 
         {/* FOOTER */}
-        <footer className="h-[48px] flex items-center justify-center border-t border-white/10">
+        <div className="h-[48px] flex items-center justify-center border-t border-white/10">
           <p className="text-xs text-slate-400">© ScriptIndia CRM</p>
-        </footer>
-      </aside>
+        </div>
+      </div>
     </>
   );
 };
