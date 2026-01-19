@@ -99,7 +99,7 @@ const fetchFollowUps = async () => {
 
         <tbody>
           {followups.map((item) => (
-            <tr key={item.id} className="hover:bg-gray-50 border-t">
+            <tr key={item.id} className="hover:bg-gray-50 border-t border-gray-300">
               <td className="px-4 py-3">{item.lead_id}</td>
               <td className="px-4 py-3 font-medium">{item.lead_name}</td>
               <td className="px-4 py-3">{item.company}</td>

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { FiEdit, FiTrash, FiSearch, FiFilter, FiPlus } from "react-icons/fi";
 import toast from "react-hot-toast";
 import api from "../../utils/RoutingApi";
+import ExportToExcel from "../../components/admin/ExportToExcel";
 
 const Leads = () => {
   const [leads, setLeads] = useState([]);
@@ -243,14 +244,33 @@ const paginatedLeads = filteredLeads.slice(startIndex, endIndex);
   <div className="w-full min-h-screen bg-gray-50 px-4 sm:px-6 lg:px-8 py-6">
 
     {/* TITLE */}
-    <div className="mb-6">
+    <div className="mb-6 flex justify-between">
+      <div>
+
       <h1 className="text-2xl mt-4 sm:text-3xl lg:text-4xl font-bold text-gray-900">
         Leads
       </h1>
       <p className="text-sm sm:text-base text-gray-500 mt-1">
         Manage and track all leads efficiently.
       </p>
+      </div>
+      <div className="mt-9 flex justify-end sm:block hidden">
+        <ExportToExcel
+  apiUrl="/export/leads"
+  filename="Leads_Report"
+  buttonText="Export to Excel"
+/>
+      </div>
     </div>
+
+    <div className="mt-3 mb-5 flex justify-end sm:hidden block">
+        <ExportToExcel
+  apiUrl="/export/leads"
+  filename="Leads_Report"
+  buttonText="Export to Excel"
+/>
+
+      </div>
 
     {/* SEARCH + FILTERS */}
     <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
@@ -312,6 +332,8 @@ const paginatedLeads = filteredLeads.slice(startIndex, endIndex);
         </button>
       </div>
     </div>
+
+    
 
     {/* ================= MOBILE VIEW (CARDS) ================= */}
     <div className="grid grid-cols-1 gap-4 md:hidden">

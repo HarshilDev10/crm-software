@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { FiEdit, FiTrash, FiSearch, FiPlus } from "react-icons/fi";
 import toast from 'react-hot-toast';
 import api from '../../utils/RoutingApi';
+import ExportToExcel from '../../components/admin/ExportToExcel';
 
 const Departments = () => {
     const [departments , setDepartments ] = useState([]);
@@ -153,14 +154,32 @@ const Departments = () => {
   <div className="w-full min-h-screen bg-gray-50 px-4 sm:px-6 lg:px-8 py-6">
 
     {/* PAGE TITLE */}
-    <div className="mb-6">
+    <div className="mb-6 flex justify-between">
+      <div>
       <h1 className="text-2xl mt-4 sm:text-3xl lg:text-4xl font-bold text-gray-800">
         Departments
       </h1>
       <p className="text-sm sm:text-base text-gray-500 mt-1">
         Create, edit and manage organization departments.
       </p>
+      </div>
+
+      <div className="mt-8 flex justify-end sm:block hidden">
+        <ExportToExcel
+  apiUrl="/admins/departments/export"
+  filename="Departments_Report"
+  buttonText="Export Departments"
+/>
+      </div>
     </div>
+
+    <div className="mt-3 mb-3 flex justify-end sm:hidden block">
+        <ExportToExcel
+  apiUrl="/admins/departments/export"
+  filename="Departments_Report"
+  buttonText="Export Departments"
+/>
+      </div>
 
     {/* SEARCH + FILTER + ADD */}
     <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">

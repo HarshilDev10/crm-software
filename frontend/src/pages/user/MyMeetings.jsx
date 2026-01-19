@@ -137,7 +137,7 @@ const MyMeetings = () => {
             </tr>
           ) : (
             meetings.map((m) => (
-              <tr key={m.id} className="border-t hover:bg-gray-50">
+              <tr key={m.id} className="border-t border-gray-200 hover:bg-gray-50">
                 <td className="p-3 font-medium flex items-center gap-2">
                   <FiCalendar className="text-blue-600" />
                   {m.title}

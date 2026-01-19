@@ -2786,6 +2786,107 @@ app.get('/calls/history',verifyToken,(req,res)=>{
     res.json(result)
   })
 })
+
+
+//EXPORT TO EXCEL APIs
+
+//DEPARTMENTS
+app.get("/admins/departments/export", verifyToken, (req, res) => {
+  const sql = `
+    SELECT 
+      d.department_id AS "Department ID",
+      d.name AS "Department Name",
+      d.status AS "Status",
+      COUNT(u.id) AS "Employees"
+    FROM departments d
+    LEFT JOIN users u 
+      ON u.department = d.department_id
+    GROUP BY d.department_id
+    ORDER BY d.department_id ASC
+  `;
+
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.error("Departments export API error:", err);
+      return res.status(500).json({
+        message: "Failed to fetch departments export data",
+      });
+    }
+
+    res.status(200).json(result);
+  });
+});
+
+//LEADS EXPORT
+app.get("/export/leads", (req, res) => {
+  const sql = `
+    SELECT
+      l.name        AS 'Lead Name',
+      l.company     AS 'Company',
+      l.email       AS 'Email',
+      l.phone       AS 'Phone',
+      l.lead_source AS 'Source',
+      l.lead_status AS 'Status',
+      l.priority    AS 'Priority',
+      l.description AS 'Description',
+      DATE_FORMAT(l.created_at, '%d %b %Y, %h:%i %p') AS 'Created At',
+      DATE_FORMAT(l.updated_at, '%d %b %Y, %h:%i %p') AS 'Updated At'
+    FROM leads l
+    ORDER BY l.created_at DESC
+  `;
+
+  db.query(sql, (err, rows) => {
+    if (err) {
+      console.error("Leads export error:", err);
+      return res.status(500).json({
+        message: "Failed to fetch leads export data",
+      });
+    }
+
+    res.status(200).json(rows);
+  });
+});
+
+
+
+
+
+
+//DESIGNATION EXPORT
+app.get("/admins/designations/export", verifyToken, authorize("admin"), (req, res) => {
+  const sql = `
+    SELECT
+      d.id                     AS Designation_ID,
+      d.name                   AS Designation_Name,
+      dept.name                AS Department_Name,
+      d.status                 AS Status,
+      COUNT(u.id)              AS Employee_Count,
+      DATE_FORMAT(d.created_at, '%d %b %Y, %h:%i %p') AS Created_At,
+      DATE_FORMAT(d.updated_at, '%d %b %Y, %h:%i %p') AS Updated_At
+    FROM designations d
+    LEFT JOIN departments dept 
+      ON d.department_id = dept.department_id
+    LEFT JOIN users u 
+      ON u.designation = d.id
+    GROUP BY d.id
+    ORDER BY d.id ASC
+  `;
+
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.error("Designations export error:", err);
+      return res.status(500).json({
+        message: "Failed to fetch designations export data",
+      });
+    }
+
+    res.status(200).json(result);
+  });
+});
+
+
+
+
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT,()=>console.log(`Server running on port ${PORT}`))

@@ -55,7 +55,7 @@ const AdminSidebar = () => {
       {/* SIDEBAR */}
       <div
         className={`
-          fixed lg:static top-0 left-0 h-screen w-[260px]
+          fixed lg:static top-0 left-0 h-screen w-[240px]
           bg-[#0b1d36] flex flex-col shadow-xl
           transform transition-transform duration-300 z-50
           ${open ? "translate-x-0" : "-translate-x-full"}

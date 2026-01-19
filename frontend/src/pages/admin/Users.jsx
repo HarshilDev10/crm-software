@@ -3,6 +3,7 @@ import Badge from "../../components/ui/Badge";
 import { FiEdit, FiTrash, FiSearch, FiPlus } from "react-icons/fi";
 import toast from "react-hot-toast";
 import api from "../../utils/RoutingApi";
+import ExportToExcel from "../../components/admin/ExportToExcel";
 
 /* ================= CONSTANT EMPTY FORM ================= */
 
@@ -178,6 +179,7 @@ const handleUpdate = async (e) => {
       {/* SEARCH + ADD */}
       <div className="flex justify-between items-center flex-wrap gap-4">
         <div className="relative w-72">
+
           <FiSearch className="absolute left-3 top-3 text-gray-400 text-lg" />
           <input
             type="search"
@@ -185,16 +187,24 @@ const handleUpdate = async (e) => {
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search users..."
             className="w-full pl-10 pr-4 py-2 rounded-xl bg-white shadow-md"
-          />
+            />
+           
         </div>
 
+        <div className="flex gap-5">
         <button
           onClick={openAddModal}
-          className="px-5 py-2 hidden rounded-xl bg-blue-100 text-blue-600 shadow hover:bg-blue-600 hover:text-white flex items-center gap-2"
-        >
+          className="px-5 py-2  rounded-xl bg-blue-100 text-blue-600 shadow hover:bg-blue-600 hover:text-white flex items-center gap-2"
+          >
           <FiPlus size={18} />
           Add User
         </button>
+        <ExportToExcel
+  apiUrl="http://localhost:5000/users"
+  filename="Users_Report"
+  buttonText="Export Users"
+/>
+          </div>
       </div>
 
       {/* MOBILE CARD VIEW */}
