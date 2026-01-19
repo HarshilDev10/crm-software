@@ -1,7 +1,9 @@
 
 
 // ================== LOAD ENV ==================
-require("dotenv").config();
+require("dotenv").config({
+  path: require("path").resolve(__dirname, ".env")
+});
 const secretkey = process.env.JWT_SECRET;
 
 // ================== IMPORTS ==================
@@ -27,6 +29,7 @@ console.log("TWILIO NUMBER:", process.env.TWILIO_NUMBER);
 console.log("TWILIO SID:", process.env.TWILIO_ACCOUNT_SID);
 console.log("TWILIO TOKEN LOADED:", !!process.env.TWILIO_AUTH_TOKEN);
 console.log("TWILIO NUMBER:", process.env.TWILIO_NUMBER);
+
 
 
 
@@ -57,11 +60,16 @@ const db = mysql.createPool({
   user: process.env.MYSQLUSER,
   password: process.env.MYSQLPASSWORD,
   database: process.env.MYSQLDATABASE,
-  port: process.env.MYSQLPORT,
+  port: Number(process.env.MYSQLPORT),
+});
 
-  ssl: {
-    rejectUnauthorized: false,
-  },
+
+console.log("ENV CHECK:", {
+  host: process.env.MYSQLHOST,
+  user: process.env.MYSQLUSER,
+  password: process.env.MYSQLPASSWORD,
+  db: process.env.MYSQLDATABASE,
+  port: process.env.MYSQLPORT
 });
 
 
