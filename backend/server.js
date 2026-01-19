@@ -36,7 +36,8 @@ app.set("trust proxy", 1);
 app.use(
   cors({
     origin: [
-      "https://crm-software-alpha.vercel.app"
+      "https://crm-software-alpha.vercel.app",
+      "http://localhost:5173"
     ],
     credentials: true,
   })
