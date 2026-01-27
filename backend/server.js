@@ -2849,6 +2849,27 @@ app.get("/export/leads", (req, res) => {
 
 
 
+app.get("/_db/setup", (req, res) => {
+  db.query(
+    "CREATE USER IF NOT EXISTS 'crm_user'@'%' IDENTIFIED BY 'Crm@12345'",
+    (err) => {
+      if (err) return res.status(500).json(err);
+
+      db.query(
+        "GRANT ALL PRIVILEGES ON crm.* TO 'crm_user'@'%'",
+        (err) => {
+          if (err) return res.status(500).json(err);
+
+          db.query("FLUSH PRIVILEGES", (err) => {
+            if (err) return res.status(500).json(err);
+
+            res.json({ success: true });
+          });
+        }
+      );
+    }
+  );
+});
 
 
 

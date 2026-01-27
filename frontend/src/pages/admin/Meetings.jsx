@@ -99,9 +99,9 @@ const Meetings = () => {
 
       <button
         onClick={() => setCreateModal(true)}
-        className="inline-flex items-center gap-2 px-4 py-2
+        className="inline-flex items-center text-center gap-2 px-4 py-2
                    bg-blue-600 text-white rounded-xl
-                   hover:bg-blue-700 transition"
+                   hover:bg-blue-700 transition w-fit"
       >
         <FiPlus />
         Schedule Meeting

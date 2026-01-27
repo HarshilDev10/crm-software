@@ -147,7 +147,7 @@ const submitProjectAction = async () => {
         {filteredProjects.length > 0 ? ( filteredProjects.map((project) => (
           <div
             key={project.project_id}
-            className="bg-white rounded-2xl shadow-lg border border-gray-200 p-6 hover:shadow-xl transition"
+            className="bg-white rounded-2xl shadow-lg border border-gray-200 p-4 hover:shadow-xl transition"
           >
             {/* PROJECT NAME */}
             <h2 className="text-xl font-semibold text-gray-800 mb-1">
@@ -245,8 +245,12 @@ const submitProjectAction = async () => {
 
       </div>
       {viewModal && selectedProject && (
-<div className="bg-white w-full max-w-2xl rounded-2xl shadow-xl p-6 relative max-h-[90vh] overflow-y-auto">
-    <div className="bg-white w-full max-w-2xl rounded-2xl shadow-xl p-6 relative">
+  <div className="fixed inset-0 z-50 flex items-center justify-center
+                  bg-black/40 backdrop-blur-sm px-4">
+
+    <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl
+                    p-6 relative max-h-[90vh] overflow-y-auto
+                    animate-fadeIn">
 
       {/* MODAL HEADER */}
       <div className="flex justify-between items-center mb-4">
@@ -326,6 +330,7 @@ const submitProjectAction = async () => {
     </div>
   </div>
 )}
+
 
 {actionModal && selectedProject && (
   <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">

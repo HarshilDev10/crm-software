@@ -401,14 +401,14 @@ const Departments = () => {
             <input
               name="name"
               placeholder="Department Name"
-              className="w-full px-4 py-2 border rounded-xl shadow-sm hover:cursor-pointer"
+              className="w-full px-4 py-2 rounded-xl shadow-sm hover:cursor-pointer"
               onChange={handleChange}
             />
 
             <input
               name="description"
               placeholder="Description"
-              className="w-full px-4 py-2 border rounded-xl shadow-sm hover:cursor-pointer"
+              className="w-full px-4 py-2 rounded-xl shadow-sm hover:cursor-pointer"
               onChange={handleChange}
             />
 
@@ -420,7 +420,7 @@ const Departments = () => {
             <div className="flex justify-end gap-3 mt-4">
               <button
                 type="button"
-                className="px-4 py-2 border rounded-lg hover:bg-gray-100 hover:cursor-pointer"
+                className="px-4 py-2 border border-gray-400 rounded-lg hover:bg-gray-100 hover:cursor-pointer"
                 onClick={() => setIsModal(false)}
               >
                 Cancel
