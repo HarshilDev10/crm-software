@@ -74,6 +74,9 @@ console.log("ENV CHECK:", {
 
 
 
+app.get("/api/test", (req,res)=>{
+  res.json({message:"Backend Working"});
+});
 
 
 
@@ -152,13 +155,13 @@ app.post('/login', (req, res) => {
   { expiresIn: "1d" }
 );
 
-        res.cookie("token", token, {
+     res.cookie("token", token, {
   httpOnly: true,
-  secure: true,
-  sameSite: "none",
-  maxAge: 24 * 60 * 60 * 1000
+  secure: true,        // ✅ MUST
+  sameSite: "none",    // ✅ MUST
 });
 
+app.set("trust proxy", 1);
 
 
         console.log(token)
