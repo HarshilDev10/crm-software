@@ -1,17 +1,17 @@
 import { Link, useLocation } from "react-router-dom";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
-  RiDashboardFill,
-  RiGroupFill,
-  RiUser3Fill,
-  RiBriefcaseFill,
-  RiTaskFill,
-  RiLogoutBoxRFill,
-  RiCalendar2Fill,
-  RiVideoChatFill,
-  RiFolderChartFill,
   RiMenu2Fill,
-  RiCloseFill
+  RiCloseFill,
+  RiDashboardLine,
+  RiGroupLine,
+  RiBriefcaseLine,
+  RiTaskLine,
+  RiUser3Line,
+  RiFolderChartLine,
+  RiCalendar2Line,
+  RiVideoChatLine,
+  RiLogoutBoxRLine,
 } from "react-icons/ri";
 import { TbReportAnalytics } from "react-icons/tb";
 import logo from "../../assets/logo.png";
@@ -20,61 +20,72 @@ const AdminSidebar = () => {
   const location = useLocation();
   const [open, setOpen] = useState(false);
 
+  useEffect(() => {
+    setOpen(false);
+  }, [location.pathname]);
+
   const menu = [
-    { name: "Dashboard", path: "/admin/dashboard", icon: <RiDashboardFill /> },
-    { name: "Leads", path: "/admin/leads", icon: <RiGroupFill /> },
-    { name: "Departments", path: "/admin/departments", icon: <RiBriefcaseFill /> },
-    { name: "Designations", path: "/admin/designations", icon: <RiBriefcaseFill /> },
-    { name: "Tasks", path: "/admin/tasks", icon: <RiTaskFill /> },
-    { name: "Users", path: "/admin/users", icon: <RiUser3Fill /> },
+    { name: "Dashboard", path: "/admin/dashboard", icon: <RiDashboardLine /> },
+    { name: "Leads", path: "/admin/leads", icon: <RiGroupLine /> },
+    { name: "Departments", path: "/admin/departments", icon: <RiBriefcaseLine /> },
+    { name: "Designations", path: "/admin/designations", icon: <RiBriefcaseLine /> },
+    { name: "Tasks", path: "/admin/tasks", icon: <RiTaskLine /> },
+    { name: "Users", path: "/admin/users", icon: <RiUser3Line /> },
     { name: "Reports", path: "/admin/report", icon: <TbReportAnalytics /> },
-    { name: "Projects", path: "/admin/projects", icon: <RiFolderChartFill /> },
-    { name: "Calendar", path: "/admin/calendar", icon: <RiCalendar2Fill /> },
-    { name: "Meetings", path: "/admin/meetings", icon: <RiVideoChatFill /> },
-    { name: "Logout", path: "/logout", icon: <RiLogoutBoxRFill /> },
+    { name: "Projects", path: "/admin/projects", icon: <RiFolderChartLine /> },
+    { name: "Calendar", path: "/admin/calendar", icon: <RiCalendar2Line /> },
+    { name: "Meetings", path: "/admin/meetings", icon: <RiVideoChatLine /> },
   ];
 
   return (
     <>
-      {/* MOBILE HAMBURGER */}
-      <button
-        className="lg:hidden fixed top-4 left-4 z-50 bg-white p-2 rounded-lg shadow"
-        onClick={() => setOpen(true)}
-      >
-        <RiMenu2Fill size={22} />
-      </button>
-
-      {/* OVERLAY */}
+      {/* OVERLAY FOR MOBILE */}
       {open && (
         <div
-          className="fixed inset-0 bg-black/40 z-40 lg:hidden"
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] lg:hidden animate-fadeIn"
           onClick={() => setOpen(false)}
-        />
+        ></div>
+      )}
+
+      {/* MOBILE HAMBURGER */}
+      {!open && (
+        <button
+          className="lg:hidden fixed top-5 left-5 z-[70] bg-white text-blue-600 p-3 rounded-2xl shadow-xl border border-slate-100 animate-scaleUp"
+          onClick={() => setOpen(true)}
+        >
+          <RiMenu2Fill size={24} />
+        </button>
       )}
 
       {/* SIDEBAR */}
-      <div
+      <aside
         className={`
-          fixed lg:static top-0 left-0 h-screen w-[240px]
-          bg-[#0b1d36] flex flex-col shadow-xl
-          transform transition-transform duration-300 z-50
-          ${open ? "translate-x-0" : "-translate-x-full"}
-          lg:translate-x-0
+          fixed top-0 left-0 h-screen w-[260px]
+          bg-[#0f172a] flex flex-col shadow-2xl
+          transform transition-all duration-500 ease-in-out z-[65]
+          border-r border-white/5
+          ${open ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
+          lg:relative lg:shadow-none
         `}
       >
-        {/* HEADER */}
-        <div className="flex items-center justify-between px-4 h-[72px] border-b border-white/10">
-          <Link to={'/admin/dashboard'}><img src={logo} alt="logo" className="h-9 ml-10" /></Link>
+        {/* HEADER / LOGO */}
+        <div className="flex items-center justify-between px-6 h-[65px] border-b border-white/5 relative overflow-hidden shrink-0">
+          <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-br from-blue-600/10 to-transparent opacity-50"></div>
+          <Link to="/admin/dashboard" className="relative z-10 ml-8">
+            <img src={logo} alt="logo" className="h-8 object-contain" />
+          </Link>
+
+          {/* CLOSE BUTTON MOBILE */}
           <button
-            className="lg:hidden text-white"
+            className="lg:hidden text-slate-400 hover:text-white transition-colors relative z-10"
             onClick={() => setOpen(false)}
           >
             <RiCloseFill size={24} />
           </button>
         </div>
 
-        {/* MENU */}
-        <div className="flex-1 px-3 py-5 space-y-1">
+        {/* MENU ITEMS - NO SCROLL */}
+        <nav className="flex-1 px-3 py-3 space-y-0.5 overflow-hidden relative z-10">
           {menu.map((item, index) => {
             const active = location.pathname === item.path;
 
@@ -82,30 +93,50 @@ const AdminSidebar = () => {
               <Link
                 key={index}
                 to={item.path}
-                onClick={() => setOpen(false)}
                 className={`
-                  flex items-center gap-4 px-4 py-3 rounded-lg
-                  text-sm md:text-[15px] font-semibold
-                  transition-all
-                  ${
-                    active
-                      ? "bg-blue-600 text-white"
-                      : "text-slate-300 hover:bg-white/10 hover:text-white"
+                  flex items-center gap-3 px-4 py-3 rounded-xl
+                  text-sm font-bold transition-all duration-300 group relative
+                  ${active
+                    ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-900/40"
+                    : "text-slate-400 hover:bg-white/5 hover:text-slate-100"
                   }
                 `}
               >
-                <span className="text-[20px]">{item.icon}</span>
-                {item.name}
+                {/* ACTIVE GLOW EFFECT */}
+                {active && (
+                  <div className="absolute inset-0 rounded-xl bg-blue-400/20 blur-md -z-10 animate-pulse"></div>
+                )}
+
+                {/* ICON */}
+                <span
+                  className={`text-[18px] transition-transform duration-300 group-hover:scale-110 shrink-0 ${active ? "text-white" : "text-slate-500 group-hover:text-blue-400"
+                    }`}
+                >
+                  {item.icon}
+                </span>
+
+                {/* LABEL */}
+                <span className="tracking-tight">{item.name}</span>
+
+                {active && (
+                  <div className="absolute right-2 w-1 h-1 bg-white rounded-full shadow-[0_0_8px_#fff]"></div>
+                )}
               </Link>
             );
           })}
-        </div>
+        </nav>
 
-        {/* FOOTER */}
-        <div className="h-[48px] flex items-center justify-center border-t border-white/10">
-          <p className="text-xs text-slate-400">© ScriptIndia CRM</p>
+        {/* LOGOUT BUTTON */}
+        <div className="px-3 py-3 border-t border-white/5 bg-slate-900/50 shrink-0">
+          <Link
+            to="/logout"
+            className="flex items-center justify-center gap-3 px-4 py-2 rounded-xl text-sm font-bold text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 transition-all group"
+          >
+            <span className="text-[18px] transition-transform group-hover:translate-x-1"><RiLogoutBoxRLine /></span>
+            <span>Sign Out</span>
+          </Link>
         </div>
-      </div>
+      </aside>
     </>
   );
 };

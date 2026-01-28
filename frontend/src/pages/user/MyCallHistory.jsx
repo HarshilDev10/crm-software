@@ -1,176 +1,195 @@
-import React from 'react'
-import { useState } from 'react';
-import api from '../../utils/RoutingApi';
-import { useEffect } from 'react';
+import React, { useState, useEffect } from "react";
+import { FiPhone, FiUser, FiClock, FiActivity, FiSearch, FiLayers, FiShield, FiSmartphone } from "react-icons/fi";
+import { RiPhoneLine, RiRecordCircleLine } from "react-icons/ri";
+import api from "../../utils/RoutingApi";
 
 const MyCallHistory = () => {
-  const [callHistory,setCallHistory] = useState([]);
+  const [callHistory, setCallHistory] = useState([]);
+  const [searchTerm, setSearchTerm] = useState("");
 
   const fetchCallHistory = async () => {
-    const response = await api.get("/calls/history");
-    setCallHistory(response.data)
-  }
+    try {
+      const response = await api.get("/calls/history");
+      setCallHistory(response.data || []);
+    } catch (err) {
+      console.error("Failed to fetch call history", err);
+    }
+  };
 
   const formatCallDateTime = (value) => {
-  if (!value) return "—";
+    if (!value) return "—";
+    const date = new Date(value);
+    if (isNaN(date.getTime())) return "—";
+    return date.toLocaleString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    }).replace(",", " •");
+  };
 
-  const date = new Date(value);
-
-  if (isNaN(date.getTime())) return "—";
-
-  return date.toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second:"2-digit",
-    hour12: true
-  }).replace(",", " - ");
-};
-
-
-  useEffect(()=>{
+  useEffect(() => {
     fetchCallHistory();
-  },[])
+  }, []);
+
+  const filteredHistory = callHistory.filter(item =>
+    (item.contact_name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (item.phone || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (item.notes || "").toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
   return (
-    <div className="w-full min-h-screen bg-gray-50 px-4 sm:px-6 lg:px-8 py-6 pb-20">
-
-    {/* HEADER */}
-    <div className="mb-6">
-      <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900">
-        Call History
-      </h1>
-      <p className="text-sm sm:text-base text-gray-500 mt-1">
-        Call logs of users or leads called and their discussion.
-      </p>
-    </div>
-
-    <div>
-      <div className="hidden md:block overflow-x-auto rounded-2xl border border-gray-200 shadow-sm bg-white">
-  <table className="w-full text-sm text-gray-700 border-collapse">
-    {/* HEADER */}
-    <thead className="bg-gray-50 sticky top-0 z-10">
-      <tr className="text-center">
-        <th className="px-4 py-3 font-semibold">ID</th>
-        <th className="px-4 py-3 font-semibold">Name</th>
-        <th className="px-4 py-3 font-semibold">Lead ID</th>
-        <th className="px-4 py-3 font-semibold">Phone</th>
-        <th className="px-4 py-3 font-semibold text-center">Status</th>
-        <th className="px-4 py-3 font-semibold">Notes</th>
-        <th className="px-4 py-3 font-semibold">Call Time</th>
-      </tr>
-    </thead>
-
-    {/* BODY */}
-    <tbody className="divide-y divide-gray-200 text-center">
-      {callHistory.map((item) => (
-        <tr
-          key={item.id}
-          className="odd:bg-white even:bg-gray-50 hover:bg-blue-50 transition-colors"
-        >
-          <td className="px-4 py-3 text-center font-medium">{item.id}</td>
-          <td className="px-4 py-3">{item.contact_name}</td>
-          <td className="px-4 py-3 text-center">{item.lead_id}</td>
-          <td className="px-4 py-3">{item.phone}</td>
-
-          {/* STATUS BADGE */}
-          <td className="px-4 py-3 text-center">
-            <span
-              className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold capitalize
-                ${
-                  item.status === "completed"
-                    ? "bg-green-100 text-green-700"
-                    : item.status === "no_answer"
-                    ? "bg-yellow-100 text-yellow-700"
-                    : item.status === "busy"
-                    ? "bg-orange-100 text-orange-700"
-                    : item.status === "failed"
-                    ? "bg-red-100 text-red-700"
-                    : "bg-gray-100 text-gray-600"
-                }`}
-            >
-              {item.status.replace("_", " ")}
-            </span>
-          </td>
-
-          <td className="px-4 py-3 max-w-[240px] truncate">
-            {item.notes || "-"}
-          </td>
-
-          <td className="px-4 py-3 whitespace-nowrap">
-            {formatCallDateTime(item.call_time)}
-          </td>
-        </tr>
-      ))}
-    </tbody>
-  </table>
-</div>
-
-<div className="md:hidden grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-  {callHistory.map((item) => (
-    <div
-      key={item.id}
-      className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm hover:shadow-md transition"
-    >
+    <div className="w-full h-full animate-fadeIn px-4 sm:px-6 lg:px-8 py-6 pb-24">
       {/* HEADER */}
-      <div className="flex items-center justify-between mb-2">
-        <h3 className="font-semibold text-gray-800">
-          {item.contact_name}
-        </h3>
-
-        <span
-          className={`px-3 py-1 rounded-full text-xs font-semibold capitalize
-            ${
-              item.status === "completed"
-                ? "bg-green-100 text-green-700"
-                : item.status === "no_answer"
-                ? "bg-yellow-100 text-yellow-700"
-                : item.status === "busy"
-                ? "bg-orange-100 text-orange-700"
-                : item.status === "failed"
-                ? "bg-red-100 text-red-700"
-                : "bg-gray-100 text-gray-600"
-            }`}
-        >
-          {item.status.replace("_", " ")}
-        </span>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
+        <div>
+          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+            Call History
+          </h1>
+          <p className="text-slate-500 mt-1 font-medium">Log of your recent lead calls and results.</p>
+        </div>
+        <div className="px-5 py-2.5 bg-blue-50 text-blue-600 rounded-2xl text-xs font-black uppercase tracking-widest border border-blue-100 flex items-center gap-2 shadow-sm">
+          <RiPhoneLine size={18} /> {filteredHistory.length} Calls Logged
+        </div>
       </div>
 
-      {/* META INFO */}
-      <div className="space-y-1 text-sm text-gray-600">
-        <p>
-          <span className="font-medium text-gray-500">Lead ID:</span>{" "}
-          {item.lead_id}
-        </p>
-
-        <p>
-          <span className="font-medium text-gray-500">Phone:</span>{" "}
-          {item.phone}
-        </p>
-
-        <p className="line-clamp-2">
-          <span className="font-medium text-gray-500">Notes:</span>{" "}
-          {item.notes || "—"}
-        </p>
+      {/* SEARCH */}
+      <div className="glass-card p-4 rounded-2xl border border-slate-200/60 shadow-sm mb-6 flex flex-col md:flex-row gap-4 items-center justify-between">
+        <div className="relative w-full md:w-96">
+          <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            placeholder="Search by name or notes..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-4 focus:ring-blue-100 outline-none transition-all font-medium text-slate-700"
+          />
+        </div>
       </div>
 
-      {/* FOOTER */}
-      <div className="mt-3 pt-3 border-t text-xs text-gray-500 flex justify-between">
-        <span>Call Time</span>
-        <span>{formatCallDateTime(item.call_time)}</span>
+      {/* MOBILE LIST */}
+      <div className="grid grid-cols-1 md:hidden gap-6">
+        {filteredHistory.length === 0 ? (
+          <div className="glass-card p-10 text-center rounded-2xl border border-slate-100 italic text-slate-300">No call history found.</div>
+        ) : (
+          filteredHistory.map((item, index) => (
+            <div
+              key={item.id}
+              className="glass-card p-6 rounded-[2rem] border border-slate-100 shadow-lg animate-fadeInUp relative overflow-hidden"
+              style={{ animationDelay: `${index * 0.05}s` }}
+            >
+              <div className="absolute top-0 left-0 w-1.5 h-full bg-blue-500 shadow-[0_0_15px_rgba(59,130,246,0.5)]"></div>
+
+              <div className="flex justify-between items-start mb-6">
+                <div>
+                  <h3 className="font-bold text-slate-800 text-lg leading-tight flex items-center gap-2">
+                    {item.contact_name}
+                  </h3>
+                  <div className="flex items-center gap-1.5 text-xs text-slate-400 font-bold mt-1">
+                    <FiSmartphone size={12} /> {item.phone}
+                  </div>
+                </div>
+                <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border ${item.status === 'completed' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' :
+                    item.status === 'failed' ? 'bg-rose-50 text-rose-600 border-rose-100' :
+                      item.status === 'busy' ? 'bg-amber-50 text-amber-600 border-amber-100' :
+                        'bg-slate-50 text-slate-500 border-slate-100'
+                  }`}>
+                  {item.status.replace("_", " ")}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 mb-6 pt-4 border-t border-slate-50">
+                <div>
+                  <label className="text-[9px] uppercase font-black text-slate-400 tracking-wider">Lead Info</label>
+                  <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5 mt-1">
+                    <FiShield size={12} className="text-blue-400" /> Lead ID: #{item.lead_id}
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[9px] uppercase font-black text-slate-400 tracking-wider">Call Time</label>
+                  <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5 mt-1">
+                    <FiClock size={12} className="text-blue-400" /> {formatCallDateTime(item.call_time)}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[9px] uppercase font-black text-slate-400 tracking-wider mb-2 block font-mono">Call Notes</label>
+                <div className="p-4 bg-slate-50 rounded-2xl text-xs text-slate-600 leading-relaxed font-medium italic border border-slate-100">
+                  {item.notes || "No notes recorded for this call."}
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* DESKTOP TABLE */}
+      <div className="hidden md:block glass-card rounded-[2rem] border border-slate-200/60 shadow-xl overflow-hidden animate-fadeInUp">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th className="p-5 font-black text-[11px] uppercase tracking-widest">Contact Details</th>
+                <th className="p-5 font-black text-[11px] uppercase tracking-widest text-center">Result</th>
+                <th className="p-5 font-black text-[11px] uppercase tracking-widest">Call Notes</th>
+                <th className="p-5 font-black text-[11px] uppercase tracking-widest text-center">Date & Time</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredHistory.length === 0 ? (
+                <tr><td colSpan="4" className="p-10 text-center text-slate-300 italic">No call logs available.</td></tr>
+              ) : (
+                filteredHistory.map((item) => (
+                  <tr key={item.id} className="hover:bg-blue-50/40 transition-colors">
+                    <td className="p-5">
+                      <div className="flex items-center gap-4">
+                        <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 border border-blue-100">
+                          <FiUser size={18} />
+                        </div>
+                        <div>
+                          <div className="font-bold text-slate-800">{item.contact_name}</div>
+                          <div className="text-[10px] text-slate-400 font-bold flex items-center gap-1 mt-0.5 uppercase tracking-tighter">
+                            <RiPhoneLine size={10} /> {item.phone} • Lead #{item.lead_id}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="p-5 text-center">
+                      <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-[0.1em] border ${item.status === 'completed' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' :
+                          item.status === 'failed' ? 'bg-rose-50 text-rose-600 border-rose-100' :
+                            item.status === 'busy' ? 'bg-amber-50 text-amber-600 border-amber-100' :
+                              'bg-slate-50 text-slate-500 border-slate-100'
+                        }`}>
+                        {item.status.replace("_", " ")}
+                      </span>
+                    </td>
+                    <td className="p-5 max-w-sm">
+                      <div className="text-xs text-slate-500 font-medium italic line-clamp-2" title={item.notes}>
+                        {item.notes ? `"${item.notes}"` : "No notes documented."}
+                      </div>
+                    </td>
+                    <td className="p-5 text-center">
+                      <div className="inline-flex flex-col items-center gap-1 px-4 py-2 bg-slate-50 rounded-[1rem] border border-slate-100">
+                        <div className="text-xs font-black text-slate-700 flex items-center gap-1.5">
+                          <FiClock size={12} className="text-blue-500" /> {formatCallDateTime(item.call_time).split(" •")[1]}
+                        </div>
+                        <div className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">
+                          {formatCallDateTime(item.call_time).split(" •")[0]}
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
-  ))}
-</div>
+  );
+};
 
-
-    </div>
-
-
-    </div>
-  )
-}
-
-export default MyCallHistory
+export default MyCallHistory;

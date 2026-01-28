@@ -1,15 +1,13 @@
-import React from "react";
-import { useState } from "react";
-import { useEffect } from "react";
+import React, { useState, useEffect } from "react";
+import { FiClock, FiCalendar, FiUser, FiBriefcase, FiZap, FiActivity, FiSearch } from "react-icons/fi";
 import toast from "react-hot-toast";
 import api from "../../utils/RoutingApi";
 
-
 const MyFollowUps = () => {
+  const [followups, setFollowUps] = useState([]);
+  const [searchTerm, setSearchTerm] = useState("");
 
-  const [followups,setFollowUps] = useState([]);
-
-const fetchFollowUps = async () => {
+  const fetchFollowUps = async () => {
     try {
       const res = await api.get("/user/followups");
       setFollowUps(res.data);
@@ -23,114 +21,142 @@ const fetchFollowUps = async () => {
     fetchFollowUps();
   }, []);
 
+  const formatDate = (dateString) => {
+    if (!dateString) return "—";
+    const date = new Date(dateString);
+    return date.toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  };
+
+  const filteredFollowups = followups.filter(f =>
+    (f.lead_name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (f.company || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (f.notes || "").toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
   return (
-  <div className="w-full min-h-screen bg-gray-50 px-4 sm:px-6 lg:px-8 py-6">
-
-    {/* HEADER */}
-    <div className="mb-6">
-      <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900">
-        My Follow Ups
-      </h1>
-      <p className="text-sm sm:text-base text-gray-500 mt-1">
-        Follow up entries made by you.
-      </p>
-    </div>
-
-    {/* ================= MOBILE VIEW (CARDS) ================= */}
-    <div className="grid grid-cols-1 gap-4 md:hidden pb-8">
-      {followups.map((item) => (
-        <div
-          key={item.id}
-          className="bg-white rounded-xl shadow-md p-4 border border-gray-200"
-        >
-          <div className="flex items-center mb-2">
-            <span className="text-xs text-gray-500">Lead ID : &nbsp;</span>
-            <span className="text-xs"> {item.lead_id}</span>
-          </div>
-
-          <h3 className="text-lg font-semibold text-gray-800">
-            {item.lead_name}
-          </h3>
-
-          <p className="text-sm text-gray-500 mb-2">
-            {item.company}
-          </p>
-
-          <div className="flex flex-wrap gap-2 text-xs mb-3">
-            <span className="px-2 py-1 rounded-full bg-blue-100 text-blue-700">
-              {item.followup_type}
-            </span>
-            <span className="px-2 py-1 rounded-full bg-gray-100 text-gray-700">
-              Follow: {new Date(item.followup_date).toLocaleDateString()}
-            </span>
-            <span className="px-2 py-1 rounded-full bg-yellow-100 text-yellow-700">
-              Next: {new Date(item.next_followup_date).toLocaleDateString()}
-            </span>
-          </div>
-
-          <p className="text-sm text-gray-700 line-clamp-3">
-            {item.notes}
-          </p>
+    <div className="w-full h-full animate-fadeIn px-4 sm:px-6 lg:px-8 py-6 pb-24">
+      {/* HEADER */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8">
+        <div>
+          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+            My Follow-ups
+          </h1>
+          <p className="text-slate-500 mt-1 font-medium">History of your lead calls and follow-up notes.</p>
         </div>
-      ))}
+      </div>
 
-      {followups.length === 0 && (
-        <div className="text-center text-gray-500 py-10">
-          No follow-ups available
+      {/* SEARCH */}
+      <div className="glass-card p-4 rounded-2xl border border-slate-200/60 shadow-sm mb-6 flex flex-col md:flex-row gap-4 items-center justify-between">
+        <div className="relative w-full md:w-96">
+          <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            placeholder="Search follow-ups..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
+          />
         </div>
-      )}
+        <div className="text-xs font-bold text-slate-400 uppercase tracking-widest bg-slate-50 px-4 py-2 rounded-xl border border-slate-100">
+          {filteredFollowups.length} Entries
+        </div>
+      </div>
+
+      {/* MOBILE TIMELINE VIEW */}
+      <div className="grid grid-cols-1 md:hidden gap-6 pb-10">
+        {filteredFollowups.length === 0 ? (
+          <div className="glass-card p-10 text-center rounded-2xl border border-slate-100 italic text-slate-400">No follow-ups found.</div>
+        ) : (
+          filteredFollowups.map((item, index) => (
+            <div
+              key={item.id}
+              className="glass-card p-6 rounded-2xl border border-slate-100 shadow-lg animate-fadeInUp relative overflow-hidden"
+              style={{ animationDelay: `${index * 0.05}s` }}
+            >
+              <div className="absolute top-0 left-0 w-1.5 h-full bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.3)]"></div>
+
+              <div className="flex justify-between items-start mb-4">
+                <div>
+                  <h3 className="font-bold text-slate-800 text-lg leading-tight">{item.lead_name}</h3>
+                  <p className="text-xs text-slate-400 font-bold uppercase tracking-tighter">LEAD ID: {item.lead_id}</p>
+                </div>
+                <span className="px-3 py-1 bg-blue-50 text-blue-600 rounded-full text-[10px] font-black uppercase tracking-widest border border-blue-100">
+                  {item.followup_type}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 mb-4 pt-4 border-t border-slate-50">
+                <div>
+                  <label className="text-[9px] uppercase font-black text-slate-400 tracking-wider">Date</label>
+                  <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5 mt-0.5"><FiCalendar size={12} className="text-blue-400" /> {formatDate(item.followup_date)}</div>
+                </div>
+                <div>
+                  <label className="text-[9px] uppercase font-black text-slate-400 tracking-wider">Next Follow-up</label>
+                  <div className="text-xs font-bold text-amber-600 flex items-center gap-1.5 mt-0.5"><FiZap size={12} /> {formatDate(item.next_followup_date)}</div>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[9px] uppercase font-black text-slate-400 tracking-wider mb-2 block font-mono">Notes</label>
+                <div className="p-3 bg-slate-50 rounded-xl text-xs text-slate-600 leading-relaxed font-medium">
+                  {item.notes}
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* DESKTOP TABLE VIEW */}
+      <div className="hidden md:block glass-card rounded-2xl border border-slate-200/60 shadow-xl overflow-hidden animate-fadeInUp">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th className="p-4 font-black text-[11px] uppercase tracking-widest">Lead Name</th>
+                <th className="p-4 font-black text-[11px] uppercase tracking-widest text-center">Type</th>
+                <th className="p-4 font-black text-[11px] uppercase tracking-widest text-center">Follow-up Date</th>
+                <th className="p-4 font-black text-[11px] uppercase tracking-widest text-center">Next Date</th>
+                <th className="p-4 font-black text-[11px] uppercase tracking-widest">Notes</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 italic">
+              {filteredFollowups.length === 0 ? (
+                <tr><td colSpan="5" className="p-10 text-center text-slate-300 italic">No follow-ups available.</td></tr>
+              ) : (
+                filteredFollowups.map((item) => (
+                  <tr key={item.id} className="hover:bg-blue-50/30 transition-colors">
+                    <td className="p-4">
+                      <div className="font-bold text-slate-800">{item.lead_name}</div>
+                      <div className="text-[10px] text-slate-400 font-bold uppercase tracking-tighter">{item.company || "LEAD"}</div>
+                    </td>
+                    <td className="p-4 text-center">
+                      <span className="px-2 py-1 bg-slate-50 text-slate-600 rounded-lg text-[10px] font-black uppercase tracking-widest border border-slate-100">
+                        {item.followup_type}
+                      </span>
+                    </td>
+                    <td className="p-4 text-center">
+                      <div className="text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5"><FiCalendar size={12} className="text-blue-400" /> {formatDate(item.followup_date)}</div>
+                    </td>
+                    <td className="p-4 text-center">
+                      <div className="text-xs font-black text-amber-600 flex items-center justify-center gap-1.5 uppercase tracking-tighter"><FiZap size={12} /> {formatDate(item.next_followup_date)}</div>
+                    </td>
+                    <td className="p-4">
+                      <div className="text-xs text-slate-500 max-w-xs truncate font-medium hover:whitespace-normal transition-all" title={item.notes}>{item.notes}</div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
-
-    {/* ================= DESKTOP VIEW (TABLE) ================= */}
-    <div className="hidden md:block bg-white rounded-2xl shadow-lg border border-gray-200 overflow-x-auto">
-
-      <table className="w-full text-sm border-collapse">
-        <thead className="bg-gray-100 text-gray-700">
-          <tr>
-            <th className="px-4 py-3 text-left">Lead ID</th>
-            <th className="px-4 py-3 text-left">Lead Name</th>
-            <th className="px-4 py-3 text-left">Company</th>
-            <th className="px-4 py-3 text-left">Follow Up Type</th>
-            <th className="px-4 py-3 text-left">Follow Up Date</th>
-            <th className="px-4 py-3 text-left">Next Follow Up</th>
-            <th className="px-4 py-3 text-left">Notes</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          {followups.map((item) => (
-            <tr key={item.id} className="hover:bg-gray-50 border-t border-gray-300">
-              <td className="px-4 py-3">{item.lead_id}</td>
-              <td className="px-4 py-3 font-medium">{item.lead_name}</td>
-              <td className="px-4 py-3">{item.company}</td>
-              <td className="px-4 py-3">{item.followup_type}</td>
-              <td className="px-4 py-3">
-                {new Date(item.followup_date).toLocaleDateString()}
-              </td>
-              <td className="px-4 py-3">
-                {new Date(item.next_followup_date).toLocaleDateString()}
-              </td>
-              <td className="px-4 py-3 max-w-[300px] truncate">
-                {item.notes}
-              </td>
-            </tr>
-          ))}
-
-          {followups.length === 0 && (
-            <tr>
-              <td colSpan="7" className="text-center py-6 text-gray-500">
-                No follow-ups available
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-
-    </div>
-
-  </div>
-);
-
+  );
 };
 
 export default MyFollowUps;

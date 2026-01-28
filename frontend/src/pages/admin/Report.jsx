@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { FiSearch } from "react-icons/fi";
+import { FiSearch, FiFileText, FiCalendar, FiClock, FiCheckCircle, FiXCircle, FiEye, FiMessageSquare, FiX } from "react-icons/fi";
 import api from "../../utils/RoutingApi";
 
 const Reports = () => {
@@ -16,21 +16,17 @@ const Reports = () => {
     message: "",
   });
   const [viewModal, setViewModal] = useState(false);
-const [viewReport, setViewReport] = useState(null);
+  const [viewReport, setViewReport] = useState(null);
 
-const openViewModal = (report) => {
-  setViewReport(report);
-  setViewModal(true);
-};
+  const openViewModal = (report) => {
+    setViewReport(report);
+    setViewModal(true);
+  };
 
-const closeViewModal = () => {
-  setViewModal(false);
-  setViewReport(null);
-};
-
-
-  // const items_per_page = 10;
-  // const [currentPage, setCurrentPage] = useState(1);
+  const closeViewModal = () => {
+    setViewModal(false);
+    setViewReport(null);
+  };
 
   /* ================= FETCH PROJECT REPORTS ================= */
 
@@ -48,11 +44,10 @@ const closeViewModal = () => {
   }, []);
 
   useEffect(() => {
-  if (reports.length > 0) {
-    console.log("Sample report row:", reports[0]);
-  }
-}, [reports]);
-
+    if (reports.length > 0) {
+      console.log("Sample report row:", reports[0]);
+    }
+  }, [reports]);
 
   /* ================= FILTER LOGIC ================= */
 
@@ -62,9 +57,7 @@ const closeViewModal = () => {
       item.project_name?.toLowerCase().includes(searchTerm.toLowerCase());
 
     const matchesStatus =
-      statusFilter === "all"
-        ? true
-        : item.report_status === statusFilter;
+      statusFilter === "all" ? true : item.report_status === statusFilter;
 
     const matchesDate =
       selectedDate === ""
@@ -73,27 +66,6 @@ const closeViewModal = () => {
 
     return matchesSearch && matchesStatus && matchesDate;
   });
-
-  /* ================= PAGINATION ================= */
-
-  // const totalPages = Math.max(
-  //   1,
-  //   Math.ceil(filteredReports.length / items_per_page)
-  // );
-
-  // useEffect(() => {
-  //   if (filteredReports.length === 0) {
-  //     setCurrentPage(1);
-  //   } else if (currentPage > totalPages) {
-  //     setCurrentPage(totalPages);
-  //   }
-  // }, [filteredReports.length, totalPages]);
-
-  // const startIndex = (currentPage - 1) * items_per_page;
-  // const paginatedReports = filteredReports.slice(
-  //   startIndex,
-  //   startIndex + items_per_page
-  // );
 
   /* ================= FORMAT DATE ================= */
 
@@ -110,54 +82,52 @@ const closeViewModal = () => {
   };
 
   /* ================= SEND NOTIFICATION ================= */
-const handleSubmit = async () => {
-  if (!selectedReport) return;
+  const handleSubmit = async () => {
+    if (!selectedReport) return;
 
-  try {
-    await api.post(
-      "/notifications/project-report",
-      {
-        report_id: selectedReport.report_id,
-        title: form.title,
-        message: form.message,
-      },
-      { withCredentials: true }
-    );
+    try {
+      await api.post(
+        "/notifications/project-report",
+        {
+          report_id: selectedReport.report_id,
+          title: form.title,
+          message: form.message,
+        },
+        { withCredentials: true }
+      );
 
-    toast.success("Update request sent");
-    setModal(false);
-    setSelectedReport(null);
-    setForm({ title: "", message: "" });
-  } catch (err) {
-    console.error(err.response?.data || err.message);
-    toast.error("Failed to send update request");
-  }
-};
+      toast.success("Update request sent");
+      setModal(false);
+      setSelectedReport(null);
+      setForm({ title: "", message: "" });
+    } catch (err) {
+      console.error(err.response?.data || err.message);
+      toast.error("Failed to send update request");
+    }
+  };
 
-
- return (
-    <div className="w-full min-h-screen bg-gray-50 px-4 sm:px-6 lg:px-8 py-6">
-
+  return (
+    <div className="w-full h-full animate-fadeIn">
       {/* HEADER */}
-      <div className="mb-6">
-        <h1 className="text-2xl mt-4 sm:text-3xl lg:text-4xl font-bold text-gray-900">
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
           Project Reports
         </h1>
-        <p className="text-gray-500 mt-1">
-          View and track project working logs.
+        <p className="text-slate-500 mt-1 font-medium">
+          View and analyze project working logs and status updates.
         </p>
       </div>
 
       {/* FILTERS */}
-      <div className="flex flex-col lg:flex-row lg:justify-between gap-4 mb-6">
-        <div className="relative w-full sm:max-w-sm">
-          <FiSearch className="absolute left-3 top-3 text-gray-400" />
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+        <div className="relative w-full lg:w-96">
+          <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-lg" />
           <input
             type="search"
-            placeholder="Search by project..."
+            placeholder="Search by project name or ID..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 rounded-xl bg-white shadow"
+            className="w-full pl-11 pr-4 py-3 rounded-xl bg-white border border-slate-200 shadow-sm focus:ring-2 focus:ring-blue-100 outline-none transition-all"
           />
         </div>
 
@@ -165,60 +135,70 @@ const handleSubmit = async () => {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-4 py-2 rounded-xl bg-white shadow"
+            className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 shadow-sm outline-none focus:ring-2 focus:ring-blue-100 text-slate-600 font-medium"
           >
-            <option className="text-[10px]" value="all">All</option>
-            <option className="text-[10px]" value="WORKING">Working</option>
-            <option className="text-[10px]" value="CLOSED">Closed</option>
+            <option value="all">All Status</option>
+            <option value="WORKING">Working</option>
+            <option value="CLOSED">Closed</option>
           </select>
 
           <input
             type="date"
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value)}
-            className="px-4 py-2 rounded-xl bg-white shadow"
+            className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 shadow-sm outline-none focus:ring-2 focus:ring-blue-100 text-slate-600 font-medium cursor-pointer"
           />
         </div>
       </div>
 
       {/* ================= MOBILE CARDS ================= */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 lg:hidden">
-        {filteredReports.map((item) => (
+        {filteredReports.map((item, index) => (
           <div
             key={item.report_id}
-            className="bg-white rounded-xl p-4 shadow-md"
+            className="glass-card p-5 rounded-xl border border-slate-100 shadow-sm animate-fadeInUp"
+            style={{ animationDelay: `${index * 0.05}s` }}
           >
-            <div className="flex justify-between items-start">
-              <h3 className="font-semibold truncate">{item.project_name}</h3>
+            <div className="flex justify-between items-start mb-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-600">
+                  <FiFileText size={20} />
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-800 line-clamp-1">{item.project_name}</h3>
+                  <p className="text-xs text-slate-500 font-medium">#{item.project_id}</p>
+                </div>
+              </div>
               <span
-                className={`px-2 py-1 rounded-full text-xs ${
-                  item.report_status === "WORKING"
-                    ? "bg-green-100 text-green-700"
-                    : "bg-gray-200 text-gray-700"
-                }`}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider ${item.report_status === "WORKING"
+                    ? "bg-emerald-100 text-emerald-700"
+                    : "bg-slate-200 text-slate-600"
+                  }`}
               >
                 {item.report_status}
               </span>
             </div>
 
-            <p className="text-sm text-gray-500 mt-1">
-              Project #{item.project_id}
-            </p>
-            <p className="text-sm text-gray-500">User: {item.user_name}</p>
+            <p className="text-sm text-slate-600 mb-4 bg-slate-50 p-2 rounded-lg font-medium">User: <span className="text-slate-800">{item.user_name}</span></p>
 
-            <p className="text-xs text-gray-400 mt-2">
-              Started: {formatDateTime(item.started_at)}
-            </p>
-            <p className="text-xs text-gray-400">
-              Closed: {formatDateTime(item.closed_at)}
-            </p>
+            <div className="space-y-2 text-xs text-slate-500 mb-4">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1"><FiClock /> Started:</span>
+                <span className="font-mono">{formatDateTime(item.started_at)}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1"><FiCheckCircle /> Closed:</span>
+                <span className="font-mono">{formatDateTime(item.closed_at)}</span>
+              </div>
+            </div>
 
-            <div className="flex gap-2 mt-4">
+
+            <div className="flex gap-2 pt-3 border-t border-slate-50">
               <button
                 onClick={() => openViewModal(item)}
-                className="flex-1 bg-gray-100 rounded-lg py-2"
+                className="flex-1 py-2 rounded-lg bg-slate-100 text-slate-600 font-medium hover:bg-slate-200 transition-colors flex items-center justify-center gap-2"
               >
-                View
+                <FiEye /> View
               </button>
 
               {item.report_status === "CLOSED" && (
@@ -228,9 +208,9 @@ const handleSubmit = async () => {
                     setForm({ title: item.project_name, message: "" });
                     setModal(true);
                   }}
-                  className="flex-1 bg-blue-100 text-blue-600 rounded-lg px-2 py-2"
+                  className="flex-1 py-2 rounded-lg bg-indigo-50 text-indigo-600 font-medium hover:bg-indigo-100 transition-colors flex items-center justify-center gap-2"
                 >
-                  Request
+                  <FiMessageSquare /> Request
                 </button>
               )}
             </div>
@@ -239,100 +219,137 @@ const handleSubmit = async () => {
       </div>
 
       {/* ================= DESKTOP TABLE ================= */}
-      <div className="hidden lg:block bg-white rounded-xl shadow-lg overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-100">
-            <tr className="text-center">
-              <th className="p-4">ID</th>
-              <th className="p-4">Project</th>
-              <th className="p-4">Started</th>
-              <th className="p-4">Closed</th>
-              <th className="p-4">Status</th>
-              <th className="p-4">User</th>
-              <th className="p-4">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredReports.map((item) => (
-              <tr key={item.report_id} className="text-center hover:bg-gray-50 text-xs">
-                <td className="p-4">{item.report_id}</td>
-                <td className="p-4">
-                  {item.project_name} ({item.project_id})
-                </td>
-                <td className="p-4">{formatDateTime(item.started_at)}</td>
-                <td className="p-4">{formatDateTime(item.closed_at)}</td>
-                <td className="p-4">{item.report_status}</td>
-                <td className="p-4">{item.user_name}</td>
-                <td className="p-4 space-x-2">
-                  <button
-                    onClick={() => openViewModal(item)}
-                    className="bg-gray-100 px-3 py-2 rounded hover:cursor-pointer hover:bg-gray-300"
-                  >
-                    View
-                  </button>
-                  {item.report_status === "CLOSED" && (
-                    <button
-                      onClick={() => {
-                        setSelectedReport(item);
-                        setForm({ title: item.project_name, message: "" });
-                        setModal(true);
-                      }}
-                      className="bg-blue-100 text-blue-600 px-2 py-2 rounded hover:bg-blue-600 hover:cursor-pointer hover:text-white"
-                    >
-                      Request Update
-                    </button>
-                  )}
-                </td>
+      <div className="hidden lg:block glass-card rounded-2xl border border-slate-200/60 shadow-lg overflow-hidden animate-fadeInUp">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-slate-50/80 backdrop-blur-md text-slate-600 border-b border-slate-200">
+              <tr>
+                <th className="p-4 font-semibold text-sm">ID</th>
+                <th className="p-4 font-semibold text-sm">Project Details</th>
+                <th className="p-4 font-semibold text-sm">User</th>
+                <th className="p-4 font-semibold text-sm">Timings</th>
+                <th className="p-4 font-semibold text-sm text-center">Status</th>
+                <th className="p-4 font-semibold text-sm text-center">Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredReports.map((item, index) => (
+                <tr key={item.report_id} className="hover:bg-blue-50/40 transition-colors">
+                  <td className="p-4 text-slate-500 font-mono text-xs">#{item.report_id}</td>
+                  <td className="p-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                        <FiFileText />
+                      </div>
+                      <div>
+                        <div className="font-bold text-slate-800">{item.project_name}</div>
+                        <div className="text-xs text-slate-500 font-mono">ID: {item.project_id}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="p-4 font-medium text-slate-700">{item.user_name}</td>
+                  <td className="p-4 text-xs text-slate-500 space-y-1">
+                    <div className="flex items-center gap-2"><FiClock className="text-emerald-500" /> Start: {formatDateTime(item.started_at)}</div>
+                    <div className="flex items-center gap-2"><FiCheckCircle className="text-slate-400" /> Close: {formatDateTime(item.closed_at)}</div>
+                  </td>
+                  <td className="p-4 text-center">
+                    <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold uppercase ${item.report_status === 'WORKING' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'
+                      }`}>
+                      {item.report_status}
+                    </span>
+                  </td>
+                  <td className="p-4 flex justify-center gap-2">
+                    <button
+                      onClick={() => openViewModal(item)}
+                      className="p-2 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                      title="View Details"
+                    >
+                      <FiEye size={18} />
+                    </button>
+                    {item.report_status === "CLOSED" && (
+                      <button
+                        onClick={() => {
+                          setSelectedReport(item);
+                          setForm({ title: item.project_name, message: "" });
+                          setModal(true);
+                        }}
+                        className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                        title="Request Update"
+                      >
+                        <FiMessageSquare size={18} />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {filteredReports.length === 0 && (
+                <tr><td colSpan="6" className="p-8 text-center text-slate-400 italic">No reports found using current filters.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
-
-      {/* PAGINATION */}
-      {/* <div className="flex justify-center items-center gap-4 mt-6">
-        <button
-          disabled={currentPage === 1}
-          onClick={() => setCurrentPage((p) => p - 1)}
-          className="px-4 py-2 border rounded disabled:opacity-40"
-        >
-          Prev
-        </button>
-        <span>
-          Page {currentPage} of {totalPages}
-        </span>
-        <button
-          disabled={currentPage === totalPages}
-          onClick={() => setCurrentPage((p) => p + 1)}
-          className="px-4 py-2 border rounded disabled:opacity-40"
-        >
-          Next
-        </button>
-      </div> */}
 
       {/* VIEW MODAL */}
       {viewModal && viewReport && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white max-w-2xl w-full p-6 rounded-xl">
-            <h2 className="text-xl font-semibold mb-4 ">
-              Project Report Details
-            </h2>
-            <p><b>Project:</b> {viewReport.project_name}</p>
-            <p><b>User:</b> {viewReport.user_name}</p>
-            <p><b>Status:</b> {viewReport.report_status}</p>
-            <p className="mt-2">
-              <b>Start:</b> {viewReport.start_description || "—"}
-            </p>
-            <p className="mt-2">
-              <b>Close:</b> {viewReport.close_description || "—"}
-            </p>
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn">
+          <div className="bg-white max-w-2xl w-full rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-4">
+            <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+              <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+                <FiFileText className="text-indigo-600" /> Report Details
+              </h2>
+              <button onClick={closeViewModal} className="text-slate-400 hover:text-rose-500 transition-colors">
+                <FiX size={24} />
+              </button>
+            </div>
 
-            <div className="text-right mt-6">
+            <div className="p-8 space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-400 uppercase">Project</label>
+                  <p className="text-lg font-bold text-slate-800">{viewReport.project_name}</p>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-400 uppercase">Employee</label>
+                  <p className="text-lg font-bold text-slate-800">{viewReport.user_name}</p>
+                </div>
+              </div>
+
+              <div className="p-4 bg-slate-50 rounded-xl border border-slate-100 space-y-4">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <FiClock className="text-emerald-500" />
+                    <span className="font-bold text-slate-700 text-sm">Start Description</span>
+                    <span className="ml-auto text-xs font-mono text-slate-400">{formatDateTime(viewReport.started_at)}</span>
+                  </div>
+                  <p className="text-sm text-slate-600 pl-6">{viewReport.start_description || "—"}</p>
+                </div>
+                <div className="border-t border-slate-200 my-2"></div>
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <FiCheckCircle className="text-blue-500" />
+                    <span className="font-bold text-slate-700 text-sm">Close Description</span>
+                    <span className="ml-auto text-xs font-mono text-slate-400">{formatDateTime(viewReport.closed_at)}</span>
+                  </div>
+                  <p className="text-sm text-slate-600 pl-6">{viewReport.close_description || "—"}</p>
+                </div>
+              </div>
+
+              <div className="flex justify-between items-center bg-slate-100 p-3 rounded-xl">
+                <span className="text-sm font-bold text-slate-500 uppercase">Status</span>
+                <span className={`px-3 py-1 rounded-lg text-sm font-bold uppercase ${viewReport.report_status === 'WORKING' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'
+                  }`}>
+                  {viewReport.report_status}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex justify-end p-6 bg-slate-50 border-t border-slate-100">
               <button
                 onClick={closeViewModal}
-                className="px-4 py-2 bg-gray-200 rounded"
+                className="px-6 py-2.5 bg-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-300 transition-colors"
               >
-                Close
+                Close Details
               </button>
             </div>
           </div>
@@ -341,37 +358,50 @@ const handleSubmit = async () => {
 
       {/* REQUEST MODAL */}
       {modal && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white max-w-md w-full p-6 rounded-xl">
-            <h2 className="text-xl font-semibold mb-4">Request Update</h2>
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn">
+          <div className="bg-white max-w-md w-full rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-4">
+            <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+              <h2 className="text-xl font-bold text-slate-800">Request Update</h2>
+              <button onClick={() => setModal(false)} className="text-slate-400 hover:text-rose-500 transition-colors">
+                <FiX size={24} />
+              </button>
+            </div>
 
-            <input
-              className="w-full border p-2 rounded mb-3"
-              placeholder="Title"
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-            />
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="text-xs font-bold text-slate-500 uppercase">Title</label>
+                <input
+                  className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
+                  placeholder="Enter request title"
+                  value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                />
+              </div>
 
-            <textarea
-              className="w-full border p-2 rounded mb-4"
-              rows={4}
-              placeholder="Message"
-              value={form.message}
-              onChange={(e) => setForm({ ...form, message: e.target.value })}
-            />
+              <div>
+                <label className="text-xs font-bold text-slate-500 uppercase">Message</label>
+                <textarea
+                  className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all resize-none"
+                  rows={4}
+                  placeholder="Enter your message..."
+                  value={form.message}
+                  onChange={(e) => setForm({ ...form, message: e.target.value })}
+                />
+              </div>
+            </div>
 
-            <div className="flex justify-end gap-3">
+            <div className="flex justify-end gap-3 p-6 pt-2">
               <button
                 onClick={() => setModal(false)}
-                className="px-4 py-2 border rounded"
+                className="px-5 py-2.5 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSubmit}
-                className="px-4 py-2 bg-blue-600 text-white rounded"
+                className="px-6 py-2.5 bg-blue-600 text-white font-bold rounded-xl shadow-lg hover:bg-blue-700 hover:scale-105 active:scale-95 transition-all"
               >
-                Send
+                Send Request
               </button>
             </div>
           </div>
@@ -379,7 +409,6 @@ const handleSubmit = async () => {
       )}
     </div>
   );
-
 };
 
 export default Reports;

@@ -1,792 +1,367 @@
 import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { FiAlertTriangle, FiCheckCircle, FiChevronLeft, FiChevronRight, FiClipboard, FiClock, FiEdit, FiTrash } from "react-icons/fi";
+import {
+  FiAlertTriangle,
+  FiCheckCircle,
+  FiClipboard,
+  FiClock,
+  FiEdit,
+  FiTrash,
+  FiPlus,
+  FiCalendar,
+  FiUser
+} from "react-icons/fi";
 import api from "../../utils/RoutingApi";
 
 const Tasks = () => {
-    const [totalTasks,setTotalTasks] = useState(0);
-    const [completedTasks,setCompletedTasks] = useState(0);
-    const [inProgressTasks,setInProgressTasks] = useState(0);
-    const [overdueTasks,setOverdueTasks] = useState(0);
-    const [todoTasks,setToDoTasks] = useState([]);
-    const [inProgressData,setInProgressData] = useState([]);
-    const [users,setUsers] = useState([]);
-    const [completedTaskData,setCompletedTaskData] = useState([]);
-    const [editModal , setEditModal] = useState(false);
-    const [editTask,setEditTask] = useState(null);
-    
-    const [addTask, setAddTask] = useState({
-  title: "",
-  description: "",
-  status: "TO_DO",  
-  priority: "LOW", 
-  due_date: "",
-  assigned_to: ""
-});
+  const [totalTasks, setTotalTasks] = useState(0);
+  const [completedTasks, setCompletedTasks] = useState(0);
+  const [inProgressTasks, setInProgressTasks] = useState(0);
+  const [overdueTasks, setOverdueTasks] = useState(0);
+  const [todoTasks, setToDoTasks] = useState([]);
+  const [inProgressData, setInProgressData] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [completedTaskData, setCompletedTaskData] = useState([]);
+  const [editModal, setEditModal] = useState(false);
+  const [editTask, setEditTask] = useState(null);
+  const [modal, setModal] = useState(false);
 
-const openEditModal = (task) => {
-  setEditTask(task);
-  setEditModal(true);
-};
-
-
-const isOverdue = (dueDate) => {
-  if (!dueDate) return false;
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const taskDate = new Date(dueDate);
-  taskDate.setHours(0, 0, 0, 0);
-
-  return taskDate < today;
-};
-
-
-//To Do Pagination
-// const items_per_page = 3;
-// const [currentPageToDo, setCurrentPageToDo] = useState(1);
-
-// const totalPagesToDo = Math.max(
-//   1,
-//   Math.ceil(todoTasks.length / items_per_page)
-// );
-
-// useEffect(() => {
-//   if (todoTasks.length === 0) {
-//     setCurrentPageToDo(1);
-//   } else if (currentPageToDo > totalPagesToDo) {
-//     setCurrentPageToDo(totalPagesToDo);
-//   }
-// }, [todoTasks.length, totalPagesToDo]);
-
-// const startIndexToDo = (currentPageToDo - 1) * items_per_page;
-// const endIndexToDo = startIndexToDo + items_per_page;
-// const paginatedToDo = todoTasks.slice(startIndexToDo, endIndexToDo);
-
-
-// //In Progress Pagination
-// const [currentPageInProgress, setCurrentPageInProgress] = useState(1);
-
-// const totalPagesInProgress = Math.max(
-//   1,
-//   Math.ceil(inProgressData.length / items_per_page)
-// );
-
-
-// useEffect(() => {
-//   if (inProgressData.length === 0) {
-//     setCurrentPageInProgress(1);
-//   } else if (currentPageInProgress > totalPagesInProgress) {
-//     setCurrentPageInProgress(totalPagesInProgress);
-//   }
-// }, [inProgressData.length, totalPagesInProgress]);
-
-// const startIndexInProgress = (currentPageInProgress - 1) * items_per_page;
-// const endIndexInProgress = startIndexInProgress + items_per_page;
-// const paginatedInProgress = inProgressData.slice(startIndexInProgress, endIndexInProgress);
-
-// //Completed Pagination
-// const [currentPageCompleted, setCurrentPageCompleted] = useState(1);
-
-// const totalPagesCompleted = Math.max(
-//   1,
-//   Math.ceil(completedTaskData.length / items_per_page)
-// );
-
-
-// useEffect(() => {
-//   if (completedTaskData.length === 0) {
-//     setCurrentPageCompleted(1);
-//   } else if (currentPageCompleted > totalPagesCompleted) {
-//     setCurrentPageCompleted(totalPagesCompleted);
-//   }
-// }, [completedTaskData.length, totalPagesCompleted]);
-
-// const startIndexCompleted = (currentPageCompleted - 1) * items_per_page;
-// const endIndexCompleted = startIndexCompleted + items_per_page;
-// const paginatedCompleted = completedTaskData.slice(startIndexCompleted, endIndexCompleted);
-
-
-
-    const [modal,setModal] = useState(false);
-
-    const fetchTotalTasks = async() => {
-        try{
-            const response = await api.get('/tasks/total')
-            setTotalTasks(response.data.total)
-        } catch(err){
-            console.log(err)
-        }
-    }
-
-    const fetchCompletedTasks = async () => {
-        try{
-            const response = await api.get('/tasks/completed')
-            setCompletedTasks(response.data.completed)
-        }catch(err){
-            console.log(err)
-        }
-    }
-
-    const fetchInProgressTasks = async () => {
-        try{
-            const response = await api.get('/tasks/in_progress')
-            setInProgressTasks(response.data.in_progress)
-        }catch(err){
-            console.log(err)
-        }
-    }
-
-    const fetchOverdueTasks = async () => {
-        try{
-            const response = await api.get('/tasks/overdues')
-            setOverdueTasks(response.data.overdue)
-        }catch(err){
-            console.log(err)
-        }
-    }
-
-    const fetchToDoTasks = async() => {
-        try{
-            const response = await api.get('/tasks')
-            setToDoTasks(response.data)
-        }catch(err){
-            console.log(err)
-        }
-    } 
-
-    const fetchInProgressData = async() => {
-        try{
-            const response = await api.get('/tasks/inProgress')
-            setInProgressData(response.data)
-        }catch(err){
-            console.log(err)
-        }
-    }
-
-    const fetchCompletedTaskData = async() => {
-        try{
-            const response = await api.get('/tasks/completedData')
-            setCompletedTaskData(response.data)
-        }catch(err){
-            console.log(err)
-        }
-    }
-
-    const fetchUsers = async() => {
-        try{
-            const response = await api.get('/users')
-            setUsers(response.data)
-        }catch(err){
-            console.log(err)
-        }
-    }
-
-    const handleDelete = async(id) => {
-        if(!window.confirm('Are you sure you want to delete?')) return;
-
-        try{
-            await api.delete(`/tasks/delete/${id}`)
-            toast.success('Task Deleted Successfully!')
-            fetchToDoTasks();
-            fetchCompletedTaskData();
-            fetchInProgressData();
-        }catch(err){
-            console.log(err)
-            toast.error('Failed to delete task!')
-        }
-    }
-
-    const handleAdd = async(e) => {
-        e.preventDefault();
-        console.log('Submitting',addTask)
-        try{
-            await api.post('/tasks/add',{
-                title:addTask.title,
-                description:addTask.description,
-                status:addTask.status,
-                priority:addTask.priority,
-                due_date:addTask.due_date,
-                assigned_to:addTask.assigned_to || null
-            })
-            setAddTask({
-  title: "",
-  description: "",
-  status: "TO_DO",
-  priority: "LOW",
-  due_date: "",
-  assigned_to: ""
-});
-
-            toast.success('Task Added Successfully!')
-            setModal(false)
-            fetchToDoTasks();
-            fetchCompletedTasks();
-            fetchOverdueTasks();
-            fetchInProgressTasks();
-            fetchTotalTasks();
-        }catch(err){
-            console.log('Failed to add task!',err)
-            toast.error('Failed to add a Task!')
-        }
-    }
-
-    const handleEdit = async(e) => {
-      e.preventDefault();
-
-      if(!editTask) return;
-      try{
-        await api.put(`/tasks/edit/${editTask.id}`,{
-          title:editTask.title,
-          description:editTask.description,
-          status:editTask.status,
-          priority:editTask.priority,
-          due_date:editTask.due_date,
-          assigned_to: editTask.assigned_to || null
-        })
-        setEditModal(false)
-        fetchToDoTasks();
-        fetchCompletedTasks();
-        fetchInProgressTasks();
-        fetchOverdueTasks();
-        fetchCompletedTaskData();
-        fetchInProgressData();
-        fetchTotalTasks();
-        toast.success('Status Updated Successfully!')
-      }catch(err){
-        console.log(err)
-        toast.error('Error Updating Status!')
-      }
-
-    }
-    
-
-    const handleChange = (e) =>{
-        setAddTask({...addTask,[e.target.name]:e.target.value})
-    }
-
-    const formatDate = (dateString) => {
-  const date = new Date(dateString);
-  return date.toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
+  const [addTask, setAddTask] = useState({
+    title: "",
+    description: "",
+    status: "TO_DO",
+    priority: "LOW",
+    due_date: "",
+    assigned_to: ""
   });
-};
 
-    useEffect(()=>{
-        fetchTotalTasks();
-        fetchCompletedTasks();
-        fetchInProgressTasks();
-        fetchOverdueTasks();
-        fetchToDoTasks();
-        fetchInProgressData();
-        fetchCompletedTaskData();
-        fetchUsers();
-    },[]);
+  const openEditModal = (task) => {
+    setEditTask(task);
+    setEditModal(true);
+  };
 
+  const isOverdue = (dueDate) => {
+    if (!dueDate) return false;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const taskDate = new Date(dueDate);
+    taskDate.setHours(0, 0, 0, 0);
+    return taskDate < today;
+  };
 
-    return (
-  <div className="p-8 w-full bg-gray-50">
+  // --- FETCH FUNCTIONS ---
+  const fetchTotalTasks = async () => {
+    try { const response = await api.get('/tasks/total'); setTotalTasks(response.data.total); } catch (err) { console.log(err); }
+  }
+  const fetchCompletedTasks = async () => {
+    try { const response = await api.get('/tasks/completed'); setCompletedTasks(response.data.completed); } catch (err) { console.log(err); }
+  }
+  const fetchInProgressTasks = async () => {
+    try { const response = await api.get('/tasks/in_progress'); setInProgressTasks(response.data.in_progress); } catch (err) { console.log(err); }
+  }
+  const fetchOverdueTasks = async () => {
+    try { const response = await api.get('/tasks/overdues'); setOverdueTasks(response.data.overdue); } catch (err) { console.log(err); }
+  }
+  const fetchToDoTasks = async () => {
+    try { const response = await api.get('/tasks'); setToDoTasks(response.data); } catch (err) { console.log(err); }
+  }
+  const fetchInProgressData = async () => {
+    try { const response = await api.get('/tasks/inProgress'); setInProgressData(response.data); } catch (err) { console.log(err); }
+  }
+  const fetchCompletedTaskData = async () => {
+    try { const response = await api.get('/tasks/completedData'); setCompletedTaskData(response.data); } catch (err) { console.log(err); }
+  }
+  const fetchUsers = async () => {
+    try { const response = await api.get('/users'); setUsers(response.data); } catch (err) { console.log(err); }
+  }
 
-    {/* PAGE HEADER */}
-    <div className="mb-6">
-      <h1 className="text-2xl mt-4 sm:text-3xl lg:text-4xl font-bold text-gray-800">
-        Tasks
-      </h1>
-      <p className="text-sm sm:text-base text-gray-500 mt-1">
-        Manage all the tasks and assign tasks.
-      </p>
-    </div>
-    <div className="">
-            <button
-        onClick={() => setModal(true)}
-        className="px-5 py-2 mb-10 bg-blue-100 text-blue-600 rounded-xl shadow-md hover:bg-blue-600 hover:text-white hover:cursor-pointer transition flex items-center gap-2"
-      >
-        + Add Task
-      </button>
-    </div>
+  const handleDelete = async (id) => {
+    if (!window.confirm('Are you sure you want to delete?')) return;
+    try {
+      await api.delete(`/tasks/delete/${id}`)
+      toast.success('Task Deleted Successfully!')
+      fetchAllData();
+    } catch (err) {
+      console.log(err);
+      toast.error('Failed to delete task!');
+    }
+  }
 
-    {/* SEARCH BAR */}
-    {/* <div className="relative w-80 mb-8">
-      <input
-        type="text"
-        placeholder="Search tasks..."
-        className="w-full px-4 py-2 rounded-xl shadow-md bg-white focus:ring-2 focus:ring-indigo-300"
-      />
-    </div> */}
+  const fetchAllData = () => {
+    fetchToDoTasks();
+    fetchCompletedTasks();
+    fetchOverdueTasks();
+    fetchInProgressTasks();
+    fetchTotalTasks();
+    fetchInProgressData();
+    fetchCompletedTaskData();
+  }
 
-    {/* STATS CARDS */}
-{/* STATS CARDS */}
-<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+  const handleAdd = async (e) => {
+    e.preventDefault();
+    try {
+      await api.post('/tasks/add', { ...addTask, assigned_to: addTask.assigned_to || null })
+      setAddTask({ title: "", description: "", status: "TO_DO", priority: "LOW", due_date: "", assigned_to: "" });
+      toast.success('Task Added Successfully!')
+      setModal(false)
+      fetchAllData();
+    } catch (err) {
+      console.log('Failed to add task!', err)
+      toast.error('Failed to add a Task!')
+    }
+  }
 
-  {/* TOTAL TASKS */}
-  <div className="bg-white p-6 rounded-2xl shadow hover:shadow-lg transition group border border-gray-200">
-    <div className="flex items-center gap-4">
-      <div className="p-3 bg-indigo-100 rounded-xl group-hover:bg-indigo-200 transition">
-        <FiClipboard size={26} className="text-indigo-600" />
+  const handleEdit = async (e) => {
+    e.preventDefault();
+    if (!editTask) return;
+    try {
+      await api.put(`/tasks/edit/${editTask.id}`, { ...editTask, assigned_to: editTask.assigned_to || null })
+      setEditModal(false)
+      fetchAllData();
+      toast.success('Status Updated Successfully!')
+    } catch (err) {
+      console.log(err)
+      toast.error('Error Updating Status!')
+    }
+  }
+
+  const handleChange = (e) => {
+    setAddTask({ ...addTask, [e.target.name]: e.target.value })
+  }
+
+  const formatDate = (dateString) => {
+    if (!dateString) return "No Due Date";
+    const date = new Date(dateString);
+    return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  };
+
+  useEffect(() => {
+    fetchAllData();
+    fetchUsers();
+  }, []);
+
+  // --- COMPONENTS ---
+  const StatCard = ({ icon: Icon, label, value, color, bg }) => (
+    <div className="glass-card p-6 rounded-2xl flex items-center gap-5 shadow-sm transition-transform hover:scale-105 duration-300 group">
+      <div className={`p-4 rounded-xl ${bg} text-${color}-600 group-hover:rotate-12 transition-transform`}>
+        <Icon size={28} />
       </div>
       <div>
-        <p className="text-gray-500 text-sm font-medium">Total Tasks</p>
-        <h2 className="text-3xl font-bold text-gray-800">{totalTasks}</h2>
+        <p className="text-slate-500 text-sm font-semibold uppercase tracking-wide">{label}</p>
+        <h2 className={`text-4xl font-bold text-${color}-600 mt-1`}>{value}</h2>
       </div>
     </div>
-  </div>
+  );
 
-  {/* IN PROGRESS */}
-  <div className="bg-white p-6 rounded-2xl shadow hover:shadow-lg transition group border border-gray-200">
-    <div className="flex items-center gap-4">
-      <div className="p-3 bg-blue-100 rounded-xl group-hover:bg-blue-200 transition">
-        <FiClock size={26} className="text-blue-600" />
+  const TaskCard = ({ item }) => (
+    <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-100 hover:shadow-lg hover:-translate-y-1 transition-all duration-300 group relative overflow-hidden">
+      <div className={`absolute top-0 left-0 w-1 h-full ${item.priority === "URGENT" ? "bg-red-500" :
+          item.priority === "HIGH" ? "bg-orange-500" :
+            item.priority === "MEDIUM" ? "bg-yellow-500" : "bg-blue-500"
+        }`} />
+
+      <div className="flex justify-between items-start mb-2 pl-3">
+        <h4 className="font-bold text-slate-800 line-clamp-1 text-lg">{item.title}</h4>
+        <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+          <button onClick={() => openEditModal(item)} className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg">
+            <FiEdit size={16} />
+          </button>
+          <button onClick={() => handleDelete(item.id)} className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg">
+            <FiTrash size={16} />
+          </button>
+        </div>
       </div>
-      <div>
-        <p className="text-gray-500 text-sm font-medium">In Progress</p>
-        <h2 className="text-3xl font-bold text-blue-600">{inProgressTasks}</h2>
+
+      <p className="text-slate-500 text-sm mb-4 line-clamp-2 pl-3 min-h-[40px]">{item.description}</p>
+
+      <div className="pl-3 flex flex-wrap gap-2 items-center justify-between mt-auto">
+        <div className="flex items-center gap-2">
+          <span className={`px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider ${item.priority === "URGENT" ? "bg-red-100 text-red-700 animate-pulse" :
+              item.priority === "HIGH" ? "bg-orange-100 text-orange-700" :
+                item.priority === "MEDIUM" ? "bg-yellow-100 text-yellow-700" :
+                  "bg-blue-100 text-blue-700"
+            }`}>
+            {item.priority}
+          </span>
+          {isOverdue(item.due_date) && (
+            <FiAlertTriangle className="text-red-500 animate-bounce" title="Overdue" />
+          )}
+        </div>
+
+        <div className="flex items-center gap-1 text-xs text-slate-400 font-medium bg-slate-50 px-2 py-1 rounded-md border border-slate-200">
+          <FiCalendar /> {formatDate(item.due_date)}
+        </div>
       </div>
+      {item.assigned_user_name && (
+        <div className="mt-3 pt-3 border-t border-slate-50 pl-3 flex items-center gap-2 text-xs text-slate-500">
+          <div className="w-5 h-5 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600">
+            <FiUser size={12} />
+          </div>
+          {item.assigned_user_name}
+        </div>
+      )}
     </div>
-  </div>
+  );
 
-  {/* COMPLETED */}
-  <div className="bg-white p-6 rounded-2xl shadow hover:shadow-lg transition group border border-gray-200">
-    <div className="flex items-center gap-4">
-      <div className="p-3 bg-green-100 rounded-xl group-hover:bg-green-200 transition">
-        <FiCheckCircle size={26} className="text-green-600" />
+  return (
+    <div className="w-full h-full">
+      {/* PAGE HEADER */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 animate-fadeIn">
+        <div>
+          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+            Tasks
+          </h1>
+          <p className="text-slate-500 mt-1 font-medium">
+            Manage assignments and track progress.
+          </p>
+        </div>
+        <button
+          onClick={() => setModal(true)}
+          className="mt-4 md:mt-0 px-6 py-3 bg-slate-900 text-white rounded-xl shadow-lg shadow-slate-900/20 hover:bg-slate-800 hover:scale-105 active:scale-95 transition-all flex items-center gap-2 font-bold"
+        >
+          <FiPlus size={20} /> New Task
+        </button>
       </div>
-      <div>
-        <p className="text-gray-500 text-sm font-medium">Completed</p>
-        <h2 className="text-3xl font-bold text-green-600">{completedTasks}</h2>
+
+      {/* STATS */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10 animate-fadeInUp">
+        <StatCard icon={FiClipboard} label="Total Tasks" value={totalTasks} color="indigo" bg="bg-indigo-100" />
+        <StatCard icon={FiClock} label="In Progress" value={inProgressTasks} color="blue" bg="bg-blue-100" />
+        <StatCard icon={FiCheckCircle} label="Completed" value={completedTasks} color="emerald" bg="bg-emerald-100" />
+        <StatCard icon={FiAlertTriangle} label="Overdue" value={overdueTasks} color="rose" bg="bg-rose-100" />
       </div>
-    </div>
-  </div>
 
-  {/* OVERDUE */}
-  <div className="bg-white p-6 rounded-2xl shadow hover:shadow-lg transition group border border-gray-200">
-    <div className="flex items-center gap-4">
-      <div className="p-3 bg-red-100 rounded-xl group-hover:bg-red-200 transition">
-        <FiAlertTriangle size={26} className="text-red-600" />
+      {/* KANBAN BOARD */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8 pb-10">
+        {/* COLUMN 1: TO DO */}
+        <div className="flex flex-col gap-4 animate-slideInRight" style={{ animationDelay: '0.1s' }}>
+          <div className="flex items-center justify-between bg-slate-200/50 p-4 rounded-xl backdrop-blur-sm">
+            <h3 className="font-bold text-slate-700 flex items-center gap-2">
+              <span className="w-3 h-3 rounded-full bg-slate-400"></span> To Do
+            </h3>
+            <span className="bg-white px-2.5 py-0.5 rounded-lg text-sm font-bold shadow-sm">{todoTasks.length}</span>
+          </div>
+          <div className="flex flex-col gap-4 min-h-[200px]">
+            {todoTasks.map(item => <TaskCard key={item.id} item={item} />)}
+            {todoTasks.length === 0 && <div className="text-center py-10 text-slate-400 italic text-sm border-2 border-dashed border-slate-200 rounded-xl">No tasks to do</div>}
+          </div>
+        </div>
+
+        {/* COLUMN 2: IN PROGRESS */}
+        <div className="flex flex-col gap-4 animate-slideInRight" style={{ animationDelay: '0.2s' }}>
+          <div className="flex items-center justify-between bg-blue-100/50 p-4 rounded-xl backdrop-blur-sm">
+            <h3 className="font-bold text-blue-900 flex items-center gap-2">
+              <span className="w-3 h-3 rounded-full bg-blue-500 animate-pulse"></span> In Progress
+            </h3>
+            <span className="bg-white px-2.5 py-0.5 rounded-lg text-sm font-bold shadow-sm text-blue-600">{inProgressData.length}</span>
+          </div>
+          <div className="flex flex-col gap-4 min-h-[200px]">
+            {inProgressData.map(item => <TaskCard key={item.id} item={item} />)}
+            {inProgressData.length === 0 && <div className="text-center py-10 text-slate-400 italic text-sm border-2 border-dashed border-slate-200 rounded-xl">No active tasks</div>}
+          </div>
+        </div>
+
+        {/* COLUMN 3: COMPLETED */}
+        <div className="flex flex-col gap-4 animate-slideInRight" style={{ animationDelay: '0.3s' }}>
+          <div className="flex items-center justify-between bg-emerald-100/50 p-4 rounded-xl backdrop-blur-sm">
+            <h3 className="font-bold text-emerald-900 flex items-center gap-2">
+              <span className="w-3 h-3 rounded-full bg-emerald-500"></span> Completed
+            </h3>
+            <span className="bg-white px-2.5 py-0.5 rounded-lg text-sm font-bold shadow-sm text-emerald-600">{completedTaskData.length}</span>
+          </div>
+          <div className="flex flex-col gap-4 min-h-[200px]">
+            {completedTaskData.map(item => <TaskCard key={item.id} item={item} />)}
+            {completedTaskData.length === 0 && <div className="text-center py-10 text-slate-400 italic text-sm border-2 border-dashed border-slate-200 rounded-xl">No completed tasks</div>}
+          </div>
+        </div>
       </div>
-      <div>
-        <p className="text-gray-500 text-sm font-medium">Overdue</p>
-        <h2 className="text-3xl font-bold text-red-600">{overdueTasks}</h2>
-      </div>
-    </div>
-  </div>
 
-</div>
+      {/* MODALS */}
+      {(modal || editModal) && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn">
+          <div className="bg-white w-[500px] rounded-2xl shadow-2xl overflow-hidden animate-scaleUp">
+            <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+              <h2 className="text-xl font-bold text-slate-800">{editModal ? "Edit Task" : "Create New Task"}</h2>
+              <button onClick={() => { setModal(false); setEditModal(false); setEditTask(null); }} className="text-slate-400 hover:text-rose-500 transition-colors">
+                <FiPlus size={24} className="rotate-45" />
+              </button>
+            </div>
 
+            <form onSubmit={editModal ? handleEdit : handleAdd} className="p-6 space-y-4">
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-slate-500 uppercase">Title</label>
+                <input type="text" name="title" value={editModal ? editTask.title : addTask.title}
+                  onChange={editModal ? (e) => setEditTask({ ...editTask, title: e.target.value }) : handleChange}
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none"
+                  placeholder="Task title..." required />
+              </div>
 
-    {/* TASK BOARD */}
-    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-slate-500 uppercase">Description</label>
+                <textarea name="description" rows="3" value={editModal ? editTask.description : addTask.description}
+                  onChange={editModal ? (e) => setEditTask({ ...editTask, description: e.target.value }) : handleChange}
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none resize-none"
+                  placeholder="Task details..." />
+              </div>
 
-      {/* TO DO */}
-      <div className="bg-gray-100 p-5 rounded-xl shadow-sm ">
-        <h3 className="font-semibold mb-4 text-gray-700">To Do ({todoTasks.length})</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-500 uppercase">Status</label>
+                  <select name="status" value={editModal ? editTask.status : addTask.status}
+                    onChange={editModal ? (e) => setEditTask({ ...editTask, status: e.target.value }) : handleChange}
+                    className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none">
+                    <option value="TO_DO">To Do</option>
+                    <option value="IN_PROGRESS">In Progress</option>
+                    <option value="COMPLETED">Completed</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-500 uppercase">Priority</label>
+                  <select name="priority" value={editModal ? editTask.priority : addTask.priority}
+                    onChange={editModal ? (e) => setEditTask({ ...editTask, priority: e.target.value }) : handleChange}
+                    className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none">
+                    <option value="LOW">Low</option>
+                    <option value="MEDIUM">Medium</option>
+                    <option value="HIGH">High</option>
+                    <option value="URGENT">Urgent</option>
+                  </select>
+                </div>
+              </div>
 
-        {todoTasks.map((item) => (
-          <div key={item.id} className="bg-white p-4 rounded-xl shadow-md mb-4  hover:shadow-md transition">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-500 uppercase">Due Date</label>
+                  <input type="date" name="due_date" value={editModal ? editTask.due_date : addTask.due_date}
+                    onChange={editModal ? (e) => setEditTask({ ...editTask, due_date: e.target.value }) : handleChange}
+                    className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-500 uppercase">Assign To</label>
+                  <select name="assigned_to" value={editModal ? editTask.assigned_to : addTask.assigned_to}
+                    onChange={editModal ? (e) => setEditTask({ ...editTask, assigned_to: e.target.value }) : handleChange}
+                    className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none">
+                    <option value="">Unassigned</option>
+                    {users.filter(u => u.role === 'user').map(u => (
+                      <option key={u.id} value={u.id}>{u.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
 
-            {/* TITLE + ICONS */}
-            <div className="flex justify-between items-center">
-              <p className="font-semibold text-gray-900">{item.title}</p>
-
-              <div className="flex gap-3 text-gray-500">
-                <button className="hover:text-blue-600">
-                  <FiEdit className="text-blue-600" size={18} onClick={()=>openEditModal(item)}/>
+              <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
+                <button type="button" onClick={() => { setModal(false); setEditModal(false); }} className="px-5 py-2 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors">
+                  Cancel
                 </button>
-                <button className="hover:text-red-600">
-                  <FiTrash className="text-red-600" size={18} onClick={()=>handleDelete(item.id)}/>
+                <button type="submit" className="px-6 py-2 rounded-xl bg-slate-900 text-white font-bold shadow-lg hover:bg-slate-800 hover:scale-105 active:scale-95 transition-all">
+                  {editModal ? "Save Changes" : "Create Task"}
                 </button>
               </div>
-              
-            </div>
-            
-
-
-            <p className="text-gray-500 text-sm mt-1">{item.description}</p>
-
-            <div className="flex justify-between mt-3 text-sm">
-              {/* PRIORITY BADGE */}
-              <div className="flex gap-2">
-
-              <span
-                className={`px-2 py-1 rounded-full text-xs font-medium ${
-                    item.priority === "LOW"
-                    ? "bg-blue-100 text-blue-700"
-                    : item.priority === "MEDIUM"
-                    ? "bg-yellow-100 text-yellow-700"
-                    : item.priority === "HIGH"
-                    ? "bg-red-100 text-red-700"
-                    : "bg-red-200 text-red-800 blink"
-                }`}
-                >
-                {item.priority}
-              </span>
-              {isOverdue(item.due_date) && (
-      <span className="px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-700 blink">
-        OVERDUE
-      </span>
-  )}
-                  </div>
-
-              <span className="text-gray-400">{formatDate(item.due_date)}</span>
-            </div>
+            </form>
           </div>
-        ))}
-
-      </div>
-
-      {/* IN PROGRESS */}
-      
-      <div className="bg-gray-100 p-5 rounded-xl shadow-sm">
-        <h3 className="font-semibold mb-4 text-gray-700">In Progress ({inProgressData.length})</h3>
-
-        {inProgressData.map((item) => (
-          <div key={item.id} className="bg-white p-4 rounded-xl shadow-md mb-4  hover:shadow-md transition">
-
-            {/* TITLE + ICONS */}
-            <div className="flex justify-between items-center">
-              <p className="font-semibold text-gray-900">{item.title}</p>
-
-              <div className="flex gap-3 text-gray-500">
-                <button className="hover:text-blue-600">
-                  <FiEdit className="text-blue-600" size={18} onClick={()=>openEditModal(item)}/>
-                </button>
-                <button className="hover:text-red-600">
-                  <FiTrash className="text-red-500" size={18} onClick={()=>handleDelete(item.id)} />
-                </button>
-              </div>
-            </div>
-
-            <p className="text-gray-500 text-sm mt-1">{item.description}</p>
-
-            <div className="flex justify-between mt-3 text-sm">
-                <div className="flex gap-2">
-
-              <span
-                className={`px-2 py-1 rounded-full text-xs font-medium ${
-                    item.priority === "LOW"
-                    ? "bg-blue-100 text-blue-700"
-                    : item.priority === "MEDIUM"
-                    ? "bg-yellow-100 text-yellow-700"
-                    : item.priority === "HIGH"
-                    ? "bg-red-100 text-red-700"
-                    : "bg-red-200 text-red-800 blink"
-                }`}
-                >
-                {item.priority}
-              </span>
-                  </div>
-
-              <span className="text-gray-400">{formatDate(item.due_date)}</span>
-            </div>
-          </div>
-          
-        ))}
-
-      </div>
-      
-
-      {/* COMPLETED */}
-      <div className="bg-gray-100 p-5 rounded-xl shadow-sm">
-        <h3 className="font-semibold mb-4 text-gray-700">Completed ({completedTaskData.length})</h3>
-
-        {completedTaskData.map((item) => (
-          <div key={item.id} className="bg-white p-4 rounded-xl shadow-md mb-4  hover:shadow-md transition">
-
-            {/* TITLE + ICONS */}
-            <div className="flex justify-between items-center">
-              <p className="font-semibold text-gray-900">{item.title}</p>
-
-              <div className="flex gap-3 text-gray-500">
-                <button className="hover:text-blue-600">
-                  <FiEdit className="text-blue-600" size={18} onClick={()=>openEditModal(item)}/>
-                </button>
-                <button className="hover:text-red-600" onClick={()=>handleDelete(item.id)}>
-                  <FiTrash className="text-red-600" size={18} onClick={()=>handleDelete(item.id)} />
-                </button>
-              </div>
-            </div>
-
-            <p className="text-gray-500 text-sm mt-1">{item.description}</p>
-
-            <div className="flex justify-between mt-3 text-sm">
-              <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
-                {item.status}
-              </span>
-              <span className="text-gray-400">{formatDate(item.due_date)}</span>
-            </div>
-          </div>
-        ))}
-        
-
-      </div>
-      
+        </div>
+      )}
     </div>
-
-    {modal && (
-  <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
-
-    <div className="bg-white w-[450px] rounded-2xl p-6 shadow-xl border border-gray-200 relative">
-
-      {/* CLOSE BUTTON */}
-      <button
-        className="absolute top-3 right-3 text-gray-500 text-xl hover:text-gray-700"
-        onClick={() => setModal(false)}
-      >
-        ✖
-      </button>
-
-      {/* TITLE */}
-      <h2 className="text-2xl font-bold text-gray-800 mb-4">Add New Task</h2>
-
-      {/* FORM */}
-      <form className="space-y-4" onSubmit={handleAdd}>
-
-        {/* TASK TITLE */}
-        <div>
-          <label className="text-sm font-medium text-gray-700">Task Title</label>
-          <input
-            type="text"
-            name="title"
-            placeholder="Enter task title"
-            value={addTask.title}
-            className="w-full mt-1 px-4 py-2 rounded-xl shadow-md
-                       focus:ring-2 focus:ring-blue-300"
-                       onChange={handleChange}
-          />
-        </div>
-
-        {/* DESCRIPTION */}
-        <div>
-          <label className="text-sm font-medium text-gray-700">Description</label>
-          <textarea
-            rows="3"
-            name="description"
-            placeholder="Describe the task..."
-            className="w-full mt-1 px-4 py-2 rounded-xl shadow-md resize-none
-                       focus:ring-2 focus:ring-blue-300"
-                       onChange={handleChange}
-                       value={addTask.description}
-          ></textarea>
-        </div>
-
-        {/* STATUS */}
-        <div>
-          <label className="text-sm font-medium text-gray-700">Status</label>
-          <select
-          value={addTask.status}
-            className="w-full mt-1 px-4 py-2 rounded-xl bg-white shadow-md
-                       focus:ring-2 focus:ring-blue-300 text-gray-700"
-                       onChange={handleChange}
-                       name="status"
-          >
-            <option value="">Select Status</option>
-            <option value='TO_DO'>TO_DO</option>
-            <option value='IN_PROGRESS'>IN_PROGRESS</option>
-            <option value='COMPLETED'>COMPLETED</option>
-          </select>
-        </div>
-
-        {/* PRIORITY */}
-        <div>
-          <label className="text-sm font-medium text-gray-700">Priority</label>
-          <select
-          value={addTask.priority}
-            className="w-full mt-1 px-4 py-2 rounded-xl bg-white shadow-md
-                       focus:ring-2 focus:ring-blue-300 text-gray-700"
-                       onChange={handleChange}
-                       name="priority"
-          >
-            <option value="">Select Priority</option>
-            <option value='LOW'>LOW</option>
-            <option value='MEDIUM' >MEDIUM</option>
-            <option value='HIGH' >HIGH</option>
-            <option value='URGENT' >URGENT</option>
-          </select>
-        </div>
-
-        {/* DUE DATE */}
-        <div>
-          <label className="text-sm font-medium text-gray-700">Due Date</label>
-          <input
-            type="date"
-            value={addTask.due_date}
-            name="due_date"
-            className="w-full mt-1 px-4 py-2 rounded-xl shadow-md text-gray-700
-                       focus:ring-2 focus:ring-blue-300"
-                       onChange={handleChange}
-          />
-        </div>
-
-        {/* ASSIGN USER */}
-        <div>
-          <label className="text-sm font-medium text-gray-700">Assign To</label>
-
-                <select
-                name="assigned_to"
-                className="w-full mt-1 px-4 py-2 rounded-xl bg-white text-gray-700 shadow-md
-                focus:ring-2 focus:ring-blue-300"
-                onChange={handleChange}
-                value={addTask.assigned_to}
-                >
-            <option value="">Select User</option>
-                {users.filter((item) => item.role === 'user').map((item) => (
-            <option key={item.id} value={item.id}>{item.name}</option>
-        ))}
-
-          </select>
-        </div>
-
-        {/* BUTTONS */}
-        <div className="flex justify-center gap-3 pt-2">
-          <button
-            type="button"
-            onClick={() => setModal(false)}
-            className="px-4 py-2 rounded-xl shadow-md text-red-700 bg-red-100 hover:bg-red-700 hover:text-white hover:cursor-pointer"
-          >
-            Cancel
-          </button>
-
-          <button
-            type="submit"
-            className="px-4 py-2 bg-blue-100 text-blue-700 rounded-xl hover:text-white hover:bg-blue-700 shadow hover:cursor-pointer"
-          >
-            Save Task
-          </button>
-        </div>
-
-      </form>
-
-    </div>
-  </div>
-)}
-{editModal && (
-  <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
-
-    <div className="bg-white w-[450px] rounded-2xl p-6 shadow-xl border border-gray-200 relative">
-
-      {/* CLOSE BUTTON */}
-      <button
-        className="absolute top-3 right-3 text-gray-500 text-xl hover:text-gray-700"
-        onClick={() => setEditModal(false)}
-      >
-        ✖
-      </button>
-
-      {/* TITLE */}
-      <h2 className="text-2xl font-bold text-gray-800 mb-4">Edit Task</h2>
-
-      {/* FORM */}
-      <form className="space-y-4" onSubmit={handleEdit}>
-
-        {/* TASK TITLE */}
-        <div>
-          <label className="text-sm font-medium text-gray-700">Task Title</label>
-          <input
-            type="text"
-            name="title"
-            placeholder="Enter task title"
-            value={editTask?.title || ""}
-            onChange={(e)=>setEditTask({...editTask, title:e.target.value})}
-            className="w-full mt-1 px-4 py-2 rounded-xl shadow-md
-                       focus:ring-2 focus:ring-blue-300"
-          />
-        </div>
-
-        {/* DESCRIPTION */}
-        <div>
-          <label className="text-sm font-medium text-gray-700">Description</label>
-          <textarea
-            rows="3"
-            name="description"
-            value={editTask?.description || ""}
-            onChange={(e)=>setEditTask({...editTask, description:e.target.value})}
-            placeholder="Describe the task..."
-            className="w-full mt-1 px-4 py-2 rounded-xl shadow-md resize-none
-                       focus:ring-2 focus:ring-blue-300"
-          ></textarea>
-        </div>
-
-        {/* STATUS */}
-        <div>
-          <label className="text-sm font-medium text-gray-700">Status</label>
-          <select
-          value={editTask?.status || ""}
-            className="w-full mt-1 px-4 py-2 rounded-xl bg-white shadow-md
-                       focus:ring-2 focus:ring-blue-300 text-gray-700"
-            onChange={(e)=>setEditTask({...editTask, status:e.target.value})}
-                       name="status"
-          >
-            <option value="">Select Status</option>
-            <option value='TO_DO'>TO_DO</option>
-            <option value='IN_PROGRESS'>IN_PROGRESS</option>
-            <option value='COMPLETED'>COMPLETED</option>
-          </select>
-        </div>
-
-        {/* PRIORITY */}
-        <div>
-          <label className="text-sm font-medium text-gray-700">Priority</label>
-          <select
-          value={editTask?.priority || ""}
-            onChange={(e)=>setEditTask({...editTask, priority:e.target.value})}
-            className="w-full mt-1 px-4 py-2 rounded-xl bg-white shadow-md
-                       focus:ring-2 focus:ring-blue-300 text-gray-700"
-                       name="priority"
-          >
-            <option value="">Select Priority</option>
-            <option value='LOW'>LOW</option>
-            <option value='MEDIUM' >MEDIUM</option>
-            <option value='HIGH' >HIGH</option>
-            <option value='URGENT' >URGENT</option>
-          </select>
-        </div>
-
-        {/* ASSIGN USER */}
-        <div>
-          <label className="text-sm font-medium text-gray-700">Assign To</label>
-                <select
-                name="assigned_to"
-                value={editTask?.assigned_to || ""}
-            onChange={(e)=>setEditTask({...editTask, assigned_to:e.target.value})}
-                className="w-full mt-1 px-4 py-2 rounded-xl bg-white text-gray-700 shadow-md
-                focus:ring-2 focus:ring-blue-300"
-                >
-            <option value="">Select User</option>
-                {users.filter((item) => item.role === 'user').map((item) => (
-            <option key={item.id} value={item.id}>{item.name}</option>
-        ))}
-
-          </select>
-        </div>
-
-        {/* BUTTONS */}
-        <div className="flex justify-center gap-3 pt-2">
-          <button
-            type="button"
-            onClick={() => setEditModal(false)}
-            className="px-4 py-2 rounded-xl shadow-md text-red-700 bg-red-100 hover:bg-red-700 hover:text-white hover:cursor-pointer"
-          >
-            Cancel
-          </button>
-
-          <button
-            type="submit"
-            className="px-4 py-2 bg-blue-100 text-blue-700 rounded-xl hover:text-white hover:bg-blue-700 shadow hover:cursor-pointer"
-          >
-            Save Task
-          </button>
-        </div>
-
-      </form>
-
-    </div>
-  </div>
-)}
-  </div>
-);
-
+  );
 };
 
 export default Tasks;

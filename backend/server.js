@@ -79,6 +79,27 @@ app.get("/api/test", (req,res)=>{
 });
 
 
+app.get("/monthly/stats", (req, res) => {
+  const sql = `
+    SELECT 
+      YEAR(created_at) AS year,
+      MONTH(created_at) AS month_num,
+      DATE_FORMAT(created_at, '%b %Y') AS month,
+      COUNT(*) AS created,
+      SUM(CASE WHEN status = 'COMPLETED' THEN 1 ELSE 0 END) AS completed
+    FROM tasks
+    GROUP BY year, month_num, month
+    ORDER BY year, month_num;
+  `;
+
+  db.query(sql, (err, result) => {
+    if (err) return res.status(500).json(err);
+    res.json(result);
+  });
+});
+
+
+
 
 
 //REGISTER USERS

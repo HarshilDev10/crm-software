@@ -1,102 +1,168 @@
 import React, { useEffect, useState } from "react";
-import { FiEdit, FiTrash, FiSearch, FiFilter, FiPlus } from "react-icons/fi";
+import { FiEdit, FiTrash, FiSearch, FiFilter, FiPlus, FiUser, FiMail, FiPhone, FiBriefcase, FiX, FiCheckCircle, FiInfo, FiTag } from "react-icons/fi";
 import toast from "react-hot-toast";
 import api from "../../utils/RoutingApi";
 import ExportToExcel from "../../components/admin/ExportToExcel";
 
 const Leads = () => {
   const [leads, setLeads] = useState([]);
-  const [searchTerm,setSearchTerm] = useState("")
-  const [modalOpen,setModalOpen] = useState(false)
-  const [assignModal,setAssignModal] = useState(false)
-  const [users,setUsers] = useState([])
-  const [selectedLeadID,setSelectedLeadID] = useState(null)
+  const [searchTerm, setSearchTerm] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [assignModal, setAssignModal] = useState(false);
+  const [users, setUsers] = useState([]);
+  const [selectedLeadID, setSelectedLeadID] = useState(null);
   const [assignUserId, setAssignUserId] = useState("");
   const [isEdit, setIsEdit] = useState(false);
-const [editLeadId, setEditLeadId] = useState(null);
+  const [editLeadId, setEditLeadId] = useState(null);
 
-
-  const [form,setformData] = useState({
-    name:"",
-    company:"",
-    email:"",
-    phone:"",
-    lead_source:"",
-    lead_status:"",
-    priority:"",
-    description:"",
-  })
-
-  const handleEdit = (lead) => {
-  setIsEdit(true);
-  setEditLeadId(lead.id);
-
-  setformData({
-    name: lead.name,
-    company: lead.company,
-    email: lead.email,
-    phone: lead.phone,
-    lead_source: lead.lead_source,
-    lead_status: lead.lead_status,
-    priority: lead.priority,
-    description: lead.description || "",
+  const [form, setformData] = useState({
+    name: "",
+    company: "",
+    email: "",
+    phone: "",
+    lead_source: "",
+    lead_status: "",
+    priority: "",
+    description: "",
   });
 
-  setModalOpen(true);
-};
-
-
-  const [statusFilter,setStatusFilter] = useState("all")
-  const [priorityFilter,setPriorityFilter] = useState('all')
-  
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [priorityFilter, setPriorityFilter] = useState("all");
 
   //SELECTED DELETE
   const [selectedIds, setSelectedIds] = useState([]);
 
-const toggleSelect = (id) => {
-  setSelectedIds((prev) =>
-    prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-  );
-};
+  const toggleSelect = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
 
+  const fetchLeads = async () => {
+    try {
+      const response = await api.get("/leads");
+      setLeads(response.data);
+    } catch (err) {
+      console.log("Error Fetching Data!", err);
+    }
+  };
 
-const toggleSelectAll = () => {
-  if (selectedIds.length === filteredLeads.length) {
-    setSelectedIds([]);
-  } else {
-    setSelectedIds(filteredLeads.map((l) => l.id));
-  }
-};
+  const filteredLeads = leads.filter((item) => {
+    const matchesSearch =
+      item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      item.company.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(item.id).toLowerCase().includes(searchTerm.toLowerCase()) ||
+      item.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(item.phone).toLowerCase().includes(searchTerm.toLowerCase()) ||
+      item.lead_source.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      item.lead_status.toLowerCase().includes(searchTerm.toLowerCase());
 
+    const matchesStatus =
+      statusFilter === "all" ? true : item.lead_status === statusFilter;
 
-const deleteSelected = async () => {
-  if (!window.confirm("Delete selected leads?")) return;
+    const matchesPriority =
+      priorityFilter === "all" ? true : item.priority === priorityFilter;
 
-  try {
-    await api.post("/leads/delete_many", {
-      ids: selectedIds,
+    return matchesSearch && matchesPriority && matchesStatus;
+  });
+
+  const toggleSelectAll = () => {
+    if (selectedIds.length === filteredLeads.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(filteredLeads.map((l) => l.id));
+    }
+  };
+
+  const deleteSelected = async () => {
+    if (!window.confirm("Delete selected leads?")) return;
+
+    try {
+      await api.post("/leads/delete_many", {
+        ids: selectedIds,
+      });
+
+      toast.success("Selected leads deleted!");
+      fetchLeads();
+      setSelectedIds([]);
+    } catch (err) {
+      console.log(err);
+    }
+  };
+
+  const handleEdit = (lead) => {
+    setIsEdit(true);
+    setEditLeadId(lead.id);
+
+    setformData({
+      name: lead.name,
+      company: lead.company,
+      email: lead.email,
+      phone: lead.phone,
+      lead_source: lead.lead_source,
+      lead_status: lead.lead_status,
+      priority: lead.priority,
+      description: lead.description || "",
     });
 
-    toast.success("Selected leads deleted!");
-    fetchLeads();
-    setSelectedIds([]);
-  } catch (err) {
-    console.log(err);
-  }
-};
-
+    setModalOpen(true);
+  };
 
   const handleSave = async (e) => {
-  e.preventDefault();
+    e.preventDefault();
 
-  try {
-    if (isEdit) {
-      await api.put(`/leads/${editLeadId}`, form);
-      toast.success("Lead Updated Successfully!");
-    } else {
-      await api.post("/leads", form);
-      toast.success("Lead Added Successfully!");
+    try {
+      if (isEdit) {
+        await api.put(`/leads/${editLeadId}`, form);
+        toast.success("Lead Updated Successfully!");
+      } else {
+        await api.post("/leads", form);
+        toast.success("Lead Added Successfully!");
+      }
+
+      setformData({
+        name: "",
+        company: "",
+        email: "",
+        phone: "",
+        lead_source: "",
+        lead_status: "",
+        priority: "",
+        description: "",
+      });
+
+      setIsEdit(false);
+      setEditLeadId(null);
+      setModalOpen(false);
+      fetchLeads();
+    } catch (err) {
+      console.log(err);
+      toast.error("Something went wrong!");
     }
+  };
+
+  const handleChange = (e) => {
+    setformData({ ...form, [e.target.name]: e.target.value });
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm("Are you sure you want to delete?")) {
+      return;
+    }
+
+    try {
+      await api.delete(`/leads/${id}`);
+      toast.success("Lead Deleted Successfully!");
+      fetchLeads();
+    } catch (err) {
+      toast.error("Error Deleting Leads!");
+      console.log(err);
+    }
+  };
+
+  const handleAddLead = () => {
+    setIsEdit(false);
+    setEditLeadId(null);
 
     setformData({
       name: "",
@@ -109,96 +175,28 @@ const deleteSelected = async () => {
       description: "",
     });
 
-    setIsEdit(false);
-    setEditLeadId(null);
-    setModalOpen(false);
-    fetchLeads();
+    setModalOpen(true);
+  };
 
-  } catch (err) {
-    console.log(err);
-    toast.error("Something went wrong!");
-  }
-};
-
-
-  const handleChange = (e) => {
-    setformData({...form,[e.target.name]:e.target.value})
-  }
-
-  const handleDelete = async (id) => {
-    if(!window.confirm('Are you sure you want to delete?')){
-      return;
-    }
-
-      try{
-        await api.delete(`/leads/${id}`)
-        toast.success('Lead Deleted Successfully!')
-        fetchLeads();
-      }catch(err){
-        toast.error('Error Deleting Leads!')
-        console.log(err)
-      }
-  }
-
-  const handleAddLead = () => {
-  setIsEdit(false);
-  setEditLeadId(null);
-
-  setformData({
-    name: "",
-    company: "",
-    email: "",
-    phone: "",
-    lead_source: "",
-    lead_status: "",
-    priority: "",
-    description: "",
-  });
-
-  setModalOpen(true);
-};
-
-
-
-  const fetchLeads = async () => {
+  const fetchUsers = async () => {
     try {
-      const response = await api.get("/leads");
-      setLeads(response.data);
+      const response = await api.get("/users");
+      setUsers(response.data);
     } catch (err) {
-      console.log("Error Fetching Data!", err);
+      console.log(err);
     }
   };
 
-  const filteredLeads = leads.filter((item) => {
-    const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase()) || item.company.toLowerCase().includes(searchTerm.toLowerCase()) || String(item.id).toLowerCase().includes(searchTerm.toLowerCase()) || item.email.toLowerCase().includes(searchTerm.toLowerCase()) || String(item.phone).toLowerCase().includes(searchTerm.toLowerCase()) || item.lead_source.toLowerCase().includes(searchTerm.toLowerCase()) || item.lead_status.toLowerCase().includes(searchTerm.toLowerCase())
-
-    const matchesStatus = statusFilter === "all" ? true : item.lead_status === statusFilter;
-
-    const matchesPriority = priorityFilter === "all" ? true : item.priority === priorityFilter;
-
-    return matchesSearch && matchesPriority && matchesStatus;
-  })
-
-
-  const fetchUsers = async() => {
-    try{
-      const response = await api.get('/users');
-      setUsers(response.data)
-    }catch(err){
-      console.log(err)
-    }
-  }
-
   const handleAssign = (id) => {
     setSelectedLeadID(id);
-    setAssignModal(true)
-  }
+    setAssignModal(true);
+  };
 
-  const handleAssignUser = async(e) =>{
+  const handleAssignUser = async (e) => {
     e.preventDefault();
 
-    try{
-      await api.put(`/leads/assign/${selectedLeadID}`,{
+    try {
+      await api.put(`/leads/assign/${selectedLeadID}`, {
         assigned_to: assignUserId,
       });
 
@@ -206,515 +204,448 @@ const deleteSelected = async () => {
       setAssignModal(false);
       setAssignUserId("");
       fetchLeads();
-    } catch (err){
+    } catch (err) {
       console.log(err);
-      toast.error('Failed to assign user!')
+      toast.error("Failed to assign user!");
     }
-
-  }
+  };
 
   useEffect(() => {
     fetchLeads();
     fetchUsers();
   }, []);
-   
-  const items_per_page = 8;
-const [currentPage, setCurrentPage] = useState(1);
-
-const totalPages = Math.max(
-  1,
-  Math.ceil(filteredLeads.length / items_per_page)
-);
-
-useEffect(() => {
-  if (filteredLeads.length === 0) {
-    setCurrentPage(1);
-  } else if (currentPage > totalPages) {
-    setCurrentPage(totalPages);
-  }
-}, [filteredLeads.length, totalPages]);
-
-const startIndex = (currentPage - 1) * items_per_page;
-const endIndex = startIndex + items_per_page;
-const paginatedLeads = filteredLeads.slice(startIndex, endIndex);
-
-
 
   return (
-  <div className="w-full min-h-screen bg-gray-50 px-4 sm:px-6 lg:px-8 py-6">
-
-    {/* TITLE */}
-    <div className="mb-6 flex justify-between">
-      <div>
-
-      <h1 className="text-2xl mt-4 sm:text-3xl lg:text-4xl font-bold text-gray-900">
-        Leads
-      </h1>
-      <p className="text-sm sm:text-base text-gray-500 mt-1">
-        Manage and track all leads efficiently.
-      </p>
-      </div>
-      <div className="mt-9 flex justify-end sm:block hidden">
-        <ExportToExcel
-  apiUrl="/export/leads"
-  filename="Leads_Report"
-  buttonText="Export to Excel"
-/>
-      </div>
-    </div>
-
-    <div className="mt-3 mb-5 flex justify-end sm:hidden block">
-        <ExportToExcel
-  apiUrl="/export/leads"
-  filename="Leads_Report"
-  buttonText="Export to Excel"
-/>
-
-      </div>
-
-    {/* SEARCH + FILTERS */}
-    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
-
-      {/* SEARCH */}
-      <div className="relative w-full sm:max-w-md">
-        <FiSearch className="absolute left-3 top-3 text-gray-400 text-lg" />
-        <input
-          type="search"
-          placeholder="Search leads..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full pl-10 pr-4 py-2 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-blue-300"
-        />
-      </div>
-
-      {/* ACTIONS */}
-      <div className="flex flex-wrap justify-evenly gap-2 text-sm">
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-1 py-2 rounded-xl bg-white shadow-md"
-        >
-          <option value="all">Status</option>
-          <option value="NEW">New</option>
-          <option value="IN_PROGRESS">In Progress</option>
-          <option value="FOLLOW_UP">Follow Up</option>
-          <option value="CONVERTED">Converted</option>
-        </select>
-
-        <select
-          value={priorityFilter}
-          onChange={(e) => setPriorityFilter(e.target.value)}
-          className="px-1 py-2 rounded-xl bg-white shadow-md"
-        >
-          <option value="all">Priority</option>
-          <option value="LOW">Low</option>
-          <option value="MEDIUM">Medium</option>
-          <option value="HIGH">High</option>
-          <option value="URGENT">Urgent</option>
-        </select>
-
-        <button
-          onClick={handleAddLead}
-          className="px-2 py-2 rounded-xl bg-blue-100 text-blue-700 shadow hover:bg-blue-700 hover:text-white flex items-center gap-2"
-        >
-          <FiPlus size={18} />
-          <span className="hidden sm:inline">Add Lead</span>
-        </button>
-
-        <button
-          onClick={deleteSelected}
-          disabled={selectedIds.length === 0}
-          className="px-2 py-2 rounded-xl bg-red-100 text-red-700 shadow
-                     hover:bg-red-700 hover:text-white disabled:opacity-50"
-        >
-          <FiTrash size={18} />
-           {/* ({selectedIds.length}) */}
-        </button>
-      </div>
-    </div>
-
-    
-
-    {/* ================= MOBILE VIEW (CARDS) ================= */}
-    <div className="grid grid-cols-1 gap-4 md:hidden">
-      {paginatedLeads.map((item) => (
-        <div
-          key={item.id}
-          className="bg-white p-4 rounded-xl shadow border border-gray-200"
-        >
-          <div className="flex justify-between items-start mb-2">
-            <div>
-              <p className="font-semibold text-gray-800">{item.name}</p>
-              <p className="text-sm text-gray-500">{item.company}</p>
-            </div>
-            <input
-              type="checkbox"
-              checked={selectedIds.includes(item.id)}
-              onChange={() => toggleSelect(item.id)}
+    <div className="w-full h-full animate-fadeIn">
+      {/* PAGE HEADER */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8">
+        <div>
+          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+            Leads Management
+          </h1>
+          <p className="text-slate-500 mt-1 font-medium">
+            Monitor and track potential business opportunities.
+          </p>
+        </div>
+        <div className="mt-4 md:mt-0 flex gap-3">
+          <div className="hidden sm:block">
+            <ExportToExcel
+              apiUrl="/export/leads"
+              filename="Leads_Report"
+              buttonText="Export Data"
             />
           </div>
-
-          <p className="text-sm text-gray-600 mb-2">{item.email}</p>
-
-          <div className="flex flex-wrap gap-2 mb-3">
-            <span className="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-700">
-              {item.lead_status}
-            </span>
-            <span className="px-2 py-1 text-xs rounded-full bg-gray-200">
-              {item.priority}
-            </span>
-          </div>
-
-          <div className="flex justify-between items-center">
-            {item.assigned_user_name ? (
-              <span className="text-sm font-medium bg-blue-100 px-2 py-1 rounded-lg text-blue-700">
-                {item.assigned_user_name}
-              </span>
-            ) : (
-              <button
-                onClick={() => handleAssign(item.id)}
-                className="text-sm px-3 py-1 bg-blue-600 text-white rounded-lg"
-              >
-                Assign
-              </button>
-            )}
-
-            <div className="flex gap-3">
-              <button
-  className="text-blue-600"
-  onClick={() => handleEdit(item)}
->
-  <FiEdit size={18} />
-</button>
-
-              <button
-                onClick={() => handleDelete(item.id)}
-                className="text-red-600"
-              >
-                <FiTrash size={18} />
-              </button>
-            </div>
-          </div>
+          <button
+            onClick={handleAddLead}
+            className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl shadow-lg hover:shadow-blue-500/30 hover:scale-105 active:scale-95 transition-all flex items-center gap-2 font-bold"
+          >
+            <FiPlus size={18} />
+            <span className="hidden sm:inline">Add Lead</span>
+            <span className="sm:hidden">Add</span>
+          </button>
         </div>
-      ))}
-    </div>
+      </div>
 
-    {/* ================= DESKTOP VIEW (TABLE) ================= */}
-    <div className="hidden md:block bg-white rounded-2xl shadow-xl border border-gray-200 overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead className="bg-gray-100 text-gray-700">
-          <tr className="text-center">
-            <th className="p-3">ID</th>
-            <th className="p-3">Name</th>
-            <th className="p-3">Company</th>
-            <th className="p-3">Email</th>
-            <th className="p-3">Phone</th>
-            <th className="p-3">Status</th>
-            <th className="p-3">Source</th>
-            <th className="p-3">Priority</th>
-            <th className="p-3">Assigned</th>
-            <th className="p-3">Actions</th>
-            <th className="p-3 text-center">
-  <input
-    type="checkbox"
-    onChange={toggleSelectAll}
-    checked={
-      filteredLeads.length > 0 &&
-      selectedIds.length === filteredLeads.length
-    }
-  />
-</th>
+      {/* MOBILE EXPORT */}
+      <div className="mb-4 flex justify-end sm:hidden">
+        <ExportToExcel apiUrl="/export/leads" filename="Leads_Report" buttonText="Export Data" />
+      </div>
 
-          </tr>
-        </thead>
 
-        <tbody>
-          {paginatedLeads.map((item, index) => (
-            <tr
-              key={item.id}
-              className={`${index % 2 === 0 ? "bg-white" : "bg-gray-50"} hover:bg-gray-100`}
+      {/* SEARCH + FILTERS */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+        {/* SEARCH */}
+        <div className="relative w-full lg:w-96">
+          <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-lg" />
+          <input
+            type="search"
+            placeholder="Search leads by name, company..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-11 pr-4 py-3 rounded-xl bg-white border border-slate-200 shadow-sm focus:ring-2 focus:ring-blue-100 outline-none transition-all"
+          />
+        </div>
+
+        {/* FILTERS */}
+        <div className="flex flex-wrap gap-3">
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 shadow-sm outline-none focus:ring-2 focus:ring-blue-100 text-slate-600 font-medium"
+          >
+            <option value="all">All Status</option>
+            <option value="NEW">New</option>
+            <option value="IN_PROGRESS">In Progress</option>
+            <option value="FOLLOW_UP">Follow Up</option>
+            <option value="CONVERTED">Converted</option>
+          </select>
+
+          <select
+            value={priorityFilter}
+            onChange={(e) => setPriorityFilter(e.target.value)}
+            className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 shadow-sm outline-none focus:ring-2 focus:ring-blue-100 text-slate-600 font-medium"
+          >
+            <option value="all">All Priority</option>
+            <option value="LOW">Low</option>
+            <option value="MEDIUM">Medium</option>
+            <option value="HIGH">High</option>
+            <option value="URGENT">Urgent</option>
+          </select>
+
+          {selectedIds.length > 0 && (
+            <button
+              onClick={deleteSelected}
+              className="px-4 py-2.5 rounded-xl bg-rose-50 text-rose-600 font-bold border border-rose-100 hover:bg-rose-100 transition-colors flex items-center gap-2"
             >
-              <td className="p-3 text-center">{item.id}</td>
-              <td className="p-3 font-medium">{item.name}</td>
-              <td className="p-3">{item.company}</td>
-              <td className="p-3">{item.email}</td>
-              <td className="p-3">{item.phone}</td>
-              <td className="p-3 text-center">{item.lead_status}</td>
-              <td className="p-3 text-center">{item.lead_source}</td>
-              <td className="p-3 text-center">{item.priority}</td>
+              <FiTrash size={18} /> Delete ({selectedIds.length})
+            </button>
+          )}
 
-              <td className="p-3 text-center">
-                {item.assigned_user_name || (
+        </div>
+      </div>
+
+      {/* ================= MOBILE VIEW (CARDS) ================= */}
+      <div className="grid grid-cols-1 gap-4 lg:hidden">
+        {filteredLeads.map((item, index) => (
+          <div
+            key={item.id}
+            className="glass-card p-5 rounded-xl border border-slate-100 shadow-sm animate-fadeInUp"
+            style={{ animationDelay: `${index * 0.05}s` }}
+          >
+            <div className="flex justify-between items-start mb-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600">
+                  <FiBriefcase size={20} />
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-800">{item.name}</h3>
+                  <p className="text-xs text-slate-500 font-medium">{item.company}</p>
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={selectedIds.includes(item.id)}
+                onChange={() => toggleSelect(item.id)}
+                className="w-5 h-5 text-blue-600 rounded focus:ring-blue-500 border-gray-300"
+              />
+            </div>
+
+            <div className="space-y-2 mb-4">
+              <p className="text-sm text-slate-600 flex items-center gap-2"><FiMail className="text-slate-400" /> {item.email}</p>
+              <p className="text-sm text-slate-600 flex items-center gap-2"><FiPhone className="text-slate-400" /> {item.phone}</p>
+            </div>
+
+            <div className="flex flex-wrap gap-2 mb-4">
+              <span className={`px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider ${item.lead_status === 'CONVERTED' ? 'bg-emerald-100 text-emerald-700' :
+                item.lead_status === 'LOST' ? 'bg-rose-100 text-rose-700' :
+                  'bg-blue-50 text-blue-700'
+                }`}>
+                {item.lead_status}
+              </span>
+              <span className={`px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider ${item.priority === 'URGENT' ? 'bg-rose-100 text-rose-700 blink' :
+                item.priority === 'HIGH' ? 'bg-orange-100 text-orange-700' :
+                  'bg-slate-100 text-slate-600'
+                }`}>
+                {item.priority}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between border-t border-slate-50 pt-3">
+              <div className="flex items-center gap-2">
+                {item.assigned_user_name ? (
+                  <span className="flex items-center gap-1 text-xs font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded-md">
+                    <FiUser size={12} /> {item.assigned_user_name}
+                  </span>
+                ) : (
                   <button
                     onClick={() => handleAssign(item.id)}
-                    className="px-3 py-1 bg-blue-600 text-white rounded-lg"
+                    className="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-100 hover:bg-blue-100"
                   >
-                    Assign
+                    + Assign
                   </button>
                 )}
-              </td>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  className="p-2 text-indigo-600 bg-indigo-50 rounded-lg hover:bg-indigo-100"
+                  onClick={() => handleEdit(item)}
+                >
+                  <FiEdit size={16} />
+                </button>
+                <button
+                  onClick={() => handleDelete(item.id)}
+                  className="p-2 text-rose-600 bg-rose-50 rounded-lg hover:bg-rose-100"
+                >
+                  <FiTrash size={16} />
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
 
-              <td className="p-3 text-center">
-                <div className="flex justify-center gap-3">
-                  <FiEdit
-  className="text-blue-600 cursor-pointer"
-  onClick={() => handleEdit(item)}
-/>
-
-                  <FiTrash
-                    className="text-red-600 cursor-pointer"
-                    onClick={() => handleDelete(item.id)}
+      {/* ================= DESKTOP VIEW (TABLE) ================= */}
+      <div className="hidden lg:block glass-card rounded-2xl border border-slate-200/60 shadow-lg overflow-hidden animate-fadeInUp">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-slate-50/80 backdrop-blur-md text-slate-600 border-b border-slate-200">
+              <tr>
+                <th className="p-4 font-semibold text-sm text-center w-12">
+                  <input
+                    type="checkbox"
+                    className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500 border-slate-300"
+                    onChange={toggleSelectAll}
+                    checked={
+                      filteredLeads.length > 0 &&
+                      selectedIds.length === filteredLeads.length
+                    }
                   />
-                </div>
-              </td>
+                </th>
+                <th className="p-4 font-semibold text-sm">Lead Profile</th>
+                <th className="p-4 font-semibold text-sm">Contact Info</th>
+                <th className="p-4 font-semibold text-sm text-center">Status</th>
+                <th className="p-4 font-semibold text-sm text-center">Priority</th>
+                <th className="p-4 font-semibold text-sm text-center">Assigned To</th>
+                <th className="p-4 font-semibold text-sm text-center">Actions</th>
+              </tr>
+            </thead>
 
-              <td className="p-3 text-center">
-                <input
-                  type="checkbox"
-                  checked={selectedIds.includes(item.id)}
-                  onChange={() => toggleSelect(item.id)}
-                />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-{/* ADD LEADS MODAL */}
+            <tbody className="divide-y divide-slate-100">
+              {filteredLeads.map((item, index) => (
+                <tr
+                  key={item.id}
+                  className="hover:bg-blue-50/40 transition-colors"
+                >
+                  <td className="p-4 text-center">
+                    <input
+                      type="checkbox"
+                      className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500 border-slate-300"
+                      checked={selectedIds.includes(item.id)}
+                      onChange={() => toggleSelect(item.id)}
+                    />
+                  </td>
+                  <td className="p-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-100 to-indigo-100 text-blue-600 flex items-center justify-center font-bold text-sm">
+                        {item.name.charAt(0)}
+                      </div>
+                      <div>
+                        <div className="font-bold text-slate-800">{item.name}</div>
+                        <div className="text-xs text-slate-500 font-medium">{item.company}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="p-4">
+                    <div className="text-sm text-slate-600 flex items-center gap-2 mb-1"><FiMail className="text-slate-400 text-xs" /> {item.email}</div>
+                    <div className="text-sm text-slate-600 flex items-center gap-2"><FiPhone className="text-slate-400 text-xs" /> {item.phone}</div>
+                  </td>
+                  <td className="p-4 text-center">
+                    <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold uppercase ${item.lead_status === 'CONVERTED' ? 'bg-emerald-100 text-emerald-700' :
+                      item.lead_status === 'LOST' ? 'bg-red-100 text-red-700' :
+                        'bg-blue-50 text-blue-700'
+                      }`}>
+                      {item.lead_status}
+                    </span>
+                  </td>
+                  <td className="p-4 text-center">
+                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold uppercase ${item.priority === 'URGENT' ? 'bg-rose-100 text-rose-700 blink' :
+                      item.priority === 'HIGH' ? 'bg-orange-100 text-orange-700' :
+                        'bg-slate-100 text-slate-500'
+                      }`}>
+                      <FiTag size={10} /> {item.priority}
+                    </span>
+                  </td>
+
+                  <td className="p-4 text-center">
+                    {!item.assigned_user_name ? (
+                      <button
+                        onClick={() => handleAssign(item.id)}
+                        className="px-3 py-1.5 bg-white border border-blue-200 text-blue-600 text-xs font-bold rounded-lg hover:bg-blue-50 transition-colors shadow-sm"
+                      >
+                        + Assign
+                      </button>
+                    ) : (
+                      <span className="text-sm text-slate-600 font-medium bg-slate-50 px-2 py-1 rounded border border-slate-100">{item.assigned_user_name}</span>
+                    )}
+                  </td>
+
+                  <td className="p-4 text-center">
+                    <div className="flex justify-center gap-2">
+                      <button
+                        className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                        onClick={() => handleEdit(item)}
+                        title="Edit Lead"
+                      >
+                        <FiEdit size={18} />
+                      </button>
+                      <button
+                        className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                        onClick={() => handleDelete(item.id)}
+                        title="Delete Lead"
+                      >
+                        <FiTrash size={18} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {filteredLeads.length === 0 && (
+                <tr><td colSpan="8" className="p-8 text-center text-slate-400 italic">No leads found.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* ADD/EDIT LEADS MODAL */}
       {modalOpen && (
-  <div className="fixed text-xs inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn">
+          <div className="bg-white w-[500px] rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-4">
+            <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+              <h2 className="text-xl font-bold text-slate-800">
+                {isEdit ? "Edit Lead" : "New Lead"}
+              </h2>
+              <button
+                className="text-slate-400 hover:text-rose-500 transition-colors"
+                onClick={() => {
+                  setModalOpen(false);
+                  setIsEdit(false);
+                  setEditLeadId(null);
+                }}
+              >
+                <FiX size={24} />
+              </button>
+            </div>
 
-    <div className="bg-white w-[450px] rounded-2xl p-6 shadow-xl border border-gray-200 relative animate-fadeIn">
+            <form onSubmit={handleSave} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto custom-scrollbar">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase">Full Name</label>
+                  <input type="text" name="name" value={form.name} onChange={handleChange} placeholder="John Doe"
+                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all" />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase">Company</label>
+                  <input type="text" name="company" value={form.company} onChange={handleChange} placeholder="Acme Inc."
+                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all" />
+                </div>
+              </div>
 
-      {/* CLOSE BUTTON */}
-      <button
-        className="absolute top-3 right-3 text-gray-500 text-xl hover:text-gray-700 hover:cursor-pointer"
-        onClick={() => {
-  setModalOpen(false);
-  setIsEdit(false);
-  setEditLeadId(null);
-}}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase">Email</label>
+                  <input type="email" name="email" value={form.email} onChange={handleChange} placeholder="john@example.com"
+                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all" />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase">Phone</label>
+                  <input type="text" name="phone" value={form.phone} onChange={handleChange} placeholder="+1 234 567 890"
+                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all" />
+                </div>
+              </div>
 
-      >
-        ✖
-      </button>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase">Source</label>
+                  <select name="lead_source" value={form.lead_source} onChange={handleChange}
+                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all text-slate-700">
+                    <option value="">Select Source</option>
+                    <option value="WEBSITE">Website</option>
+                    <option value="SOCIAL_MEDIA">Social Media</option>
+                    <option value="REFERRAL">Referral</option>
+                    <option value="CALL">Call</option>
+                    <option value="WHATSAPP">Whatsapp</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase">Status</label>
+                  <select name="lead_status" value={form.lead_status} onChange={handleChange}
+                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all text-slate-700">
+                    <option value="">Select Status</option>
+                    <option>NEW</option>
+                    <option>IN_PROGRESS</option>
+                    <option>CONVERTED</option>
+                    <option>LOST</option>
+                  </select>
+                </div>
+              </div>
 
-      {/* MODAL TITLE */}
-      <h2 className="text-2xl font-bold text-gray-800 mb-4">
-        Add New Lead
-      </h2>
+              <div>
+                <label className="text-xs font-bold text-slate-500 uppercase">Priority</label>
+                <select name="priority" value={form.priority} onChange={handleChange}
+                  className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all text-slate-700">
+                  <option value="">Select Priority</option>
+                  <option>LOW</option>
+                  <option>MEDIUM</option>
+                  <option>HIGH</option>
+                  <option>URGENT</option>
+                </select>
+              </div>
 
-      {/* FORM */}
-      <form onSubmit={handleSave} className="space-y-4">
+              <div>
+                <label className="text-xs font-bold text-slate-500 uppercase">Description</label>
+                <textarea name="description" value={form.description} onChange={handleChange} rows={3} placeholder="Additional details..."
+                  className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all resize-none" />
+              </div>
 
-        {/* NAME */}
-        <div>
-          <label className="text-sm font-medium text-gray-700">Full Name</label>
-          <input
-            type="text"
-            name="name"
-            value={form.name}
-            onChange={handleChange}
-            placeholder="Enter name"
-            className="w-full px-4 py-2 rounded-xl shadow-sm 
-                       focus:ring-2 focus:ring-blue-300 focus:border-blue-600"
-          />
+              <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
+                <button type="button" onClick={() => { setModalOpen(false); setIsEdit(false); setEditLeadId(null); }}
+                  className="px-5 py-2.5 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors">
+                  Cancel
+                </button>
+                <button type="submit" className="px-6 py-2.5 bg-blue-600 text-white font-bold rounded-xl shadow-lg hover:bg-blue-700 hover:scale-105 active:scale-95 transition-all">
+                  {isEdit ? "Update Lead" : "Save Lead"}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
+      )}
 
-        {/* EMAIL */}
-        <div>
-          <label className="text-sm font-medium text-gray-700">Email</label>
-          <input
-            type="email"
-            name="email"
-            value={form.email}
-            onChange={handleChange}
-            placeholder="Enter email"
-            className="w-full px-4 py-2 rounded-xl shadow-sm 
-                       focus:ring-2 focus:ring-blue-300 focus:border-blue-600"
-          />
+      {assignModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn">
+          <div className="bg-white p-0 rounded-2xl w-[400px] shadow-2xl overflow-hidden animate-scaleUp mx-4">
+            <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+              <h2 className="text-xl font-bold text-slate-800">Assign To Team</h2>
+              <button onClick={() => setAssignModal(false)} className="text-slate-400 hover:text-rose-500 transition-colors">
+                <FiX size={24} />
+              </button>
+            </div>
+
+            <form onSubmit={handleAssignUser} className="p-6">
+              <div className="bg-blue-50 p-4 rounded-xl mb-4 text-center">
+                <p className="text-sm text-blue-800 font-medium">Select a user to assign this lead to.</p>
+              </div>
+              <select
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:ring-2 focus:ring-blue-100 outline-none mb-6"
+                value={assignUserId}
+                onChange={(e) => setAssignUserId(e.target.value)}
+              >
+                <option value="">-- Select User --</option>
+                {users
+                  .filter((u) => u.role === "user")
+                  .map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name}
+                    </option>
+                  ))}
+              </select>
+
+              <div className="flex justify-end gap-3">
+                <button type="button" className="px-5 py-2.5 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors"
+                  onClick={() => setAssignModal(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="px-6 py-2.5 bg-blue-600 text-white font-bold rounded-xl shadow-lg hover:bg-blue-700 hover:scale-105 active:scale-95 transition-all">
+                  Confirm Assignment
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
-
-        {/* COMPANY */}
-        <div>
-          <label className="text-sm font-medium text-gray-700">Company Name</label>
-          <input
-            type="text"
-            name="company"
-            value={form.company}
-            onChange={handleChange}
-            placeholder="Enter company name"
-            className="w-full px-4 py-2 rounded-xl shadow-sm 
-                       focus:ring-2 focus:ring-blue-300 focus:border-blue-600"
-          />
-        </div>
-
-        {/* PHONE */}
-        <div>
-          <label className="text-sm font-medium text-gray-700">Phone</label>
-          <input
-            type="text"
-            name="phone"
-            value={form.phone}
-            onChange={handleChange}
-            placeholder="Enter phone number"
-            className="w-full px-4 py-2 rounded-xl shadow-sm 
-                       focus:ring-2 focus:ring-blue-300 focus:border-blue-600"
-          />
-        </div>
-
-        {/* SOURCE */}
-        <div>
-          <label className="text-sm font-medium text-gray-700">Lead Source</label>
-          <select
-            name="lead_source"
-            value={form.lead_source}
-            onChange={handleChange}
-            className="w-full px-4 py-2 text-gray-700 rounded-xl shadow-sm bg-white 
-                       focus:ring-2 focus:ring-blue-300 focus:border-blue-600"
-          >
-            <option value="">Select Source</option>
-            <option value="WEBSITE">Website</option>
-            <option value="SOCIAL_MEDIA">Social_Media</option>
-            <option value="REFERRAL">Referral</option>
-            <option value="CALL">Call</option>
-            <option value="WHATSAPP">Whatsapp</option>
-          </select>
-        </div>
-
-        {/* STATUS */}
-        <div>
-          <label className="text-sm font-medium text-gray-700">Status</label>
-          <select
-            name="lead_status"
-            value={form.lead_status}
-            onChange={handleChange}
-            className="w-full px-4 py-2 text-gray-700 rounded-xl shadow-sm bg-white 
-                       focus:ring-2 focus:ring-blue-300 focus:border-blue-600"
-          >
-            <option value="">Select Status</option>
-            <option>NEW</option>
-            <option>IN_PROGRESS</option>
-            <option>CONVERTED</option>
-            <option>LOST</option>
-          </select>
-        </div>
-
-        {/* PRIORITY */}
-        <div>
-          <label className="text-sm font-medium text-gray-700">Priority</label>
-          <select
-            name="priority"
-            value={form.priority}
-            onChange={handleChange}
-            className="w-full px-4 py-2 text-gray-700 rounded-xl shadow-sm bg-white 
-                       focus:ring-2 focus:ring-blue-300 focus:border-blue-600"
-          >
-            <option value="">Select Priority</option>
-            <option>LOW</option>
-            <option>MEDIUM</option>
-            <option>HIGH</option>
-            <option>URGENT</option>
-          </select>
-        </div>
-
-        {/* DESCRIPTION */}
-        <div>
-          <label className="text-sm font-medium text-gray-700">Description</label>
-          <textarea
-            name="description"
-            value={form.description}
-            onChange={handleChange}
-            rows={3}
-            placeholder="Enter lead details..."
-            className="w-full px-4 py-2 text-gray-700 rounded-xl shadow-sm 
-                       focus:ring-2 focus:ring-blue-300 focus:border-blue-600 resize-none"
-          />
-        </div>
-
-        {/* BUTTONS */}
-        <div className="flex justify-center gap-3 mt-4">
-          <button
-            type="button"
-            onClick={() => {
-  setModalOpen(false);
-  setIsEdit(false);
-  setEditLeadId(null);
-}}
-
-            className="px-4 py-2 shadow-md rounded-xl bg-red-100 text-red-700 hover:bg-red-700 hover:text-white hover:cursor-pointer"
-          >
-            Cancel
-          </button>
-
-          <button type="submit" className="px-4 py-2 bg-blue-100 text-blue-700 rounded-xl">
-  {isEdit ? "Update Lead" : "Save Lead"}
-</button>
-
-        </div>
-
-      </form>
+      )}
     </div>
-  </div>
-)}
-
-{assignModal && (
-  <div className="fixed inset-0 bg-black/30 backdrop-blur flex items-center justify-center z-50">
-
-    <div className="bg-white p-6 rounded-xl w-[400px] shadow-lg relative">
-
-      {/* Close Button */}
-      <button
-        className="absolute top-2 right-2 text-gray-700"
-        onClick={() => setAssignModal(false)}
-      >
-        ✖
-      </button>
-
-      <h2 className="text-xl text-center font-semibold mb-4">Assign User to Lead</h2>
-
-      <form onSubmit={handleAssignUser}>
-        
-        <select
-          className="shadow-md rounded-lg p-2 w-full mt-1 mb-4"
-          value={assignUserId}
-          onChange={(e) => setAssignUserId(e.target.value)}
-        >
-          <option value="">-- Select User --</option>
-
-          {users
-            .filter((u) => u.role === "user")
-            .map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name}
-              </option>
-            ))}
-        </select>
-
-        <div className="flex justify-center gap-3">
-          <button
-            type="button"
-            className="text-red-700 bg-red-100 px-3 py-2 rounded-lg hover:bg-red-700 hover:cursor-pointer hover:text-white"
-            onClick={() => setAssignModal(false)}
-          >
-            Cancel
-          </button>
-
-          <button
-            type="submit"
-            className="bg-blue-100 text-blue-700 px-3 py-2 rounded-lg hover:bg-blue-700 hover:cursor-pointer hover:text-white"
-          >
-            Assign
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-)}
-
-  </div>
-);
-
+  );
 };
 
 export default Leads;

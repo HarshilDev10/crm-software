@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import api from "../../utils/RoutingApi";
 import toast from "react-hot-toast";
-import { FiPlus, FiEye, FiX } from "react-icons/fi";
+import { FiPlus, FiEye, FiX, FiCalendar, FiClock, FiLink, FiUsers, FiVideo, FiCheckCircle, FiXCircle, FiTrendingUp } from "react-icons/fi";
 
 const Meetings = () => {
   const [meetings, setMeetings] = useState([]);
@@ -15,7 +15,7 @@ const Meetings = () => {
     title: "",
     agenda: "",
     meeting_date: "",
-    meet_link:"",
+    meet_link: "",
     participants: []
   });
 
@@ -71,7 +71,7 @@ const Meetings = () => {
         title: "",
         agenda: "",
         meeting_date: "",
-        meet_link:"",
+        meet_link: "",
         participants: []
       });
       fetchMeetings();
@@ -81,304 +81,411 @@ const Meetings = () => {
     }
   };
 
+  const formatDate = (dateString) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  };
+
+  // ✅ AUTO CLOSE MEETING AFTER 1 DAY
+const isMeetingClosed = (meetingDate) => {
+  const now = new Date();
+  const scheduled = new Date(meetingDate);
+
+  // Difference in days
+  const diffTime = now - scheduled;
+  const diffDays = diffTime / (1000 * 60 * 60 * 24);
+
+  return diffDays > 1; // ✅ Closed if more than 1 day passed
+};
+
+
   /* ================= UI ================= */
 
   return (
-  <div className="w-full min-h-screen bg-gray-50 px-4 sm:px-6 lg:px-8 py-6">
+    <div className="w-full h-full animate-fadeIn">
+      {/* PAGE HEADER */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8">
+        <div>
+          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+            Meetings Panel
+          </h1>
+          <p className="text-slate-500 mt-1 font-medium">
+            Schedule and manage collaborative sessions efficiently.
+          </p>
+        </div>
 
-    {/* HEADER */}
-    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-      <div>
-        <h1 className="text-2xl mt-4 sm:text-3xl font-bold text-gray-800">
-          Meetings
-        </h1>
-        <p className="text-sm sm:text-base text-gray-500">
-          Schedule and manage all meetings
-        </p>
+        <button
+          onClick={() => setCreateModal(true)}
+          className="mt-4 md:mt-0 px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold rounded-xl shadow-lg hover:shadow-blue-500/30 hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2"
+        >
+          <FiPlus size={20} />
+          <span>Schedule Meeting</span>
+        </button>
       </div>
 
-      <button
-        onClick={() => setCreateModal(true)}
-        className="inline-flex items-center text-center gap-2 px-4 py-2
-                   bg-blue-600 text-white rounded-xl
-                   hover:bg-blue-700 transition w-fit"
-      >
-        <FiPlus />
-        Schedule Meeting
-      </button>
-    </div>
+      {/* ================= MOBILE VIEW (CARDS) ================= */}
+      <div className="grid grid-cols-1 md:hidden gap-4">
+        {meetings.length === 0 ? (
+          <div className="glass-card p-10 text-center rounded-2xl border border-slate-100 italic text-slate-400">
+            No meetings scheduled yet.
+          </div>
+        ) : (
+          meetings.map((m, index) => (
+            <div
+              key={m.id}
+              className="glass-card p-5 rounded-xl border border-slate-100 shadow-sm animate-fadeInUp"
+              style={{ animationDelay: `${index * 0.05}s` }}
+            >
+              <div className="flex justify-between items-start mb-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600">
+                    <FiVideo size={20} />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-800 line-clamp-1">{m.title}</h3>
+                    <span
+  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase
+  ${
+    isMeetingClosed(m.meeting_date)
+      ? "bg-gray-200 text-gray-600"
+      : m.status === "COMPLETED"
+      ? "bg-emerald-100 text-emerald-700"
+      : m.status === "CANCELLED"
+      ? "bg-rose-100 text-rose-700"
+      : "bg-blue-100 text-blue-700"
+  }`}
+>
+  {isMeetingClosed(m.meeting_date)
+    ? "CLOSED"
+    : m.status || "SCHEDULED"}
+</span>
 
-    {/* ================= MOBILE / TABLET – CARD VIEW ================= */}
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 lg:hidden">
-      {meetings.length === 0 ? (
-        <div className="col-span-full text-center py-10 text-gray-500">
-          No meetings scheduled
+                    <span className={`px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider ${m.status === "COMPLETED" ? "bg-emerald-100 text-emerald-700" :
+                        m.status === "CANCELLED" ? "bg-rose-100 text-rose-700" :
+                          "bg-blue-100 text-blue-700"
+                      }`}>
+{isMeetingClosed(m.meeting_date) ? "CLOSED" : (m.status || "SCHEDULED")}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2 mb-4">
+                <p className="text-sm text-slate-600 flex items-center gap-2">
+                  <FiCalendar className="text-slate-400" /> {formatDate(m.meeting_date)}
+                </p>
+                {m.meet_link ? (
+  isMeetingClosed(m.meeting_date) ? (
+    <button
+      disabled
+      className="inline-flex items-center gap-1 px-4 py-1.5 
+      bg-gray-300 text-gray-500 text-xs font-bold rounded-lg cursor-not-allowed"
+    >
+      Closed
+    </button>
+  ) : (
+    <a
+      href={m.meet_link}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center gap-1 px-4 py-1.5 
+      bg-blue-600 text-white text-xs font-bold rounded-lg hover:bg-blue-700 hover:scale-105 transition-all shadow-md"
+    >
+      Join
+    </a>
+  )
+) : (
+  <span className="text-slate-300 text-xs">—</span>
+)}
+
+              </div>
+
+              <div className="pt-3 border-t border-slate-50">
+                <button
+                  onClick={() => {
+                    setSelectedMeeting(m);
+                    setViewModal(true);
+                  }}
+                  className="w-full py-2 rounded-lg bg-slate-50 text-slate-600 font-medium hover:bg-slate-100 transition-colors flex items-center justify-center gap-2"
+                >
+                  <FiEye /> View Details
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* ================= DESKTOP VIEW (TABLE) ================= */}
+      <div className="hidden md:block glass-card rounded-2xl border border-slate-200/60 shadow-lg overflow-hidden animate-fadeInUp">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-slate-50/80 backdrop-blur-md text-slate-600 border-b border-slate-200">
+              <tr>
+                <th className="p-4 font-semibold text-sm">Meeting ID</th>
+                <th className="p-4 font-semibold text-sm">Meeting Title</th>
+                <th className="p-4 font-semibold text-sm">Scheduled Date</th>
+                <th className="p-4 font-semibold text-sm text-center">Status</th>
+                <th className="p-4 font-semibold text-sm text-center">Join Link</th>
+                <th className="p-4 font-semibold text-sm text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {meetings.length === 0 ? (
+                <tr>
+                  <td colSpan="5" className="p-10 text-center text-slate-400 italic">No meetings found.</td>
+                </tr>
+              ) : (
+                meetings.map((m, index) => (
+                  <tr key={m.id} className="hover:bg-blue-50/40 transition-colors">
+                    <td className="p-4 ">
+                        <span className="text-sm text-slate-500">#{m.id}</span>
+                    </td>
+                    <td className="p-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                          <FiVideo />
+                        </div>
+                        <span className="font-bold text-slate-800">{m.title}</span>
+                      </div>
+                    </td>
+                    <td className="p-4 text-slate-600 font-medium">
+                      <div className="flex flex-col">
+                        <span>{new Date(m.meeting_date).toLocaleDateString("en-IN", { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+                        <span className="text-xs text-slate-400 font-mono">{new Date(m.meeting_date).toLocaleTimeString("en-IN", { hour: '2-digit', minute: '2-digit' })}</span>
+                      </div>
+                    </td>
+                    <td className="p-4 text-center">
+                      <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase ${m.status === "COMPLETED" ? "bg-emerald-100 text-emerald-700" :
+                          m.status === "CANCELLED" ? "bg-rose-100 text-rose-700" :
+                            "bg-blue-100 text-blue-700"
+                        }`}>
+                        {m.status || "SCHEDULED"}
+                      </span>
+                    </td>
+                    <td className="p-4 text-center">
+                      {isMeetingClosed(m.meeting_date) ? (
+  <span className="text-gray-400 font-bold text-xs">
+    Meeting Closed
+  </span>
+) : (
+  <a
+    href={m.meet_link}
+    target="_blank"
+    rel="noreferrer"
+    className="bg-blue-600 text-white p-2 rounded-lg shadow-lg hover:bg-blue-500"
+  >
+    Join Meeting
+  </a>
+)}
+
+                    </td>
+                    <td className="p-4 text-center">
+                      <button
+                        onClick={() => {
+                          setSelectedMeeting(m);
+                          setViewModal(true);
+                        }}
+                        className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                        title="View Details"
+                      >
+                        <FiEye size={20} />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
-      ) : (
-        meetings.map((m) => (
-          <div
-            key={m.id}
-            className="bg-white rounded-xl p-4 shadow border border-gray-200"
-          >
-            <div className="flex justify-between items-start mb-2">
-              <h3 className="font-semibold text-gray-900 truncate">
-                {m.title}
-              </h3>
+      </div>
 
-              <span
-                className={`px-2 py-1 rounded-full text-xs font-medium
-                  ${
-                    m.status === "COMPLETED"
-                      ? "bg-green-100 text-green-700"
-                      : m.status === "CANCELLED"
-                      ? "bg-red-100 text-red-700"
-                      : "bg-blue-100 text-blue-700"
-                  }`}
-              >
-                {m.status || "SCHEDULED"}
-              </span>
+      {/* ================= CREATE MODAL ================= */}
+      {createModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-4">
+          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden animate-scaleUp">
+            <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+              <h2 className="text-xl font-bold text-slate-800">New Meeting Request</h2>
+              <button onClick={() => setCreateModal(false)} className="text-slate-400 hover:text-rose-500 transition-colors">
+                <FiX size={24} />
+              </button>
             </div>
 
-            <p className="text-sm text-gray-500 mb-1">
-              {new Date(m.meeting_date).toLocaleString()}
-            </p>
+            <form className="p-6 space-y-4 max-h-[85vh] overflow-y-auto custom-scrollbar" onSubmit={handleCreateMeeting}>
+              <div>
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Meeting Title</label>
+                <input
+                  name="title"
+                  placeholder="E.g. Project Kickoff"
+                  value={form.title}
+                  onChange={handleChange}
+                  className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
+                  required
+                />
+              </div>
 
-            {m.meet_link && (
-              <p className="text-sm text-gray-500 mb-1">
-              <a href={m.meet_link} className="text-xs text-blue-600 truncate">
-                {m.meet_link}
-              </a>
-              </p>
-            )}
+              <div>
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Agenda</label>
+                <textarea
+                  name="agenda"
+                  placeholder="What will be discussed?"
+                  value={form.agenda}
+                  onChange={handleChange}
+                  className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all resize-none"
+                  rows={3}
+                />
+              </div>
 
-            <div className="flex justify-center gap-2 mt-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Date & Time</label>
+                  <input
+                    type="datetime-local"
+                    name="meeting_date"
+                    value={form.meeting_date}
+                    onChange={handleChange}
+                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Meeting Link</label>
+                  <input
+                    type="url"
+                    name="meet_link"
+                    placeholder="https://meet.google.com/..."
+                    value={form.meet_link}
+                    onChange={handleChange}
+                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-wide block mb-2">Select Participants</label>
+                <div className="p-4 bg-slate-50 rounded-xl border border-slate-100 max-h-40 overflow-y-auto space-y-2 grid grid-cols-1 sm:grid-cols-2">
+                  {users.map((u) => (
+                    <label key={u.id} className="flex items-center gap-3 cursor-pointer group">
+                      <input
+                        type="checkbox"
+                        checked={form.participants.includes(u.id)}
+                        onChange={() => toggleParticipant(u.id)}
+                        className="w-4 h-4 text-blue-600 rounded focus:ring-blue-400 border-slate-300"
+                      />
+                      <span className="text-sm text-slate-600 group-hover:text-blue-600 transition-colors">{u.name}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setCreateModal(false)}
+                  className="px-5 py-2.5 rounded-xl text-slate-600 font-bold hover:bg-slate-100 transition-colors"
+                >
+                  Discard
+                </button>
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold rounded-xl shadow-lg hover:shadow-blue-400/30 hover:scale-105 active:scale-95 transition-all"
+                >
+                  Create Meeting
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= VIEW MODAL ================= */}
+      {viewModal && selectedMeeting && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-4">
+          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden animate-scaleUp">
+            <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+              <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+                <FiVideo className="text-blue-600" /> Meeting Intelligence
+              </h2>
+              <button onClick={() => setViewModal(false)} className="text-slate-400 hover:text-rose-500 transition-colors">
+                <FiX size={24} />
+              </button>
+            </div>
+
+            <div className="p-8 space-y-6">
+              <div className="flex justify-between items-start">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Subject</label>
+                  <h3 className="text-2xl font-bold text-slate-800 tracking-tight leading-7">{selectedMeeting.title}</h3>
+                </div>
+                <span className={`px-3 py-1 rounded-lg text-xs font-bold uppercase ${selectedMeeting.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-700' :
+                    selectedMeeting.status === 'CANCELLED' ? 'bg-rose-100 text-rose-700' :
+                      'bg-blue-100 text-blue-700'
+                  }`}>
+                  {selectedMeeting.status || "SCHEDULED"}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-6 p-5 bg-slate-50 rounded-2xl border border-slate-100">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-blue-600 font-bold text-xs uppercase mb-1">
+                    <FiCalendar /> Schedule
+                  </div>
+                  <p className="text-sm font-bold text-slate-700">{new Date(selectedMeeting.meeting_date).toLocaleDateString("en-IN", { weekday: 'short', day: '2-digit', month: 'short' })}</p>
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-blue-600 font-bold text-xs uppercase mb-1">
+                    <FiClock /> Time
+                  </div>
+                  <p className="text-sm font-bold text-slate-700">{new Date(selectedMeeting.meeting_date).toLocaleTimeString("en-IN", { hour: '2-digit', minute: '2-digit' })}</p>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-2">Discussion Agenda</label>
+                <div className="p-4 bg-white rounded-xl border border-slate-200 text-slate-600 text-sm leading-relaxed min-h-[80px]">
+                  {selectedMeeting.agenda || "No agenda provided for this meeting."}
+                </div>
+              </div>
+
+              {selectedMeeting.meet_link && (
+  isMeetingClosed(selectedMeeting.meeting_date) ? (
+    <button
+      disabled
+      className="w-full flex items-center justify-center gap-2 
+      px-6 py-3 bg-gray-300 text-gray-500 font-bold 
+      rounded-xl cursor-not-allowed"
+    >
+      Meeting Closed
+    </button>
+  ) : (
+    <a
+      href={selectedMeeting.meet_link}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="w-full flex items-center justify-center gap-2 
+      px-6 py-3 bg-blue-600 text-white font-bold 
+      rounded-xl shadow-lg hover:bg-blue-700 hover:scale-[1.02] hover:transition-all"
+    >
+      <FiVideo size={20} /> Join Meet Now
+    </a>
+  )
+)}
+
+            </div>
+
+            <div className="flex justify-end p-6 bg-slate-50 border-t border-slate-100">
               <button
-                onClick={() => {
-                  setSelectedMeeting(m);
-                  setViewModal(true);
-                }}
-                className="flex-1 px-3 py-1 mt-2  text-sm
-                           bg-gray-100 rounded-lg
-                           hover:bg-gray-200"
+                onClick={() => setViewModal(false)}
+                className="px-6 py-2.5 bg-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-300 transition-colors"
               >
-                View
+                Dismiss
               </button>
             </div>
           </div>
-        ))
+        </div>
       )}
     </div>
-
-    {/* ================= DESKTOP – TABLE VIEW ================= */}
-    <div className="hidden lg:block bg-white rounded-2xl shadow border border-gray-200 overflow-hidden">
-      <table className="w-full text-sm">
-        <thead className="bg-gray-100 text-gray-700">
-          <tr>
-            <th className="p-4 text-left">Title</th>
-            <th className="p-4 text-center">Date</th>
-            <th className="p-4 text-center">Status</th>
-            <th className="p-4 text-center">Meet Link</th>
-            <th className="p-4 text-center">Action</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          {meetings.length === 0 ? (
-            <tr>
-              <td colSpan="5" className="p-8 text-center text-gray-500">
-                No meetings scheduled
-              </td>
-            </tr>
-          ) : (
-            meetings.map((m, index) => (
-              <tr
-                key={m.id}
-                className={`border border-gray-100 hover:bg-gray-50 ${
-                  index % 2 === 0 ? "bg-white" : "bg-gray-50 hover:bg-white"
-                }`}
-              >
-                <td className="p-4 font-medium">{m.title}</td>
-
-                <td className="p-4 text-center">
-                  {new Date(m.meeting_date).toLocaleString()}
-                </td>
-
-                <td className="p-4 text-center">
-                  <span
-                    className={`px-3 py-1 rounded-full text-xs font-semibold
-                      ${
-                        m.status === "COMPLETED"
-                          ? "bg-green-100 text-green-700"
-                          : m.status === "CANCELLED"
-                          ? "bg-red-100 text-red-700"
-                          : "bg-blue-100 text-blue-700"
-                      }`}
-                  >
-                    {m.status || "SCHEDULED"}
-                  </span>
-                </td>
-
-                <td className="p-4 text-center truncate max-w-[200px]"><a href={m.meet_link} target="blank" className="px-2 py-1 rounded-lg bg-blue-600 text-white hover:bg-blue-500">
-                  Join
-                </a>
-                </td>
-
-                <td className="p-4 text-center">
-                  <button
-                    onClick={() => {
-                      setSelectedMeeting(m);
-                      setViewModal(true);
-                    }}
-                    className="text-blue-600 hover:text-blue-800"
-                  >
-                    <FiEye />
-                  </button>
-                </td>
-              </tr>
-            ))
-          )}
-        </tbody>
-      </table>
-    </div>
-
-    {/* ================= CREATE MODAL ================= */}
-    {createModal && (
-      <div className="fixed inset-0 bg-black/40 backdrop-blur-sm
-                      flex items-center justify-center z-50">
-        <div className="bg-white w-full max-w-md sm:max-w-lg
-                        rounded-2xl p-6 relative mx-4">
-          <button
-            className="absolute top-3 right-3 text-gray-500"
-            onClick={() => setCreateModal(false)}
-          >
-            <FiX />
-          </button>
-
-          <h2 className="text-xl font-bold mb-4">Schedule Meeting</h2>
-
-          <form className="space-y-4" onSubmit={handleCreateMeeting}>
-            <input
-              name="title"
-              placeholder="Meeting Title"
-              value={form.title}
-              onChange={handleChange}
-              className="w-full px-4 py-2 rounded-xl border shadow-sm"
-              required
-            />
-
-            <textarea
-              name="agenda"
-              placeholder="Agenda"
-              value={form.agenda}
-              onChange={handleChange}
-              className="w-full px-4 py-2 rounded-xl border shadow-sm resize-none"
-            />
-
-            <input
-              type="datetime-local"
-              name="meeting_date"
-              value={form.meeting_date}
-              onChange={handleChange}
-              className="w-full px-4 py-2 rounded-xl border shadow-sm"
-              required
-            />
-
-            <input
-              type="url"
-              name="meet_link"
-              placeholder="Google Meet link"
-              value={form.meet_link}
-              onChange={handleChange}
-              className="w-full px-4 py-2 rounded-xl border shadow-sm"
-            />
-
-            <div>
-              <p className="text-sm font-medium mb-2">Participants</p>
-              <div className="max-h-32 overflow-y-auto space-y-1">
-                {users.map((u) => (
-                  <label key={u.id} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={form.participants.includes(u.id)}
-                      onChange={() => toggleParticipant(u.id)}
-                    />
-                    {u.name}
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setCreateModal(false)}
-                className="px-4 py-2 bg-gray-100 rounded-xl"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 bg-blue-600 text-white rounded-xl"
-              >
-                Save
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    )}
-
-    {/* ================= VIEW MODAL ================= */}
-    {viewModal && selectedMeeting && (
-      <div className="fixed inset-0 bg-black/40 backdrop-blur-sm
-                      flex items-center justify-center z-50">
-        <div className="bg-white w-full max-w-md rounded-2xl p-6 mx-4 relative">
-          <button
-            className="absolute top-3 right-3 text-gray-500"
-            onClick={() => setViewModal(false)}
-          >
-            <FiX />
-          </button>
-
-          <h2 className="text-xl font-bold mb-3">
-            {selectedMeeting.title}
-          </h2>
-
-          <p className="text-sm text-gray-600 mb-2">
-            <strong>Date:</strong>{" "}
-            {new Date(selectedMeeting.meeting_date).toLocaleString()}
-          </p>
-
-          <p className="text-sm text-gray-600 mb-2">
-            <strong>Status:</strong>{" "}
-            {selectedMeeting.status || "SCHEDULED"}
-          </p>
-
-          <p className="text-sm text-gray-600">
-            <strong>Agenda:</strong>{" "}
-            {selectedMeeting.agenda || "—"}
-          </p>
-
-          {selectedMeeting.meet_link && (
-            <div className="mt-4">
-              <a
-                href={selectedMeeting.meet_link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex px-4 py-2
-                           bg-blue-600 text-white rounded-lg
-                           hover:bg-blue-700 transition"
-              >
-                Join Google Meet
-              </a>
-            </div>
-          )}
-        </div>
-      </div>
-    )}
-  </div>
-);
-
+  );
 };
 
 export default Meetings;

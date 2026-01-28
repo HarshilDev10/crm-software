@@ -1,17 +1,54 @@
 import React from "react";
 import { isSameDay, getEventDate } from "../../utils/dateUtils";
+import { FiClock, FiCheckCircle, FiVideo, FiLayers, FiBell, FiZap } from "react-icons/fi";
 
 const DayView = ({ selectedDate, events, isAdmin = false }) => {
   const dayEvents = events.filter(event =>
     isSameDay(getEventDate(event), selectedDate)
   );
 
-  return (
-    <div className="mt-4">
+  const getEventColors = (type) => {
+    const lowerType = (type || "").toLowerCase();
+    switch (lowerType) {
+      case "meeting":
+        return {
+          bg: "bg-blue-100 text-blue-600",
+          strip: "bg-blue-500 shadow-[0_0_10px_rgba(37,99,235,0.3)]",
+          icon: <FiVideo size={14} />
+        };
+      case "task":
+        return {
+          bg: "bg-emerald-100 text-emerald-600",
+          strip: "bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.3)]",
+          icon: <FiCheckCircle size={14} />
+        };
+      case "followup":
+      case "follow-up":
+        return {
+          bg: "bg-amber-100 text-amber-600",
+          strip: "bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.3)]",
+          icon: <FiZap size={14} />
+        };
+      case "reminder":
+        return {
+          bg: "bg-purple-100 text-purple-600",
+          strip: "bg-purple-500 shadow-[0_0_10px_rgba(168,85,247,0.3)]",
+          icon: <FiBell size={14} />
+        };
+      default:
+        return {
+          bg: "bg-rose-100 text-rose-600",
+          strip: "bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.3)]",
+          icon: <FiLayers size={14} />
+        };
+    }
+  };
 
+  return (
+    <div className="mt-4 max-w-3xl mx-auto">
       {/* DATE HEADER */}
-      <div className="sticky top-0 z-10 bg-white/90 backdrop-blur-md px-4 py-3 rounded-xl border mb-4">
-        <h2 className="font-semibold text-lg">
+      <div className="sticky top-0 z-10 bg-white/80 backdrop-blur-md px-6 py-4 rounded-2xl border border-slate-100 mb-6 shadow-sm flex items-center justify-between">
+        <h2 className="font-bold text-xl text-slate-800">
           {selectedDate.toLocaleDateString("en-IN", {
             weekday: "long",
             day: "numeric",
@@ -19,71 +56,65 @@ const DayView = ({ selectedDate, events, isAdmin = false }) => {
             year: "numeric",
           })}
         </h2>
+        <span className="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded-full uppercase tracking-wider">
+          {dayEvents.length} Events
+        </span>
       </div>
 
       {/* EMPTY STATE */}
       {dayEvents.length === 0 && (
-        <div className="text-sm text-gray-500 text-center py-10">
-          No events scheduled
+        <div className="glass-card text-slate-400 text-center py-20 rounded-3xl border border-slate-100 italic">
+          No events scheduled for this day.
         </div>
       )}
 
       {/* EVENTS */}
-      <div className="space-y-3 px-1 sm:px-2">
-        {dayEvents.map(event => (
-          <div
-            key={event.id}
-            className="flex gap-3 p-3 rounded-xl border bg-white active:scale-[0.98] transition"
-          >
-            {/* TIME */}
-            <div className="w-12 text-xs text-gray-500 text-right pt-1">
-              {event.start_time
-                ? new Date(event.start_time).toLocaleTimeString("en-IN", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })
-                : "--"}
-            </div>
-
-            {/* CONTENT */}
-            <div className="flex-1">
-              <div
-                className={`
-                  text-sm font-medium
-                  ${
-                    event.event_type === "meeting"
-                      ? "text-blue-700"
-                      : event.event_type === "task"
-                      ? "text-green-700"
-                      : "text-red-700"
-                  }
-                `}
-              >
-                {isAdmin && event.user_name
-                  ? `${event.user_name} · ${event.title}`
-                  : event.title}
-              </div>
-
-              <div className="mt-1 text-xs text-gray-500 capitalize">
-                {event.event_type}
-              </div>
-            </div>
-
-            {/* COLOR STRIP (iOS STYLE) */}
+      <div className="space-y-4 px-1">
+        {dayEvents.map((event, index) => {
+          const styles = getEventColors(event.event_type);
+          return (
             <div
-              className={`
-                w-1 rounded-full
-                ${
-                  event.event_type === "meeting"
-                    ? "bg-blue-500"
-                    : event.event_type === "task"
-                    ? "bg-green-500"
-                    : "bg-red-500"
-                }
-              `}
-            />
-          </div>
-        ))}
+              key={event.id}
+              className="flex items-stretch gap-4 p-4 rounded-2xl border border-slate-100 bg-white shadow-sm hover:shadow-md transition-all group animate-fadeInUp"
+              style={{ animationDelay: `${index * 0.05}s` }}
+            >
+              {/* TIME INDICATOR */}
+              <div className="min-w-[80px] flex flex-col justify-center items-end border-r border-slate-100 pr-4">
+                <div className="flex items-center gap-1 text-slate-400 mb-1">
+                  <FiClock size={12} />
+                  <span className="text-[10px] font-bold uppercase tracking-tighter">Time</span>
+                </div>
+                <span className="text-sm font-bold text-slate-700">
+                  {event.start_time
+                    ? new Date(event.start_time).toLocaleTimeString("en-IN", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })
+                    : "Flexible"}
+                </span>
+              </div>
+
+              {/* CONTENT */}
+              <div className="flex-1 py-1">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className={`p-1 rounded-md ${styles.bg}`}>
+                    {styles.icon}
+                  </span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{event.event_type}</span>
+                </div>
+                <h3 className={`text-base font-bold text-slate-800 leading-tight`}>
+                  {isAdmin && event.user_name
+                    ? `${event.user_name} · ${event.title}`
+                    : event.title}
+                </h3>
+                {event.description && <p className="mt-2 text-sm text-slate-500 line-clamp-2">{event.description}</p>}
+              </div>
+
+              {/* ACTION / DECORATION STRIP */}
+              <div className={`w-1.5 rounded-full ${styles.strip}`} />
+            </div>
+          );
+        })}
       </div>
     </div>
   );

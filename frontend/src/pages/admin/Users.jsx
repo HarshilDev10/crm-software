@@ -1,542 +1,274 @@
 import React, { useEffect, useState } from "react";
 import Badge from "../../components/ui/Badge";
-import { FiEdit, FiTrash, FiSearch, FiPlus } from "react-icons/fi";
+import { FiEdit, FiTrash, FiSearch, FiPlus, FiUser, FiMail, FiCalendar, FiBriefcase, FiX } from "react-icons/fi";
 import toast from "react-hot-toast";
 import api from "../../utils/RoutingApi";
 import ExportToExcel from "../../components/admin/ExportToExcel";
-
-/* ================= CONSTANT EMPTY FORM ================= */
 
 const Users = () => {
   const [users, setUsers] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [designations, setDesignations] = useState([]);
   const [filteredDesignations, setFilteredDesignations] = useState([]);
-
   const [searchTerm, setSearchTerm] = useState("");
-  // const [selectedDate, setSelectedDate] = useState("");
-
   const [addModal, setAddModal] = useState(false);
-
   const [editModal, setEditModal] = useState(false);
-const [editingId, setEditingId] = useState(null);
+  const [editingId, setEditingId] = useState(null);
 
-const [form, setForm] = useState({
-  name: "",
-  department_id: "",
-  designation_id: "",
-  gender: ""
-});
+  const [form, setForm] = useState({ name: "", department_id: "", designation_id: "", gender: "" });
 
-
-
-  /* ================= RESET ================= */
   const resetForm = () => {
-    setForm({
-    name: "",
-    department_id: "",
-    designation_id: "",
-    gender: ""
-  });
+    setForm({ name: "", department_id: "", designation_id: "", gender: "" });
     setFilteredDesignations([]);
     setEditingId(null);
   };
 
-  /* ================= FETCH ================= */
-  const fetchUsers = async () => {
-    const res = await api.get("/users");
-    setUsers(res.data || []);
-  };
+  const fetchUsers = async () => { const res = await api.get("/users"); setUsers(res.data || []); };
+  const fetchDepartments = async () => { const res = await api.get("/admins/departments"); setDepartments(res.data || []); };
+  const fetchDesignations = async () => { const res = await api.get("/admins/designations"); setDesignations(res.data || []); };
 
-  const fetchDepartments = async () => {
-    const res = await api.get("/admins/departments");
-    setDepartments(res.data || []);
-  };
+  useEffect(() => { fetchUsers(); fetchDepartments(); fetchDesignations(); }, []);
 
-  const fetchDesignations = async () => {
-    const res = await api.get("/admins/designations");
-    setDesignations(res.data || []);
-  };
+  const handleChange = (e) => setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
 
-  useEffect(() => {
-    fetchUsers();
-    fetchDepartments();
-    fetchDesignations();
-  }, []);
-
-
-  /* ================= HANDLERS ================= */
-  const handleChange = (e) =>
-    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
-
-  const openAddModal = () => {
-    resetForm();
-    setAddModal(true);
-  };
+  const openAddModal = () => { resetForm(); setAddModal(true); };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    await api.post("/register", form);
-    toast.success("User added successfully");
-    setAddModal(false);
-    resetForm();
-    fetchUsers();
+    try {
+      await api.post("/register", form);
+      toast.success("User added successfully");
+      setAddModal(false); resetForm(); fetchUsers();
+    } catch (err) { toast.error("Failed to add user"); }
   };
 
-const openEditModal = (user) => {
-  setEditingId(user.id);
+  const openEditModal = (user) => {
+    setEditingId(user.id);
+    setForm({ name: user.name, department_id: user.department, designation_id: user.designation, gender: user.gender });
+    setEditModal(true);
+  };
 
-  setForm({
-    name: user.name,
-    department_id: user.department,     
-    designation_id: user.designation,   
-    gender: user.gender
-  });
-
-  setEditModal(true);
-};
-
-
-const handleUpdate = async (e) => {
-  e.preventDefault();
-
-  await api.put(
-  `/users/${editingId}`,
-  {
-    name: form.name,
-    department: form.department_id,
-    designation: form.designation_id,
-    gender: form.gender
-  },
-  { withCredentials: true }
-);
-
-
-  toast.success("User updated");
-  setEditModal(false);
-  fetchUsers();
-};
-
-
+  const handleUpdate = async (e) => {
+    e.preventDefault();
+    try {
+      await api.put(`/users/${editingId}`, {
+        name: form.name, department: form.department_id, designation: form.designation_id, gender: form.gender
+      }, { withCredentials: true });
+      toast.success("User updated"); setEditModal(false); fetchUsers();
+    } catch (err) { toast.error("Failed to update user"); }
+  };
 
   const handleDelete = async (id) => {
     if (!window.confirm("Are you sure you want to delete user?")) return;
-    await api.delete(`/admin/users/${id}`);
-    toast.success("User deleted successfully");
-    fetchUsers();
+    try {
+      await api.delete(`/admin/users/${id}`);
+      toast.success("User deleted successfully"); fetchUsers();
+    } catch (err) { toast.error("Failed to delete user"); }
   };
 
-  /* ================= FILTER ================= */
-  const filteredUsers = users.filter((item) => {
-    const matchesSearch =
-      item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.email.toLowerCase().includes(searchTerm.toLowerCase());
+  const filteredUsers = users.filter((item) =>
+    item.name.toLowerCase().includes(searchTerm.toLowerCase()) || item.email.toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
-    return matchesSearch;
-  });
-
-  const formatDate = (dateString) =>
-    new Date(dateString).toLocaleDateString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-
-  const timeAgo = (dateString) => {
-    const date = new Date(dateString);
-    const diff = Date.now() - date;
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    if (days === 0) return "Today";
-    if (days === 1) return "Yesterday";
-    return `${days} days ago`;
-  };
+  const formatDate = (dateString) => new Date(dateString).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 
   useEffect(() => {
-  if (!form.department_id) return;
+    if (!form.department_id) return;
+    setFilteredDesignations(designations.filter((d) => d.department_id === Number(form.department_id)));
+  }, [form.department_id, designations]);
 
-  setFilteredDesignations(
-    designations.filter(
-      (d) => d.department_id === Number(form.department_id)
-    )
-  );
-}, [form.department_id, designations]);
-
-
-  /* ================= JSX (DESIGN UNCHANGED) ================= */
   return (
-    <div className="p-8 w-full bg-gray-50">
-
-      {/* HEADER */}
-      <div className="mb-6">
-      <h1 className="text-2xl mt-4 sm:text-3xl lg:text-4xl font-bold text-gray-800">
-        Users
-      </h1>
-      <p className="text-sm sm:text-base text-gray-500 mt-1">
-        Manage all the users assigned by system.
-      </p>
-    </div>
-
-      {/* SEARCH + ADD */}
-      <div className="flex justify-between items-center flex-wrap gap-4">
-        <div className="relative w-72">
-
-          <FiSearch className="absolute left-3 top-3 text-gray-400 text-lg" />
-          <input
-            type="search"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search users..."
-            className="w-full pl-10 pr-4 py-2 rounded-xl bg-white shadow-md"
-            />
-           
+    <div className="w-full h-full animate-fadeIn">
+      {/* PAGE HEADER */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8">
+        <div>
+          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">Users</h1>
+          <p className="text-slate-500 mt-1 font-medium">Manage system users and assignments.</p>
         </div>
-
-        <div className="flex gap-5">
-        <button
-          onClick={openAddModal}
-          className="px-5 py-2  rounded-xl bg-blue-100 text-blue-600 shadow hover:bg-blue-600 hover:text-white flex items-center gap-2"
-          >
-          <FiPlus size={18} />
-          Add User
-        </button>
-        <ExportToExcel
-  apiUrl="http://localhost:5000/users"
-  filename="Users_Report"
-  buttonText="Export Users"
-/>
+        {/* SEARCH & ACTIONS */}
+        <div className="flex flex-col sm:flex-row gap-4 mt-4 md:mt-0 w-full md:w-auto">
+          <div className="relative w-full sm:w-64">
+            <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search users..."
+              className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 shadow-sm focus:ring-2 focus:ring-blue-100 outline-none"
+            />
           </div>
+          <div className="flex gap-2">
+            <button onClick={openAddModal} className="flex-1 sm:flex-none px-4 py-2.5 bg-blue-600 text-white rounded-xl shadow-lg hover:bg-blue-700 hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2 font-bold">
+              <FiPlus size={18} /> Add User
+            </button>
+            <div className="hidden sm:block">
+              <ExportToExcel apiUrl="http://localhost:5000/users" filename="Users_Report" buttonText="Export" />
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* MOBILE CARD VIEW */}
-      {
-        filteredUsers.map((item) => (
-          <div className="rounded-lg md:hidden shadow-md bg-white h-auto w-full mt-5 p-3">
-        <div>
-          <div className="flex justify-between">
-          <p>{item.name}</p>
-          {item.role === 'admin' ? (
-            <p className="capitalize rounded-lg px-2 py-0 bg-green-100 text-green-600 text-center">{item.role}</p>
-          ):(
-            <p className="capitalize rounded-lg px-2 py-0 bg-blue-100 text-blue-600 text-center">{item.role}</p>
-          )}
-          </div>
-          
-          <p className="text-gray-700">{item.email}</p>
-          <p className="text-gray-700">{formatDate(item.created_at)}</p>
-          <div className="flex justify-between">
-          <p className="text-gray-700">User ID : {item.id}</p>
-          <p className="flex gap-2">
-            <FiEdit
-                    className="text-blue-600 cursor-pointer"
-                    onClick={() => openEditModal(item)}
-                  />
-                  <FiTrash
-                    className="text-red-600 cursor-pointer"
-                    onClick={() => handleDelete(item.id)}
-                  />
-          </p>
-                    </div>
-        </div>
-      </div>
-          )
-      )
-      }
+      <div className="grid grid-cols-1 md:hidden gap-4">
+        {filteredUsers.map((item, index) => (
+          <div key={item.id} className="glass-card p-5 rounded-xl border border-slate-100 shadow-sm animate-fadeInUp" style={{ animationDelay: `${index * 0.05}s` }}>
+            <div className="flex justify-between items-start mb-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 font-bold text-lg">
+                  {item.name.charAt(0)}
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-800">{item.name}</h3>
+                  <p className="text-xs text-slate-500 flex items-center gap-1"><FiMail size={10} /> {item.email}</p>
+                </div>
+              </div>
+              <span className={`px-2 py-1 rounded-lg text-xs font-bold uppercase ${item.role === 'admin' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}`}>
+                {item.role}
+              </span>
+            </div>
 
-      {/* TABLE DESKTOP VIEW*/}
-      <div className="mt-10 hidden md:block bg-white rounded-2xl shadow-lg overflow-hidden ">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-200 ">
+            <div className="flex justify-between items-center text-sm text-slate-500 border-t border-slate-50 pt-3 mt-3">
+              <span className="flex items-center gap-1"><FiCalendar size={14} /> {formatDate(item.created_at)}</span>
+            </div>
+
+            <div className="flex gap-2 mt-4">
+              <button onClick={() => openEditModal(item)} className="flex-1 py-2 rounded-lg bg-blue-50 text-blue-600 font-medium hover:bg-blue-100 transition-colors flex items-center justify-center gap-2">
+                <FiEdit /> Edit
+              </button>
+              <button onClick={() => handleDelete(item.id)} className="flex-1 py-2 rounded-lg bg-rose-50 text-rose-600 font-medium hover:bg-rose-100 transition-colors flex items-center justify-center gap-2">
+                <FiTrash /> Delete
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* DESKTOP TABLE VIEW */}
+      <div className="hidden md:block glass-card rounded-2xl border border-slate-200/60 shadow-lg overflow-hidden animate-fadeInUp">
+        <table className="w-full text-left border-collapse">
+          <thead className="bg-slate-50/80 backdrop-blur-md text-slate-600 border-b border-slate-200">
             <tr>
-              <th className="p-3">User ID</th>
-              <th className="p-3">Name</th>
-              <th className="p-3">Email</th>
-              <th className="p-3">Registered</th>
-              <th className="p-3">Duration</th>
-              <th className="p-3">Role</th>
-              <th className="p-3">Actions</th>
+              <th className="p-4 font-semibold text-sm">User</th>
+              <th className="p-4 font-semibold text-sm">Email</th>
+              <th className="p-4 font-semibold text-sm">Role</th>
+              <th className="p-4 font-semibold text-sm">Registered</th>
+              <th className="p-4 font-semibold text-sm text-center">Actions</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-slate-100">
             {filteredUsers.map((item, index) => (
-              <tr key={item.id} className={index % 2 ? "bg-gray-100" : ""}>
-                <td className="p-3">{item.id}</td>
-                <td className="p-3 font-medium">{item.name}</td>
-                <td className="p-3">{item.email}</td>
-                <td className="p-3">
-                  <Badge color="blue">{formatDate(item.created_at)}</Badge>
+              <tr key={item.id} className="hover:bg-blue-50/40 transition-colors">
+                <td className="p-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 font-bold border border-slate-200">
+                      {item.name.charAt(0)}
+                    </div>
+                    <span className="font-medium text-slate-800">{item.name}</span>
+                  </div>
                 </td>
-                <td className="p-3">
-                  <Badge color="green">{timeAgo(item.created_at)}</Badge>
+                <td className="p-4 text-slate-600">{item.email}</td>
+                <td className="p-4">
+                  <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase ${item.role === 'admin' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}`}>
+                    {item.role}
+                  </span>
                 </td>
-                <td className="p-3">{item.role}</td>
-                <td className="p-3 flex justify-center gap-4">
-                  <FiEdit
-                    className="text-blue-600 cursor-pointer"
-                    onClick={() => openEditModal(item)}
-                  />
-                  <FiTrash
-                    className="text-red-600 cursor-pointer"
-                    onClick={() => handleDelete(item.id)}
-                  />
+                <td className="p-4 text-slate-500 text-sm font-mono">{formatDate(item.created_at)}</td>
+                <td className="p-4 flex justify-center gap-3">
+                  <button onClick={() => openEditModal(item)} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors">
+                    <FiEdit size={18} />
+                  </button>
+                  <button onClick={() => handleDelete(item.id)} className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
+                    <FiTrash size={18} />
+                  </button>
                 </td>
               </tr>
             ))}
+            {filteredUsers.length === 0 && (
+              <tr><td colSpan="5" className="p-8 text-center text-slate-400 italic">No users found.</td></tr>
+            )}
           </tbody>
         </table>
       </div>
 
-          {addModal && (
-  <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-    <div className="bg-white w-[420px] rounded-xl p-6 shadow-xl">
 
-      <h2 className="text-xl font-semibold mb-4 text-gray-800">
-        Add New User
-      </h2>
+      {/* MODALS */}
+      {(addModal || editModal) && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn">
+          <div className="bg-white w-[450px] rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-4">
+            <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+              <h2 className="text-xl font-bold text-slate-800">{addModal ? "Add New User" : "Edit User"}</h2>
+              <button onClick={() => { setAddModal(false); setEditModal(false); }} className="text-slate-400 hover:text-rose-500 transition-colors">
+                <FiX size={24} />
+              </button>
+            </div>
 
-      <form className="space-y-4" onSubmit={handleSubmit}>
+            <form onSubmit={addModal ? handleSubmit : handleUpdate} className="p-6 space-y-4">
+              <div>
+                <label className="text-xs font-bold text-slate-500 uppercase">Full Name</label>
+                <input type="text" name='name' value={form.name} onChange={handleChange} placeholder="Enter full name" className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none" required />
+              </div>
+              {addModal && (
+                <div className="space-y-4">
+                  <div>
+                    <label className="text-xs font-bold text-slate-500 uppercase">Email</label>
+                    <input type="email" name='email' value={form.email} onChange={handleChange} placeholder="Enter email" className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none" required />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-slate-500 uppercase">Password</label>
+                    <input type="password" name='password' value={form.password} onChange={handleChange} placeholder="Enter password" className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none" required />
+                  </div>
+                </div>
+              )}
 
-        {/* NAME */}
-        <div>
-          <label className="block text-sm text-left font-medium text-gray-700">
-            Full Name
-          </label>
-          <input
-            type="text"
-            name='name'
-            value={form.name}
-            onChange={handleChange}
-            placeholder="Enter full name"
-            className="w-full border rounded-lg p-2"
-          />
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase">Department</label>
+                  <select value={form.department_id || form.department} onChange={(e) => {
+                    // Logic from original code for department change
+                    const deptVal = e.target.value;
+                    if (addModal) {
+                      const deptName = deptVal;
+                      setForm(prev => ({ ...prev, department: deptName, designation: "" }));
+                      const selectedDept = departments.find(d => d.name === deptName);
+                      setFilteredDesignations(designations.filter(d => d.department_id === selectedDept?.department_id));
+                    } else {
+                      setForm(prev => ({ ...prev, department_id: Number(deptVal), designation_id: "" }));
+                    }
+                  }} className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none">
+                    <option value="">Select Dept</option>
+                    {departments.map((item) => <option key={item.department_id} value={addModal ? item.name : item.department_id}>{item.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase">Designation</label>
+                  <select value={addModal ? form.designation : form.designation_id} onChange={(e) => {
+                    const val = e.target.value;
+                    addModal ? setForm(prev => ({ ...prev, designation: val })) : setForm(prev => ({ ...prev, designation_id: val }));
+                  }} disabled={!(addModal ? form.department : form.department_id)} className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none">
+                    <option value="">Select Role</option>
+                    {filteredDesignations.map((item) => <option key={item.id} value={addModal ? item.name : item.id}>{item.name}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-500 uppercase">Gender</label>
+                <select name='gender' value={form.gender} onChange={handleChange} className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none">
+                  <option value="">Select Gender</option>
+                  <option value="MALE">Male</option>
+                  <option value="FEMALE">Female</option>
+                  <option value="OTHER">Other</option>
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
+                <button type="button" onClick={() => { setAddModal(false); setEditModal(false); }} className="px-5 py-2.5 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors">Cancel</button>
+                <button type="submit" className="px-6 py-2.5 bg-blue-600 text-white font-bold rounded-xl shadow-lg hover:bg-blue-700 hover:scale-105 active:scale-95 transition-all">{addModal ? "Create User" : "Update User"}</button>
+              </div>
+            </form>
+          </div>
         </div>
-
-        {/* EMAIL */}
-        <div>
-          <label className="block text-sm text-left font-medium text-gray-700">
-            Email
-          </label>
-          <input
-            type="email"
-            placeholder="Enter email"
-            name='email'
-            value={form.email}
-            onChange={handleChange}
-            className="w-full border rounded-lg p-2"
-          />
-        </div>
-
-        {/* PASSWORD */}
-        <div>
-          <label className="block text-sm text-left font-medium text-gray-700">
-            Password
-          </label>
-          <input
-            type="password"
-            placeholder="Enter password"
-            name='password'
-            value={form.password}
-            onChange={handleChange}
-            className="w-full border rounded-lg p-2"
-          />
-        </div>
-
-        {/* DEPARTMENT */}
-        <div>
-          <label className="block text-sm text-left font-medium text-gray-700">
-            Department
-          </label>
-          <select
-  className="w-full border rounded-lg p-2"
-  value={form.department}
-  onChange={(e) => {
-    const deptName = e.target.value;
-
-    // Save department NAME into form
-    setForm((prev) => ({
-      ...prev,
-      department: deptName,
-      designation: "" // reset designation
-    }));
-
-    // Find selected department object
-    const selectedDept = departments.find(
-      (d) => d.name === deptName
-    );
-
-    // Filter designations using department_id
-    const filtered = designations.filter(
-      (d) => d.department_id === selectedDept?.department_id
-    );
-
-    setFilteredDesignations(filtered);
-  }}
->
-  <option value="">Select Department</option>
-  {departments.map((item) => (
-    <option key={item.department_id} value={item.name}>
-      {item.name}
-    </option>
-  ))}
-</select>
-
-
-        </div>
-
-        {/* DESIGNATION */}
-        <div>
-          <label className="block text-sm text-left font-medium text-gray-700">
-            Designation
-          </label>
-          <select
-  className="w-full border rounded-lg p-2"
-  value={form.designation}
-  onChange={(e) =>
-    setForm((prev) => ({
-      ...prev,
-      designation: e.target.value
-    }))
-  }
-  disabled={!form.department}
->
-  <option value="">Select Designation</option>
-  {filteredDesignations.map((item) => (
-    <option key={item.id} value={item.name}>
-      {item.name}
-    </option>
-  ))}
-</select>
-
-
-        </div>
-
-        {/* GENDER */}
-        <div>
-          <label className="block text-sm text-left font-medium text-gray-700">
-            Gender
-          </label>
-          <select className="w-full border rounded-lg p-2" name='gender' onChange={handleChange} value={form.gender}>
-            <option value="">Select Gender</option>
-            <option value="MALE">Male</option>
-            <option value="FEMALE">Female</option>
-            <option value="OTHER">Other</option>
-          </select>
-        </div>
-
-        {/* ACTION BUTTONS */}
-        <div className="flex justify-end gap-3 pt-4">
-          <button
-            type="button"
-            className="px-4 py-2 rounded-lg bg-gray-200 text-gray-700 hover:bg-gray-700 hover:text-white hover:cursor-pointer"
-            onClick={()=>setAddModal(false)}
-          >
-            Cancel
-          </button>
-
-          <button
-            type="submit"
-            className="px-4 py-2 rounded-lg bg-blue-600 text-white hover:cursor-pointer"
-          >
-            Add User
-          </button>
-        </div>
-
-      </form>
-    </div>
-  </div>
-)}
-
-{editModal && (
-  <div className="fixed inset-0 bg-black/40 flex justify-center items-center">
-    <div className="bg-white p-6 rounded-xl w-[420px]">
-
-      <h2 className="text-xl font-semibold mb-4">Edit User</h2>
-
-      <form onSubmit={handleUpdate} className="space-y-4">
-
-        <input
-          name="name"
-          value={form.name}
-          onChange={handleChange}
-          className="w-full border p-2 rounded"
-          placeholder="Full Name"
-        />
-
-        <select
-  value={form.department_id}
-  onChange={(e) =>
-    setForm((prev) => ({
-      ...prev,
-      department_id: Number(e.target.value),
-      designation_id: "" // reset designation when department changes
-    }))
-  }
-  className="w-full border p-2 rounded"
->
-  <option value="">Select Department</option>
-  {departments.map((d) => (
-    <option key={d.department_id} value={d.department_id}>
-      {d.name}
-    </option>
-  ))}
-</select>
-
-
-        <select
-  value={form.designation_id}
-  onChange={(e) =>
-    setForm((prev) => ({
-      ...prev,
-      designation_id: e.target.value
-    }))
-  }
-  disabled={!form.department_id}
-  className="w-full border p-2 rounded"
->
-  <option value="">Select Designation</option>
-  {filteredDesignations.map((d) => (
-    <option key={d.id} value={d.id}>
-      {d.name}
-    </option>
-  ))}
-</select>
-
-
-        <select
-          name="gender"
-          value={form.gender}
-          onChange={handleChange}
-          className="w-full border p-2 rounded"
-        >
-          <option value="">Select Gender</option>
-          <option value="MALE">Male</option>
-          <option value="FEMALE">Female</option>
-          <option value="OTHER">Other</option>
-        </select>
-
-        <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => setEditModal(false)}
-            className="px-4 py-2 bg-gray-200 rounded"
-          >
-            Cancel
-          </button>
-
-          <button
-            type="submit"
-            className="px-4 py-2 bg-blue-600 text-white rounded"
-          >
-            Update
-          </button>
-        </div>
-
-      </form>
-    </div>
-  </div>
-)}
-
-
-
+      )}
 
     </div>
   );

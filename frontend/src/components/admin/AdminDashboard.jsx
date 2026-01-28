@@ -1,676 +1,355 @@
-import React from "react";
-import { useState } from "react";
-import { useEffect } from "react";
-import { FiUsers, FiTrendingUp, FiDollarSign, FiBarChart2, FiAlertTriangle, FiClock } from "react-icons/fi";
-import BadgeMax from "../ui/BadgeMax";
+import React, { useState, useEffect } from "react";
+import { FiUsers, FiTrendingUp, FiDollarSign, FiBarChart2, FiAlertTriangle, FiClock, FiActivity, FiBriefcase, FiCheckCircle } from "react-icons/fi";
 import { Link } from "react-router-dom";
 import api from "../../utils/RoutingApi";
-
+import {
+  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
+  PieChart, Pie, Cell, Legend, Line
+} from "recharts";
 
 const Dashboard = () => {
-  const [leadsToday,setLeadsToday] = useState(0);
-  const [convertedLeads,setConvertedLeads] = useState(0);
-  const [lostLeads,setLostLeads] = useState(0);
-  const [pendingLeads,setPendingLeads] = useState(0);
-  const [totalLeads,setTotalLeads] = useState(0);
-  const [totalDepartments,setTotalDepartments] = useState(0);
-  const [totalDesignations,setTotalDesignations] = useState(0);
-  const [recentLeads,setRecentLeads] = useState([]);
-  const [leadsLastWeek,setLeadsLastWeek] = useState(0);
-  const [leadsConvertedLastWeek,setLeadsConvertedLastWeek] = useState(0);
-  const [lostLeadsLastWeek,setLostLeadsLastWeek] = useState(0);
+  const [leadsToday, setLeadsToday] = useState(0);
+  const [convertedLeads, setConvertedLeads] = useState(0);
+  const [lostLeads, setLostLeads] = useState(0);
+  const [pendingLeads, setPendingLeads] = useState(0);
+  const [totalLeads, setTotalLeads] = useState(0);
+  const [totalDepartments, setTotalDepartments] = useState(0);
+  const [totalDesignations, setTotalDesignations] = useState(0);
+  const [recentLeads, setRecentLeads] = useState([]);
+  const [leadsLastWeek, setLeadsLastWeek] = useState(0);
+  const [leadsConvertedLastWeek, setLeadsConvertedLastWeek] = useState(0);
+  const [lostLeadsLastWeek, setLostLeadsLastWeek] = useState(0);
 
-  const [leadsTodayData,setleadsTodayData] = useState([]);
+  const [leadsTodayData, setLeadsTodayData] = useState([]);
+  const [leadsTodayModal, setLeadsTodayModal] = useState(false);
 
-  const [leadsTodayModal,setLeadsTodayModal] = useState(false);
+  const [leadsConvertedData, setLeadsConvertedData] = useState([]);
+  const [leadsConvertedModal, setLeadsConvertedModal] = useState(false);
 
-  const [leadsConvertedData,setleadsConvertedData] = useState([]);
+  const [leadsLostData, setLeadsLostData] = useState([]);
+  const [leadsLostModal, setLeadsLostModal] = useState(false);
 
-  const [leadsConvertedModal,setLeadsConvertedModal] = useState(false);
+  // TASK STATS
+  const [totalTasks, setTotalTasks] = useState(0);
+  const [todoTasks, setTodoTasks] = useState(0);
+  const [inProgressTasks, setInProgressTasks] = useState(0);
+  const [completedTasks, setCompletedTasks] = useState(0);
+  const [overdueTasks, setOverdueTasks] = useState(0);
+  const [monthlyTaskData, setMonthlyTaskData] = useState([]);
 
-  const [leadsLostData,setleadsLostData] = useState([]);
-
-  const [leadsLostModal,setLeadsLostModal] = useState(false);
-  const [followupModal,setFollowupModal] = useState(false);
-
-  const handleFolloUps = async () => {
-    setFollowupModal(true)
-
-  }
-
-  const handleLeadsToday = async () => {
-  try {
-    const response = await api.get("/leads/data/today");
-    setleadsTodayData(response.data);
-    setLeadsTodayModal(true);
-  } catch (err) {
-    console.error("Failed to load today's leads", err);
-  }
-};
-
-const handleConvertedLeads = async () => {
-  try {
-    const response = await api.get("/leads/data/converted");
-    setleadsConvertedData(response.data);
-    setLeadsConvertedModal(true);
-  } catch (err) {
-    console.error("Failed to load today's leads", err);
-  }
-};
-
-const handleLostLeads = async () => {
-  try {
-    const response = await api.get("/leads/data/lost");
-    setleadsLostData(response.data);
-    setLeadsLostModal(true);
-  } catch (err) {
-    console.error("Failed to load today's leads", err);
-  }
-};
-
-
-  //Growth Percentage Logic
-  const growthPercentage = leadsLastWeek === 0 
-  ? (leadsToday > 0 ? 100 : 0)
-  : ((leadsToday - leadsLastWeek) / leadsLastWeek) * 100;
-
-  const growthFormatted = growthPercentage.toFixed(1);
-  
-  //Converted Leads Percentage
-  const convertedPercentage = leadsConvertedLastWeek === 0 ? (convertedLeads > 0 ? 100 : 0) : ((convertedLeads - leadsConvertedLastWeek)/leadsConvertedLastWeek)*100;
-
-  const convertedFormatted = convertedPercentage.toFixed(1)
-
-  //Lost Leads Percentage
-  const lostGrowth =
-lostLeadsLastWeek === 0
-    ? (lostLeads > 0 ? 100 : 0)
-    : ((lostLeads - lostLeadsLastWeek) / lostLeadsLastWeek) * 100;
-
-const lostGrowthFormatted = lostGrowth.toFixed(1);
-
-  const fetchLostLastWeek = async () => {
-  try {
-    const res = await api.get("/leads/lost_percentage");
-    setLostLeadsLastWeek(res.data.total);
-  } catch (err) {
-    console.log("Error fetching lost last week", err);
-  }
-};
-
-  const fetchConvertedLastWeek = async () => {
-  try {
-    const res = await api.get("/leads/converted_percentage");
-    setLeadsConvertedLastWeek(res.data.total);
-  } catch (err) {
-    console.log("Error fetching converted last week", err);
-  }
-};
-
-  const fetchRecentLeads = async () => {
-    try{
-      const response = await api.get('/leads/recent')
-      setRecentLeads(response.data)
-    }catch(err){
-      console.log(err)
+  // Fetch logic
+  const fetchData = async (url, setter) => {
+    try {
+      const res = await api.get(url);
+      setter(res.data.total !== undefined ? res.data.total : res.data);
     }
-  }
-
-  const fetchLeadsToday = async () => {
-    try{
-      const response = await api.get('/leads/today')
-      setLeadsToday(response.data.total)
-    }catch(err){
-      console.log(err)
-    }
-  }
-
-  const fetchLeadsLastWeek = async () => {
-    try{
-      const response = await api.get('/leads/percentage')
-      setLeadsLastWeek(response.data.total)
-    }catch(err){
-      console.log(err)
-    }
-  }
-
-  const fetchConvertedLeads = async () => {
-    try{
-      const response = await api.get('/leads/converted')
-      setConvertedLeads(response.data.total)
-    }catch(error){
-      console.log(error)
-    }
-  }
-
-  const fetchLostLeads = async () => {
-    try{
-      const response = await api.get('/leads/lost')
-      setLostLeads(response.data.total)
-    }catch(error){
-      console.log(error)
-    }
-    
-  }
-
-  const fetchPendingLeads = async () => {
-    try{
-      const response = await api.get('/leads/pending')
-      setPendingLeads(response.data.total)
-    }catch(error){
-      console.log(error)
-    }
-    
-  }
-
-  const fetchTotalLeads = async() => {
-    try{
-      const response = await api.get('/leads/total')
-      setTotalLeads(response.data.total)
-    }catch (err){
-      console.log(err)
-    }
-  }
-
-  const fetchTotalDepartments = async () => {
-    try{
-      const response = await api.get('/departments/total')
-      setTotalDepartments(response.data.total)
-    }catch(err){
-      console.log(err)
-    }
-  }
-
-  const fetchTotalDesignations = async () => {
-    try{
-      const response = await api.get('/designations/sumup/total')
-      setTotalDesignations(response.data.total)
-    }catch(err){
-      console.log(err)
-    }
+    catch (err) { console.error(`Error fetching ${url}:`, err); }
+  };
+  const fetchSpecific = async (url, setter, key) => {
+    try { const res = await api.get(url); setter(res.data[key]); }
+    catch (err) { console.error(`Error fetching ${url}:`, err); }
   }
 
   useEffect(() => {
-    fetchLeadsToday();
-    fetchConvertedLeads();
-    fetchLostLeads();
-    fetchPendingLeads();
-    fetchTotalLeads();
-    fetchTotalDepartments();
-    fetchTotalDesignations();
-    fetchRecentLeads();
-    fetchLeadsLastWeek();
-    fetchConvertedLastWeek();
-    fetchLostLastWeek();
-  },[])
+    fetchData('/leads/today', (data) => setLeadsToday(data));
+    fetchData('/leads/converted', (data) => setConvertedLeads(data));
+    fetchData('/leads/lost', (data) => setLostLeads(data));
+    fetchData('/leads/pending', (data) => setPendingLeads(data));
+    fetchData('/leads/total', (data) => setTotalLeads(data));
+    fetchData('/departments/total', (data) => setTotalDepartments(data));
+    fetchData('/designations/sumup/total', (data) => setTotalDesignations(data));
+    fetchData('/leads/percentage', (data) => setLeadsLastWeek(data));
+    fetchData('/leads/converted_percentage', (data) => setLeadsConvertedLastWeek(data));
+    fetchData('/leads/lost_percentage', (data) => setLostLeadsLastWeek(data));
+    fetchData('/leads/recent', setRecentLeads);
+
+    fetchSpecific('/tasks/total', setTotalTasks, 'total');
+    fetchSpecific('/tasks/todo', setTodoTasks, 'total');
+    fetchSpecific('/tasks/in_progress', setInProgressTasks, 'in_progress');
+    fetchSpecific('/tasks/completed', setCompletedTasks, 'completed');
+    fetchSpecific('/tasks/overdues', setOverdueTasks, 'overdue');
+    fetchData('/monthly/stats', setMonthlyTaskData);
+  }, []);
+
+  // Modal Handlers
+  const openModal = async (url, setData, setModal) => {
+    try { const res = await api.get(url); setData(res.data); setModal(true); }
+    catch (err) { console.error(err); }
+  };
+
+  // Percentages
+  const calculateGrowth = (current, last) => last === 0 ? (current > 0 ? 100 : 0) : ((current - last) / last) * 100;
+
+  const growthPercentage = calculateGrowth(leadsToday, leadsLastWeek).toFixed(1);
+  const convertedPercentage = calculateGrowth(convertedLeads, leadsConvertedLastWeek).toFixed(1);
+  const lostGrowth = calculateGrowth(lostLeads, lostLeadsLastWeek).toFixed(1);
+
+  // Charts
+  const barData = [
+    { name: "To Do", tasks: totalTasks - completedTasks - inProgressTasks },
+    { name: "In Progress", tasks: inProgressTasks },
+    { name: "Completed", tasks: completedTasks },
+    { name: "Overdue", tasks: overdueTasks },
+  ];
+
+  const pieData = [
+    { name: "To Do", value: totalTasks - completedTasks - inProgressTasks },
+    { name: "In Progress", value: inProgressTasks },
+    { name: "Completed", value: completedTasks },
+    { name: "Overdue", value: overdueTasks },
+  ].filter(d => d.value > 0);
+
+  const COLORS = ["#3b82f6", "#facc15", "#22c55e", "#ef4444"];
+
+  const StatCard = ({ title, value, percentage, icon: Icon, color, onClick, reverseTrend }) => (
+    <div className="glass-card p-5 rounded-2xl border border-white/50 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02] cursor-pointer group" onClick={onClick}>
+      <div className="flex justify-between items-start">
+        <div>
+          <p className="text-slate-500 text-sm font-medium mb-1">{title}</p>
+          <h2 className={`text-3xl font-bold text-slate-800`}>{value}</h2>
+        </div>
+        <div className={`p-3 rounded-xl bg-${color}-50 text-${color}-600 group-hover:bg-${color}-100 transition-colors`}>
+          <Icon size={24} />
+        </div>
+      </div>
+      {percentage && (
+        <div className={`mt-3 text-xs font-bold px-2 py-1 rounded-lg w-fit flex items-center gap-1 ${(percentage >= 0 && !reverseTrend) || (percentage < 0 && reverseTrend) ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"
+          }`}>
+          {percentage >= 0 ? "↑" : "↓"} {Math.abs(percentage)}% <span className="text-slate-400 font-normal ml-1">vs last week</span>
+        </div>
+      )}
+    </div>
+  );
 
   return (
-  <div className="w-full min-h-screen bg-gray-50 px-4 sm:px-6 lg:px-8 py-6">
+    <div className="w-full h-full animate-fadeIn pb-10">
+      {/* HEADER */}
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">Dashboard</h1>
+        <p className="text-slate-500 mt-1 font-medium">Welcome back! Here's your comprehensive CRM overview.</p>
+      </div>
 
-    {/* PAGE TITLE */}
-    <div className="mb-6">
-      <h1 className="text-2xl mt-4 sm:text-3xl lg:text-4xl font-bold text-gray-800">
-        Dashboard
-      </h1>
-      <p className="text-sm sm:text-base text-gray-500 mt-1">
-        Welcome back! Here's your CRM overview.
-      </p>
-    </div>
+      {/* STATS GRID */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <StatCard
+          title="Leads Today"
+          value={leadsToday}
+          percentage={growthPercentage}
+          icon={FiUsers}
+          color="blue"
+          onClick={() => openModal("/leads/data/today", setLeadsTodayData, setLeadsTodayModal)}
+        />
+        <StatCard
+          title="Converted"
+          value={convertedLeads}
+          percentage={convertedPercentage}
+          icon={FiTrendingUp}
+          color="indigo"
+          onClick={() => openModal("/leads/data/converted", setLeadsConvertedData, setLeadsConvertedModal)}
+        />
+        <StatCard
+          title="Lost"
+          value={lostLeads}
+          percentage={lostGrowth}
+          icon={FiAlertTriangle}
+          color="rose"
+          reverseTrend={true}
+          onClick={() => openModal("/leads/data/lost", setLeadsLostData, setLeadsLostModal)}
+        />
+        <StatCard
+          title="Pending Actions"
+          value={pendingLeads}
+          icon={FiClock}
+          color="amber"
+          onClick={() => openModal("/leads/data/today", setLeadsTodayData, setLeadsTodayModal)}
+        />
+      </div>
 
-    {/* ================= TOP STATS CARDS ================= */}
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-
-      {/* LEADS TODAY */}
-     
-      <div className="p-5 bg-white rounded-2xl shadow-md border border-gray-100 flex justify-between items-center">
-        <div>
-          <p className="text-gray-500 text-sm text-left">Leads Today</p>
-           <button onClick={handleLeadsToday} className="hover:cursor-pointer">
-          <h2 className="text-3xl font-bold text-gray-900 text-left">{leadsToday}</h2>
-          </button>
-          <p className={`text-xs mt-1 font-medium ${growthPercentage >= 0 ? "text-green-600" : "text-red-600"}`}>
-            {growthPercentage >= 0 ? "↑" : "↓"} {Math.abs(growthFormatted)}% vs last week
-          </p>
+      {/* CHARTS ROW 1 */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+        {/* TASK FORECAST */}
+        <div className="glass-card p-6 rounded-2xl border border-white/50 shadow-lg">
+          <div className="flex justify-between items-center mb-6">
+            <div>
+              <h2 className="text-lg font-bold text-slate-800">Task Overview</h2>
+              <p className="text-xs text-slate-500 font-medium">Distribution across stages</p>
+            </div>
+            <div className="p-2 bg-orange-50 text-orange-600 rounded-lg"><FiBarChart2 /></div>
+          </div>
+          <ResponsiveContainer width="100%" height={300}>
+            <BarChart data={barData} barCategoryGap="20%">
+              <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} dy={10} />
+              <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+              <Tooltip cursor={{ fill: '#f1f5f9' }} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)' }} />
+              <Bar dataKey="tasks" fill="#f59e0b" radius={[6, 6, 0, 0]} barSize={40}>
+                {barData.map((entry, index) => (
+                  <Cell key={`cell-${index}`} fill={COLORS[index]} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
         </div>
-        <div className="p-3 bg-blue-50 rounded-xl">
-          <FiUsers size={26} className="text-blue-600" />
+
+        {/* TASK STATUS PIE */}
+        <div className="glass-card p-6 rounded-2xl border border-white/50 shadow-lg flex flex-col">
+          <div className="flex justify-between items-center mb-6">
+            <div>
+              <h2 className="text-lg font-bold text-slate-800">Status Breakdown</h2>
+              <p className="text-xs text-slate-500 font-medium">Task completion metrics</p>
+            </div>
+            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg"><FiActivity /></div>
+          </div>
+          <div className="flex-1 flex items-center justify-center">
+            <ResponsiveContainer width="100%" height={250}>
+              <PieChart>
+                <Pie data={pieData} innerRadius={60} outerRadius={90} paddingAngle={5} dataKey="value">
+                  {pieData.map((entry, index) => <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} strokeWidth={0} />)}
+                </Pie>
+                <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)' }} />
+                <Legend verticalAlign="bottom" height={36} iconType="circle" />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
         </div>
       </div>
 
-      {/* CONVERTED */}
-      <div className="p-5 bg-white rounded-2xl shadow-md border border-gray-100 flex justify-between items-center">
-        <div>
-          <p className="text-gray-500 text-sm text-left">Converted</p>
-          <button onClick={handleConvertedLeads} className="hover:cursor-pointer">
-          <h2 className="text-3xl font-bold text-gray-900 text-left">{convertedLeads}</h2>
-      </button>
-          <p className={`text-xs mt-1 font-medium ${convertedPercentage >= 0 ? "text-green-600" : "text-red-600"}`}>
-            {convertedPercentage >= 0 ? "↑" : "↓"} {Math.abs(convertedFormatted)}% vs last week
-          </p>
+      {/* PERFORMANCE CHART */}
+      <div className="glass-card p-6 rounded-2xl border border-white/50 shadow-lg mb-8">
+        <div className="flex justify-between items-center mb-6">
+          <div>
+            <h2 className="text-lg font-bold text-slate-800">Monthly Performance</h2>
+            <p className="text-xs text-slate-500 font-medium">Task creation vs completion trends</p>
+          </div>
+          <div className="px-3 py-1 bg-blue-50 text-blue-600 text-xs font-bold rounded-full uppercase tracking-wider">Analytics</div>
         </div>
-        <div className="p-3 bg-purple-50 rounded-xl">
-          <FiTrendingUp size={26} className="text-purple-600" />
-        </div>
+
+        <ResponsiveContainer width="100%" height={320}>
+          <BarChart data={monthlyTaskData.map(d => ({ ...d, completionRate: d.created ? ((d.completed / d.created) * 100).toFixed(0) : 0 }))} barGap={8}>
+            <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} dy={10} />
+            <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+            <Tooltip cursor={{ fill: '#f1f5f9' }} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)' }} />
+            <Legend iconType="circle" wrapperStyle={{ paddingTop: '20px' }} />
+            <Bar dataKey="created" name="Created" fill="#cbd5e1" radius={[4, 4, 0, 0]} barSize={20} />
+            <Bar dataKey="completed" name="Completed" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={20} />
+            <Line type="monotone" dataKey="completionRate" name="Rate %" stroke="#f59e0b" strokeWidth={3} dot={{ r: 4, fill: '#f59e0b', strokeWidth: 0 }} />
+          </BarChart>
+        </ResponsiveContainer>
       </div>
 
-      {/* LOST */}
-      <div className="p-5 bg-white rounded-2xl shadow-md border border-gray-100 flex justify-between items-center">
-        <div>
-          <p className="text-gray-500 text-sm text-left">Lost</p>
-      <button onClick={handleLostLeads} className="hover:cursor-pointer">
-          <h2 className="text-3xl font-bold text-gray-900 text-left">{lostLeads}</h2>
-      </button>
-          <p className={`text-xs mt-1 font-medium ${lostGrowth >= 0 ? "text-red-600" : "text-green-600"}`}>
-            {lostGrowth >= 0 ? "↑" : "↓"} {Math.abs(lostGrowthFormatted)}% vs last week
-          </p>
+      {/* BOTTOM SECTION */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* RECENT LEADS TABLE */}
+        <div className="lg:col-span-2 glass-card p-6 rounded-2xl border border-white/50 shadow-lg">
+          <h2 className="text-lg font-bold text-slate-800 mb-6">Recent Leads</h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="text-xs font-bold text-slate-500 border-b border-slate-100">
+                  <th className="pb-3 pl-2">Name</th>
+                  <th className="pb-3 text-center">Status</th>
+                  <th className="pb-3 text-center">Priority</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {recentLeads.map((item) => (
+                  <tr key={item.id} className="hover:bg-slate-50/50 transition-colors">
+                    <td className="py-3 pl-2">
+                      <div className="font-bold text-slate-700">{item.name}</div>
+                      <div className="text-xs text-slate-400">{item.company}</div>
+                    </td>
+                    <td className="py-3 text-center">
+                      <span className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider
+                                 ${item.lead_status === 'CONVERTED' ? 'bg-emerald-100 text-emerald-700' :
+                          item.lead_status === 'LOST' ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700'}
+                              `}>{item.lead_status}</span>
+                    </td>
+                    <td className="py-3 text-center">
+                      <span className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider
+                                 ${item.priority === 'URGENT' ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-600'}
+                              `}>{item.priority}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
-        <div className="p-3 bg-red-50 rounded-xl">
-          <FiAlertTriangle size={26} className="text-red-600" />
-        </div>
-      </div>
 
-      {/* PENDING */}
-      <div className="p-7 bg-white rounded-2xl shadow-md border border-gray-100 flex justify-between items-center">
-        <div>
-          <p className="text-gray-500 text-sm text-left">Pending Follow-ups</p>
-      <button onClick={handleLeadsToday} className="hover:cursor-pointer">
-          <h2 className="text-3xl font-bold text-gray-900 text-left">{pendingLeads}</h2>
-      </button>
-        </div>
-        <div className="p-3 bg-yellow-50 rounded-xl">
-          <FiClock size={26} className="text-yellow-600" />
-        </div>
-      </div>
-    </div>
-
-    {/* ================= BOTTOM SECTION ================= */}
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-      {/* RECENT LEADS */}
-      <div className="lg:col-span-2 bg-white p-5 rounded-2xl shadow-lg border border-gray-100">
-        <h2 className="text-xl sm:text-2xl font-semibold text-gray-800 mb-4">
-          Recent Leads
-        </h2>
-
-        <div className="space-y-3">
-          {recentLeads.map((item) => (
-            <div
-              key={item.id}
-              className="p-4 bg-gray-50 rounded-xl border border-gray-200 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3"
-            >
+        {/* SUMMARY CARDS */}
+        <div className="space-y-4">
+          <div className="glass-card p-6 rounded-2xl border border-white/50 shadow-lg cursor-pointer hover:shadow-xl transition-all" onClick={() => window.location.href = '/admin/leads'}>
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-blue-50 text-blue-600 rounded-xl"><FiUsers size={24} /></div>
               <div>
-                <p className="font-semibold text-gray-800">{item.name}</p>
-                <p className="text-sm text-gray-500">{item.email}</p>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                <span className={`px-3 py-1 text-xs rounded-full font-medium
-                  ${
-                    item.lead_status === "CONVERTED"
-                      ? "bg-green-100 text-green-700"
-                      : item.lead_status === "LOST"
-                      ? "bg-red-100 text-red-700"
-                      : item.lead_status === "IN_PROGRESS"
-                      ? "bg-yellow-100 text-yellow-700"
-                      : "bg-blue-100 text-blue-700"
-                  }`}>
-                  {item.lead_status}
-                </span>
-
-                <span className={`px-3 py-1 text-xs rounded-full font-medium
-                  ${
-                    item.priority === "URGENT"
-                      ? "bg-red-200 text-red-800"
-                      : item.priority === "HIGH"
-                      ? "bg-red-100 text-red-700"
-                      : item.priority === "MEDIUM"
-                      ? "bg-yellow-100 text-yellow-700"
-                      : "bg-green-100 text-green-700"
-                  }`}>
-                  {item.priority}
-                </span>
+                <h3 className="text-2xl font-bold text-slate-800">{totalLeads}</h3>
+                <p className="text-slate-500 text-sm font-medium">Total Leads</p>
               </div>
             </div>
-          ))}
-        </div>
-      </div>
-
-      {/* SIDE STATS */}
-      <div className="space-y-4">
-        <div className="p-5 bg-white rounded-2xl shadow-lg border border-gray-100">
-          <Link to={'/admin/leads'}>
-          <h2 className="text-3xl font-bold text-blue-600">{totalLeads}</h2>
-          </Link>
-          <p className="text-gray-600 font-medium">Total Leads</p>
-        </div>
-
-        <div className="p-5 bg-white rounded-2xl shadow-lg border border-gray-100">
-          <Link to={'/admin/departments'}>
-          <h2 className="text-3xl font-bold text-purple-600">{totalDepartments}</h2>
-          </Link>
-          <p className="text-gray-600 font-medium">Departments</p>
-        </div>
-
-        <div className="p-5 bg-white rounded-2xl shadow-lg border border-gray-100">
-          <Link to={'/admin/designations'}>
-          <h2 className="text-3xl font-bold text-green-600">{totalDesignations}</h2>
-          </Link>
-          <p className="text-gray-600 font-medium">Designations</p>
-        </div>
-      </div>
-
-    </div>
-
-{
-  
-leadsTodayModal && (
-      <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50">
-<div className="
-  bg-white
-  rounded-2xl
-  shadow-xl
-  border border-gray-200
-  relative
-  w-[95vw] sm:w-[90vw] lg:w-[80vw] xl:w-[70vw]
-  max-h-[90vh]
-  flex flex-col
-">
-
-          {/* CLOSE */}
-          <button
-            className="absolute top-3 right-3 text-gray-600 text-lg hover:cursor-pointer"
-            onClick={()=>setLeadsTodayModal(false)}
-          >
-            ✖
-          </button>
-          {leadsTodayData.length === 0 ? (
-  <p className="text-center text-gray-500 py-6 w-180">
-    No leads today
-  </p>
-) : (
-<div className="hidden md:block overflow-x-auto overflow-y-auto max-h-[65vh]">
-  <table className="min-w-[900px] w-full text-sm">
-
-            <thead>
-              <tr>
-                <th className="border px-6 py-3 border-gray-200 whitespace-nowrap">
-ID</th>
-                <th className="border px-6 py-3 border-gray-200 whitespace-nowrap">
-Name</th>
-                <th className="border px-6 py-3 border-gray-200 whitespace-nowrap">
-Company</th>
-                <th className="border px-6 py-3 border-gray-200 whitespace-nowrap">
-Email</th>
-                <th className="border px-6 py-3 border-gray-200 whitespace-nowrap">
-Phone</th>
-                <th className="border px-6 py-3 border-gray-200 whitespace-nowrap">
-Assigned To</th>
-              </tr>
-              </thead>
-              <tbody>
-
-          {
-            leadsTodayData.map((item) => (
-          <tr key={item.id}>
-            <td className="border px-3 py-2 text-center border-gray-200 whitespace-nowrap">
-{item.id}</td>
-            <td className="border px-3 py-2 text-center border-gray-200 whitespace-nowrap">
-{item.name}</td>
-            <td className="border px-3 py-2 text-center border-gray-200 whitespace-nowrap">
-{item.company}</td>
-            <td className="border px-3 py-2 text-center border-gray-200 whitespace-nowrap">
-{item.email}</td>
-            <td className="border px-3 py-2 text-center border-gray-200 whitespace-nowrap">
-{item.phone}</td>
-            <td className="border px-3 py-2 text-center border-gray-200 whitespace-nowrap">
-{item.assigned_to}</td>
-          </tr>    
-              
-            ))
-          }
-          </tbody>
-          </table>
-          </div>)}
-
-          
-
+          </div>
+          <div className="glass-card p-6 rounded-2xl border border-white/50 shadow-lg cursor-pointer hover:shadow-xl transition-all" onClick={() => window.location.href = '/admin/departments'}>
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-indigo-50 text-indigo-600 rounded-xl"><FiBriefcase size={24} /></div>
               <div>
-
+                <h3 className="text-2xl font-bold text-slate-800">{totalDepartments}</h3>
+                <p className="text-slate-500 text-sm font-medium">Departments</p>
+              </div>
+            </div>
           </div>
-<div className="space-y-3 md:hidden overflow-y-auto max-h-[65vh]">
-  {leadsTodayData.map(item => (
-    <div key={item.id} className="border border-gray-200 rounded-xl p-4 shadow-md">
-      <p className="font-semibold">{item.name}</p>
-      <p className="text-sm text-gray-500">{item.company}</p>
-
-      <div className="mt-2 text-sm">
-        <p><b>Email:</b> {item.email}</p>
-        <p><b>Phone:</b> {item.phone}</p>
-        <p><b>Assigned:</b> {item.assigned_to || "—"}</p>
-      </div>
-    </div>
-  ))}
-</div>
-
+          <div className="glass-card p-6 rounded-2xl border border-white/50 shadow-lg cursor-pointer hover:shadow-xl transition-all" onClick={() => window.location.href = '/admin/designations'}>
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl"><FiCheckCircle size={24} /></div>
+              <div>
+                <h3 className="text-2xl font-bold text-slate-800">{totalDesignations}</h3>
+                <p className="text-slate-500 text-sm font-medium">Designations</p>
+              </div>
+            </div>
+          </div>
         </div>
-        
-        
-        
       </div>
-    )}
 
-    
-
-{leadsConvertedModal && (
-  <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50">
-
-    {/* MODAL */}
-    <div className="
-      bg-white
-      rounded-2xl
-      shadow-xl
-      border border-gray-200
-      relative
-      w-[95vw] sm:w-[90vw] lg:w-[80vw] xl:w-[70vw]
-      max-h-[90vh]
-      p-4 sm:p-6
-      flex flex-col
-    ">
-
-      {/* CLOSE */}
-      <button
-        className="absolute top-3 right-3 text-gray-600 text-lg"
-        onClick={() => setLeadsConvertedModal(false)}
-      >
-        ✖
-      </button>
-
-      {/* EMPTY STATE */}
-      {leadsConvertedData.length === 0 ? (
-        <p className="text-center text-gray-500 py-10">
-          No converted leads!
-        </p>
-      ) : (
-        <>
-          {/* DESKTOP TABLE */}
-          <div className="hidden md:block overflow-x-auto overflow-y-auto max-h-[65vh] rounded-lg border border-gray-200">
-            <table className="min-w-[900px] w-full text-sm">
-              <thead className="bg-gray-50">
-                <tr>
-                  {["ID","Name","Company","Email","Phone","Assigned To"].map(h => (
-                    <th
-                      key={h}
-                      className="border px-4 py-2 border-gray-200 whitespace-nowrap"
-                    >
-                      {h}
-                    </th>
+      {/* MODALS REUSED LOGIC */}
+      {(leadsTodayModal || leadsConvertedModal || leadsLostModal) && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-[100] animate-fadeIn">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[85vh] overflow-hidden m-4 animate-scaleUp">
+            <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+              <h3 className="font-bold text-lg text-slate-800">
+                {leadsTodayModal ? "Today's Leads" : leadsConvertedModal ? "Converted Leads" : "Lost Leads"}
+              </h3>
+              <button onClick={() => { setLeadsTodayModal(false); setLeadsConvertedModal(false); setLeadsLostModal(false); }} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-rose-100 hover:text-rose-600 transition-colors">✖</button>
+            </div>
+            <div className="p-0 overflow-y-auto max-h-[70vh]">
+              <table className="w-full text-left border-collapse">
+                <thead className="bg-slate-50 sticky top-0 z-10 shadow-sm text-xs font-bold text-slate-500 uppercase">
+                  <tr>
+                    <th className="p-4">Name</th>
+                    <th className="p-4">Company</th>
+                    <th className="p-4">Contact</th>
+                    <th className="p-4">Assigned To</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
+                  {(leadsTodayModal ? leadsTodayData : leadsConvertedModal ? leadsConvertedData : leadsLostData).map((lead, i) => (
+                    <tr key={i} className="hover:bg-slate-50/50">
+                      <td className="p-4 font-bold">{lead.name}</td>
+                      <td className="p-4">{lead.company}</td>
+                      <td className="p-4">
+                        <div className="text-xs">{lead.email}</div>
+                        <div className="text-xs text-slate-400">{lead.phone}</div>
+                      </td>
+                      <td className="p-4">{lead.assigned_to || <span className="text-slate-300 italic">Unassigned</span>}</td>
+                    </tr>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
-                {leadsConvertedData.map(item => (
-                  <tr key={item.id} className="hover:bg-gray-50">
-                    <td className="border px-3 py-2 text-center">{item.id}</td>
-                    <td className="border px-3 py-2">{item.name}</td>
-                    <td className="border px-3 py-2">{item.company}</td>
-                    <td className="border px-3 py-2">{item.email}</td>
-                    <td className="border px-3 py-2">{item.phone}</td>
-                    <td className="border px-3 py-2 text-center">
-                      {item.assigned_to || "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* MOBILE CARDS */}
-          <div className="md:hidden space-y-3 overflow-y-auto max-h-[65vh]">
-            {leadsConvertedData.map(item => (
-              <div
-                key={item.id}
-                className="border rounded-xl p-4 shadow-sm"
-              >
-                <p className="font-semibold text-gray-800">
-                  {item.name}
-                </p>
-                <p className="text-sm text-gray-500">
-                  {item.company}
-                </p>
-
-                <div className="mt-2 text-sm space-y-1">
-                  <p><b>Email:</b> {item.email}</p>
-                  <p><b>Phone:</b> {item.phone}</p>
-                  <p><b>Assigned:</b> {item.assigned_to || "—"}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
-  </div>
-)}
-
-{leadsLostModal && (
-  <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50">
-
-    {/* MODAL */}
-    <div
-      className="
-        bg-white
-        rounded-2xl
-        shadow-xl
-        border border-gray-200
-        relative
-        w-[95vw] sm:w-[90vw] lg:w-[80vw] xl:w-[70vw]
-        max-h-[90vh]
-        p-4 sm:p-6
-        flex flex-col
-      "
-    >
-      {/* CLOSE */}
-      <button
-        className="absolute top-3 right-3 text-gray-600 text-lg"
-        onClick={() => setLeadsLostModal(false)}
-      >
-        ✖
-      </button>
-
-      {/* EMPTY STATE */}
-      {leadsLostData.length === 0 ? (
-        <p className="text-center text-gray-500 py-10">
-          🎉 Congratulations! No leads lost yet.
-        </p>
-      ) : (
-        <>
-          {/* DESKTOP TABLE */}
-          <div className="hidden md:block overflow-x-auto overflow-y-auto max-h-[65vh] rounded-lg border border-gray-200">
-            <table className="min-w-[900px] w-full text-sm">
-              <thead className="bg-gray-50">
-                <tr>
-                  {["ID", "Name", "Company", "Email", "Phone", "Assigned To"].map(
-                    (h) => (
-                      <th
-                        key={h}
-                        className="border px-4 py-2 border-gray-200 whitespace-nowrap"
-                      >
-                        {h}
-                      </th>
-                    )
+                  {(leadsTodayModal ? leadsTodayData : leadsConvertedModal ? leadsConvertedData : leadsLostData).length === 0 && (
+                    <tr><td colSpan="4" className="p-8 text-center text-slate-400 italic">No data available</td></tr>
                   )}
-                </tr>
-              </thead>
-
-              <tbody>
-                {leadsLostData.map((item) => (
-                  <tr key={item.id} className="hover:bg-gray-50">
-                    <td className="border px-3 py-2 text-center">{item.id}</td>
-                    <td className="border px-3 py-2">{item.name}</td>
-                    <td className="border px-3 py-2">{item.company}</td>
-                    <td className="border px-3 py-2">{item.email}</td>
-                    <td className="border px-3 py-2">{item.phone}</td>
-                    <td className="border px-3 py-2 text-center">
-                      {item.assigned_to || "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                </tbody>
+              </table>
+            </div>
           </div>
-
-          {/* MOBILE CARDS */}
-          <div className="md:hidden space-y-3 overflow-y-auto max-h-[65vh]">
-            {leadsLostData.map((item) => (
-              <div
-                key={item.id}
-                className="border border-gray-200 rounded-xl p-4 shadow-md"
-              >
-                <p className="font-semibold text-gray-800">{item.name}</p>
-                <p className="text-sm text-gray-500">{item.company}</p>
-
-                <div className="mt-2 text-sm space-y-1">
-                  <p>
-                    <b>Email:</b> {item.email}
-                  </p>
-                  <p>
-                    <b>Phone:</b> {item.phone}
-                  </p>
-                  <p>
-                    <b>Assigned:</b> {item.assigned_to || "—"}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </>
+        </div>
       )}
     </div>
-  </div>
-)}
-
-
-
-    {followupModal && (
-      <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50">
-        <div className="bg-white p-6 rounded-2xl w-[420px] shadow-xl border border-gray-200 relative">
-
-          {/* CLOSE */}
-          <button
-            className="absolute top-3 right-3 text-gray-600 text-lg hover:cursor-pointer"
-            onClick={()=>setFollowupModal(false)}
-          >
-            ✖
-          </button>
-
-        </div>
-      </div>
-    )}
-
-  </div>
-);
-
-
+  );
 };
 
 export default Dashboard;
