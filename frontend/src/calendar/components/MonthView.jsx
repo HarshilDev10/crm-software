@@ -44,17 +44,17 @@ const MonthView = () => {
   return (
     <div className="w-full h-full animate-fadeIn max-w-[1400px] mx-auto px-2 sm:px-4">
       {/* HEADER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 px-1">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
         <div>
-          <div className="flex items-center gap-3 mb-1">
-            <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
+          <div className="flex items-center gap-3 mb-2">
+            <div className="p-2.5 bg-blue-50 text-blue-600 rounded-2xl shadow-sm border border-blue-100/50">
               <FiCalendar size={22} />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
-              Calendar Schedule
+            <h1 className="text-2xl sm:text-3xl font-black bg-gradient-to-r from-blue-700 to-indigo-600 bg-clip-text text-transparent tracking-tight">
+              Calendar
             </h1>
           </div>
-          <p className="text-slate-500 text-sm sm:text-base font-medium">Coordinate events and track schedules.</p>
+          <p className="text-slate-500 text-sm font-medium">Coordinate events and track schedules.</p>
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-white p-2 rounded-2xl shadow-sm border border-slate-100">

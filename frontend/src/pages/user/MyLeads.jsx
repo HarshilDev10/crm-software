@@ -136,6 +136,14 @@ const MyLeads = () => {
     setFollowModal(true);
   };
 
+  const handleFollowUpInputChange = (e) => {
+    const { name, value } = e.target;
+    setFollowUpForm((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
   const handleSaveFollowUp = async (e) => {
     e.preventDefault();
     try {
@@ -154,8 +162,9 @@ const MyLeads = () => {
       setFollowModal(false);
       fetchLeads();
     } catch (err) {
-      console.log(err);
-      toast.error("Failed to save follow up");
+      console.error(err);
+      const errorMessage = err.response?.data?.details || err.response?.data?.error || "Failed to save follow up";
+      toast.error(errorMessage);
     }
   };
 
@@ -260,9 +269,9 @@ const MyLeads = () => {
                   <p className="text-xs text-slate-400 font-medium">ID: {item.id} • {item.company || "No Company"}</p>
                 </div>
                 <span className={`px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${item.lead_status === 'CONVERTED' ? 'bg-emerald-100 text-emerald-700' :
-                    item.lead_status === 'LOST' ? 'bg-rose-100 text-rose-700' :
-                      item.lead_status === 'FOLLOW_UP' ? 'bg-blue-100 text-blue-700' :
-                        'bg-slate-100 text-slate-600'
+                  item.lead_status === 'LOST' ? 'bg-rose-100 text-rose-700' :
+                    item.lead_status === 'FOLLOW_UP' ? 'bg-blue-100 text-blue-700' :
+                      'bg-slate-100 text-slate-600'
                   }`}>
                   {item.lead_status}
                 </span>
@@ -272,7 +281,7 @@ const MyLeads = () => {
                 <div>
                   <label className="text-[10px] uppercase font-bold text-slate-400">Priority</label>
                   <div className={`text-xs font-bold ${item.priority === 'URGENT' ? 'text-rose-600' :
-                      item.priority === 'HIGH' ? 'text-amber-600' : 'text-slate-600'
+                    item.priority === 'HIGH' ? 'text-amber-600' : 'text-slate-600'
                     }`}>{item.priority}</div>
                 </div>
                 <div>
@@ -343,16 +352,16 @@ const MyLeads = () => {
                     </td>
                     <td className="p-4 text-center">
                       <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${item.lead_status === 'CONVERTED' ? 'bg-emerald-100 text-emerald-700' :
-                          item.lead_status === 'LOST' ? 'bg-rose-100 text-rose-700' :
-                            item.lead_status === 'FOLLOW_UP' ? 'bg-blue-100 text-blue-700' :
-                              'bg-slate-100 text-slate-600'
+                        item.lead_status === 'LOST' ? 'bg-rose-100 text-rose-700' :
+                          item.lead_status === 'FOLLOW_UP' ? 'bg-blue-100 text-blue-700' :
+                            'bg-slate-100 text-slate-600'
                         }`}>
                         {item.lead_status}
                       </span>
                     </td>
                     <td className="p-4 text-center">
                       <span className={`px-3 py-1 rounded-lg text-[10px] font-bold ${item.priority === 'URGENT' ? 'bg-rose-50 text-rose-600' :
-                          item.priority === 'HIGH' ? 'bg-amber-50 text-amber-600' : 'bg-slate-50 text-slate-500'
+                        item.priority === 'HIGH' ? 'bg-amber-50 text-amber-600' : 'bg-slate-50 text-slate-500'
                         }`}>
                         {item.priority}
                       </span>
@@ -507,7 +516,7 @@ const MyLeads = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Type</label>
-                  <select name="followup_type" value={followUpForm.followup_type} onChange={setFollowUpForm} className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none font-bold text-slate-600 text-sm" required>
+                  <select name="followup_type" value={followUpForm.followup_type} onChange={handleFollowUpInputChange} className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none font-bold text-slate-600 text-sm" required>
                     <option value="">Select...</option>
                     <option value="CALL">Phone Call</option>
                     <option value="MEETING">In-Person Meeting</option>
@@ -517,7 +526,7 @@ const MyLeads = () => {
                 </div>
                 <div>
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Target Status</label>
-                  <select name="lead_status" value={followUpForm.lead_status} onChange={setFollowUpForm} className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none font-bold text-slate-600 text-sm">
+                  <select name="lead_status" value={followUpForm.lead_status} onChange={handleFollowUpInputChange} className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none font-bold text-slate-600 text-sm">
                     <option value="FOLLOW_UP">Follow Up</option>
                     <option value="IN_PROGRESS">In Progress</option>
                     <option value="CONVERTED">Converted</option>
@@ -528,17 +537,17 @@ const MyLeads = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Current Date</label>
-                  <input type="date" name="followup_date" value={followUpForm.followup_date} onChange={setFollowUpForm} className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold text-slate-600" required />
+                  <input type="date" name="followup_date" value={followUpForm.followup_date} onChange={handleFollowUpInputChange} className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold text-slate-600" required />
                 </div>
                 <div>
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Next Follow Up</label>
-                  <input type="date" name="next_followup_date" value={followUpForm.next_followup_date} onChange={setFollowUpForm} className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold text-slate-600" />
+                  <input type="date" name="next_followup_date" value={followUpForm.next_followup_date} onChange={handleFollowUpInputChange} className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold text-slate-600" />
                 </div>
               </div>
 
               <div>
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Execution Notes</label>
-                <textarea name="notes" value={followUpForm.notes} onChange={setFollowUpForm} rows={3} className="w-full p-3 rounded-xl bg-slate-50 border border-slate-200 outline-none focus:ring-2 focus:ring-blue-100 text-sm font-medium text-slate-600 resize-none" placeholder="What happened during this contact?" required />
+                <textarea name="notes" value={followUpForm.notes} onChange={handleFollowUpInputChange} rows={3} className="w-full p-3 rounded-xl bg-slate-50 border border-slate-200 outline-none focus:ring-2 focus:ring-blue-100 text-sm font-medium text-slate-600 resize-none" placeholder="What happened during this contact?" required />
               </div>
 
               <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">

@@ -1,6 +1,8 @@
 
 
 // ================== LOAD ENV ==================
+const db = require("./db");
+
 require("dotenv").config({
   path: require("path").resolve(__dirname, ".env")
 });
@@ -48,21 +50,11 @@ app.use(
 
 
 
-  app.use(bodyParser.json());
+app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 app.use(cookieParser())
 
 //MY SQL CONNECTION
-
-const db = mysql.createPool({
-  connectionLimit: 10,
-  host: process.env.MYSQLHOST,
-  user: process.env.MYSQLUSER,
-  password: process.env.MYSQLPASSWORD,
-  database: process.env.MYSQLDATABASE,
-  port: Number(process.env.MYSQLPORT),
-});
-
 
 console.log("ENV CHECK:", {
   host: process.env.MYSQLHOST,
@@ -74,8 +66,8 @@ console.log("ENV CHECK:", {
 
 
 
-app.get("/api/test", (req,res)=>{
-  res.json({message:"Backend Working"});
+app.get("/api/test", (req, res) => {
+  res.json({ message: "Backend Working" });
 });
 
 
@@ -86,7 +78,9 @@ app.get("/monthly/stats", (req, res) => {
       MONTH(created_at) AS month_num,
       DATE_FORMAT(created_at, '%b %Y') AS month,
       COUNT(*) AS created,
-      SUM(CASE WHEN status = 'COMPLETED' THEN 1 ELSE 0 END) AS completed
+      SUM(CASE WHEN status = 'COMPLETED' THEN 1 ELSE 0 END) AS completed,
+      SUM(CASE WHEN status = 'IN_PROGRESS' THEN 1 ELSE 0 END) AS in_progress,
+      SUM(CASE WHEN status != 'COMPLETED' AND due_date < CURDATE() THEN 1 ELSE 0 END) AS overdue
     FROM tasks
     GROUP BY year, month_num, month
     ORDER BY year, month_num;
@@ -103,98 +97,98 @@ app.get("/monthly/stats", (req, res) => {
 
 
 //REGISTER USERS
-app.post("/register",async (req, res) => {
+app.post("/register", async (req, res) => {
   const saltRounds = 10;
 
   console.log("REQ BODY:", req.body);
-    const { name, email, password, department, designation, gender } = req.body;
+  const { name, email, password, department, designation, gender } = req.body;
 
 
   if (!name || !email || !password) {
     return res.status(400).json({ error: "Required fields missing" });
   }
-  
-  try{
-    const hashedPassword = await bcrypt.hash(password,saltRounds)
+
+  try {
+    const hashedPassword = await bcrypt.hash(password, saltRounds)
     const sql = `
     INSERT INTO users 
     (name, email, password, role, department, designation, gender)
     VALUES (?, ?, ?, 'user', ?, ?, ?)
     `;
-    
+
     db.query(
-    sql,
-    [name, email, hashedPassword, department, designation, gender],
-    (err, result) => {
-      if (err) {
-        console.log("MYSQL ERROR:", err);
-        return res.status(500).json({ error: 'Failed to register !' });
+      sql,
+      [name, email, hashedPassword, department, designation, gender],
+      (err, result) => {
+        if (err) {
+          console.log("MYSQL ERROR:", err);
+          return res.status(500).json({ error: 'Failed to register !' });
+        }
+        res.json({ success: 'Registered Successfully!' });
       }
-      res.json({ success: 'Registered Successfully!' });
-    }
-  );
-} catch(err){
-  console.log(err)
-  return res.status(400).json({error:'Internal Server Error!'})
-}
+    );
+  } catch (err) {
+    console.log(err)
+    return res.status(400).json({ error: 'Internal Server Error!' })
+  }
 });
 
 
 // LOGIN USERS
 app.post('/login', (req, res) => {
-    const { email, password } = req.body;
+  const { email, password } = req.body;
 
-    const sql = "SELECT * FROM users WHERE email = ?";
+  const sql = "SELECT * FROM users WHERE email = ?";
 
-    db.query(sql, [email], async (err, results) => {
-        if (err) {
-            console.log(err);
-            return res.status(500).json({ message: "Server error" });
-        }
+  db.query(sql, [email], async (err, results) => {
+    if (err) {
+      console.log(err);
+      return res.status(500).json({ message: "Server error" });
+    }
 
-        if (results.length === 0) {
-            return res.status(401).json({ message: "Invalid email or password" });
-        }
+    if (results.length === 0) {
+      return res.status(401).json({ message: "Invalid email or password" });
+    }
 
-        const user = results[0];
+    const user = results[0];
 
-        const isMatch = await bcrypt.compare(password,user.password)
-        
-
-        if(!isMatch){
-            return res.status(401).json({ message: "Invalid email or password" });
-
-        }
-
-        const token = jwt.sign(
-  {
-    id: user.id,
-    email: user.email,
-    role: user.role
-  },
-  secretkey,
-  { expiresIn: "1d" }
-);
-
-     res.cookie("token", token, {
-  httpOnly: true,
-  secure: true,        // ✅ MUST
-  sameSite: "none",    // ✅ MUST
-});
-
-app.set("trust proxy", 1);
+    const isMatch = await bcrypt.compare(password, user.password)
 
 
-        console.log(token)
+    if (!isMatch) {
+      return res.status(401).json({ message: "Invalid email or password" });
 
-        // Return exactly what frontend expects
-        res.json({
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            role: user.role   // VERY IMPORTANT
-        });
+    }
+
+    const token = jwt.sign(
+      {
+        id: user.id,
+        email: user.email,
+        role: user.role
+      },
+      secretkey,
+      { expiresIn: "1d" }
+    );
+
+    res.cookie("token", token, {
+      httpOnly: true,
+      secure: true,        // ✅ MUST
+      sameSite: "none",    // ✅ MUST
     });
+
+    app.set("trust proxy", 1);
+
+
+    console.log(token)
+
+    // Return exactly what frontend expects
+    res.json({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role   // VERY IMPORTANT
+    });
+  });
 });
 
 //AUTHENTICATION MIDDLEWARE (VERIFY JWT TOKEN)
@@ -243,7 +237,7 @@ app.post("/sms/send", verifyToken, async (req, res) => {
 
     db.query(
       sql,
-      [req.user.id, to, message, sms.sid, sms.status,lead_name],
+      [req.user.id, to, message, sms.sid, sms.status, lead_name],
       (err) => {
         if (err) console.error("SMS LOG ERROR:", err);
       }
@@ -258,16 +252,16 @@ app.post("/sms/send", verifyToken, async (req, res) => {
 });
 
 //SMS HISTORY
-app.get('/sms/history',verifyToken,async(req,res)=>{
+app.get('/sms/history', verifyToken, async (req, res) => {
 
   const userId = req.user.id;
 
   const sql = 'SELECT * FROM sms_logs where user_id = ? ORDER BY created_at DESC'
 
-  db.query(sql,[userId],(err,result)=>{
-    if(err){
+  db.query(sql, [userId], (err, result) => {
+    if (err) {
       console.log(err)
-      res.status(500).json({error:'Error fetching sms data!'})
+      res.status(500).json({ error: 'Error fetching sms data!' })
     }
     res.json(result)
   })
@@ -280,10 +274,10 @@ app.get('/sms/history',verifyToken,async(req,res)=>{
 //LOGOUT 
 app.post("/logout", (req, res) => {
   res.clearCookie("token", {
-  httpOnly: true,
-  secure: true,
-  sameSite: "none",
-});
+    httpOnly: true,
+    secure: true,
+    sameSite: "none",
+  });
 
 
   return res.status(200).json({ success: true });
@@ -308,31 +302,31 @@ const authorize = (role) => {
 
 
 //GET ALL USERS
-app.get('/users',verifyToken,(req,res) => {
-    const sql = "Select * from users";
+app.get('/users', verifyToken, (req, res) => {
+  const sql = "Select * from users";
 
-    db.query(sql,(err,result) => {
-        if(err){
-            console.log(err)
-            return res.status(500).json({error:'Error fetching users data!'})
-        }
-        res.json(result)
-    })
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.log(err)
+      return res.status(500).json({ error: 'Error fetching users data!' })
+    }
+    res.json(result)
+  })
 })
 
 //GET USER BY ID
-app.get('/users/:id',(req,res)=>{
-    const {id} = req.params;
+app.get('/users/:id', (req, res) => {
+  const { id } = req.params;
 
-    const sql = "SELECT * FROM users where id = ?"
+  const sql = "SELECT * FROM users where id = ?"
 
-    db.query(sql,[id],(err,result) => {
-        if(err){
-            console.log(err)
-            return res.status(500).json({error:'Error fetching user!'})
-        }
-        res.json(result)
-    })
+  db.query(sql, [id], (err, result) => {
+    if (err) {
+      console.log(err)
+      return res.status(500).json({ error: 'Error fetching user!' })
+    }
+    res.json(result)
+  })
 })
 
 // UPDATE USER
@@ -371,34 +365,34 @@ app.put("/users/:id", verifyToken, authorize("admin"), (req, res) => {
 
 
 //ADD USER
-app.post('/users/add',verifyToken,authorize('admin'),(req,res) => {
-    const sql = "INSERT INTO users (name,email,password,role,created_at,department,designation,gender) VALUES (?,?,?,'user',?,?,?,?);"
+app.post('/users/add', verifyToken, authorize('admin'), (req, res) => {
+  const sql = "INSERT INTO users (name,email,password,role,created_at,department,designation,gender) VALUES (?,?,?,'user',?,?,?,?);"
 
-    db.query(sql,(err,result)=>{
-        if(err){
-            console.log(err)
-            return res.status(500).json({error:'Error Adding user!'})
-        }
-        res.json(result)
-    })
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.log(err)
+      return res.status(500).json({ error: 'Error Adding user!' })
+    }
+    res.json(result)
+  })
 })
 
 //GET DEPARTMENT FOR USER
-app.get('/departments',(req,res) => {
-    const sql = "SELECT name,department_id from departments;";
+app.get('/departments', (req, res) => {
+  const sql = "SELECT name,department_id from departments;";
 
-    db.query(sql,(err,result) => {
-        if(err){
-            console.log(err)
-            return res.status(500).json({error:'Error fetching departments!'})
-        }
-        res.json(result)
-    })
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.log(err)
+      return res.status(500).json({ error: 'Error fetching departments!' })
+    }
+    res.json(result)
+  })
 })
 
 //GET DEP WISE DESIGNATION
 app.get("/designations/:id", (req, res) => {
-  const {id} = req.params;
+  const { id } = req.params;
   const sql = "SELECT id,name FROM designations WHERE department_id = ?";
   db.query(sql, [id], (err, result) => {
     if (err) return res.status(500).json({ error: "Failed to load designations" });
@@ -437,7 +431,7 @@ app.delete(
 //-------------------------
 
 //GET LEADS TODAY
-app.get("/leads/today", verifyToken,authorize('admin'),(req, res) => {
+app.get("/leads/today", verifyToken, authorize('admin'), (req, res) => {
   const today = new Date().toISOString().split("T")[0];
 
   const sql = "SELECT COUNT(*) AS total FROM leads WHERE DATE(created_at) = ?";
@@ -476,7 +470,7 @@ app.get(
 
 
 //GET CONVERTED LEADS 
-app.get("/leads/converted", verifyToken,authorize('admin'),(req, res) => {
+app.get("/leads/converted", verifyToken, authorize('admin'), (req, res) => {
 
   const sql = "SELECT COUNT(*) AS total FROM leads WHERE lead_status = 'CONVERTED'";
 
@@ -511,7 +505,7 @@ app.get(
 );
 
 //GET LOST LEADS
-app.get("/leads/lost",verifyToken,authorize('admin'), (req, res) => {
+app.get("/leads/lost", verifyToken, authorize('admin'), (req, res) => {
 
   const sql = "SELECT COUNT(*) AS total FROM leads WHERE lead_status = 'LOST'";
 
@@ -546,7 +540,7 @@ app.get(
 );
 
 //GET PENDING LEADS
-app.get("/leads/pending", verifyToken,authorize('admin'),(req, res) => {
+app.get("/leads/pending", verifyToken, authorize('admin'), (req, res) => {
 
   const sql = "SELECT COUNT(*) AS total FROM leads WHERE lead_status IN ('IN_PROGRESS','FOLLOW_UP','NEW')";
 
@@ -560,7 +554,7 @@ app.get("/leads/pending", verifyToken,authorize('admin'),(req, res) => {
 });
 
 //GET TOTAL LEADS
-app.get("/leads/total",verifyToken,authorize('admin'), (req, res) => {
+app.get("/leads/total", verifyToken, authorize('admin'), (req, res) => {
 
   const sql = "SELECT COUNT(*) AS total FROM leads";
 
@@ -574,7 +568,7 @@ app.get("/leads/total",verifyToken,authorize('admin'), (req, res) => {
 });
 
 //GET TOTAL DEPARTMENTS
-app.get("/departments/total", verifyToken,authorize('admin'),(req, res) => {
+app.get("/departments/total", verifyToken, authorize('admin'), (req, res) => {
 
   const sql = "SELECT COUNT(*) AS total FROM departments";
 
@@ -589,7 +583,7 @@ app.get("/departments/total", verifyToken,authorize('admin'),(req, res) => {
 
 //GET TOTAL DESIGNATIONS
 
-app.get("/designations/sumup/total", verifyToken,authorize('admin'),(req, res) => {
+app.get("/designations/sumup/total", verifyToken, authorize('admin'), (req, res) => {
 
   const sql = "SELECT COUNT(*) AS total FROM designations";
 
@@ -603,79 +597,79 @@ app.get("/designations/sumup/total", verifyToken,authorize('admin'),(req, res) =
 });
 
 //GET RECENT LEADS DATA
-app.get("/leads/recent",verifyToken,authorize('admin'),(req,res) => {
+app.get("/leads/recent", verifyToken, authorize('admin'), (req, res) => {
 
-    const sql = 'SELECT * FROM leads ORDER BY id DESC LIMIT 3'
+  const sql = 'SELECT * FROM leads ORDER BY id DESC LIMIT 3'
 
-    db.query(sql,(err,result) => {
-        if(err){
-            console.log(err)
-            return res.status(500).json({error:'Failed to load recent leads!'})
-        }
-        res.json(result)
-    })
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.log(err)
+      return res.status(500).json({ error: 'Failed to load recent leads!' })
+    }
+    res.json(result)
+  })
 })
 
 //GET LEADS INCREASE PERCENTAGE 
-app.get('/leads/percentage', verifyToken,authorize('admin'),(req, res) => {
-    const today = new Date();
-    const lastWeek = new Date(today);
-    lastWeek.setDate(today.getDate() - 7);
+app.get('/leads/percentage', verifyToken, authorize('admin'), (req, res) => {
+  const today = new Date();
+  const lastWeek = new Date(today);
+  lastWeek.setDate(today.getDate() - 7);
 
-    const formattedDate = lastWeek.toISOString().split("T")[0];
+  const formattedDate = lastWeek.toISOString().split("T")[0];
 
-    const sql = "SELECT COUNT(*) AS total FROM leads WHERE DATE(created_at) = ?";
+  const sql = "SELECT COUNT(*) AS total FROM leads WHERE DATE(created_at) = ?";
 
-    db.query(sql, [formattedDate], (err, result) => {
-        if (err) {
-            console.log("Error:", err);
-            return res.status(500).json({ error: "Failed to fetch last week leads!" });
-        }
-        res.json({ total: result[0].total });
-    });
+  db.query(sql, [formattedDate], (err, result) => {
+    if (err) {
+      console.log("Error:", err);
+      return res.status(500).json({ error: "Failed to fetch last week leads!" });
+    }
+    res.json({ total: result[0].total });
+  });
 });
 
 //GET CONVERTED LEADS PERCENTAGE
-app.get("/leads/converted_percentage",verifyToken,authorize('admin'), (req, res) => {
-    const today = new Date();
-    const lastWeek = new Date(today);
-    lastWeek.setDate(today.getDate() - 7);
+app.get("/leads/converted_percentage", verifyToken, authorize('admin'), (req, res) => {
+  const today = new Date();
+  const lastWeek = new Date(today);
+  lastWeek.setDate(today.getDate() - 7);
 
-    const formattedDate = lastWeek.toISOString().split("T")[0];
+  const formattedDate = lastWeek.toISOString().split("T")[0];
 
-    const sql = "SELECT COUNT(*) AS total FROM leads WHERE lead_status = 'CONVERTED' AND DATE(created_at) = ?";
+  const sql = "SELECT COUNT(*) AS total FROM leads WHERE lead_status = 'CONVERTED' AND DATE(created_at) = ?";
 
-    db.query(sql, [formattedDate], (err, result) => {
-        if (err) {
-            console.log("Error:", err);
-            return res.status(500).json({ error: "Failed to fetch converted last week" });
-        }
-        res.json({ total: result[0].total });
-    });
+  db.query(sql, [formattedDate], (err, result) => {
+    if (err) {
+      console.log("Error:", err);
+      return res.status(500).json({ error: "Failed to fetch converted last week" });
+    }
+    res.json({ total: result[0].total });
+  });
 });
 
 //GET LOST LEADS PERCENTAGE
-app.get("/leads/lost_percentage", verifyToken,authorize('admin'),(req, res) => {
-    const today = new Date();
-    const lastWeek = new Date(today);
-    lastWeek.setDate(today.getDate() - 7);
+app.get("/leads/lost_percentage", verifyToken, authorize('admin'), (req, res) => {
+  const today = new Date();
+  const lastWeek = new Date(today);
+  lastWeek.setDate(today.getDate() - 7);
 
-    const formatted = lastWeek.toISOString().split("T")[0];
+  const formatted = lastWeek.toISOString().split("T")[0];
 
-    const sql = `
+  const sql = `
         SELECT COUNT(*) AS total 
         FROM leads 
         WHERE lead_status = 'LOST'
         AND DATE(created_at) = ?
     `;
 
-    db.query(sql, [formatted], (err, result) => {
-        if (err) {
-            console.log("Error:", err);
-            return res.status(500).json({ error: "Failed to fetch lost leads last week" });
-        }
-        res.json({ total: result[0].total });
-    });
+  db.query(sql, [formatted], (err, result) => {
+    if (err) {
+      console.log("Error:", err);
+      return res.status(500).json({ error: "Failed to fetch lost leads last week" });
+    }
+    res.json({ total: result[0].total });
+  });
 });
 
 
@@ -698,51 +692,51 @@ app.get("/leads/lost_percentage", verifyToken,authorize('admin'),(req, res) => {
 //------------------------
 
 //GET ALL CONTACTS
-app.get('/admin/contacts',verifyToken,authorize('admin'),(req,res) => {
-    const sql = "SELECT * FROM contacts ORDER BY created_at DESC";
+app.get('/admin/contacts', verifyToken, authorize('admin'), (req, res) => {
+  const sql = "SELECT * FROM contacts ORDER BY created_at DESC";
 
-    db.query(sql,(err,data) => {
-        if (err) {
-            console.log(err);
-            return res.status(500).json({error:'Database Error!'})
-        }
-        res.json(data);
-    })
+  db.query(sql, (err, data) => {
+    if (err) {
+      console.log(err);
+      return res.status(500).json({ error: 'Database Error!' })
+    }
+    res.json(data);
+  })
 })
 
 //ADD NEW CONTACT
-app.post('/admin/contacts',verifyToken,authorize('admin'),(req,res) => {
-    const { name,email,phone,company,status} = req.body;
+app.post('/admin/contacts', verifyToken, authorize('admin'), (req, res) => {
+  const { name, email, phone, company, status } = req.body;
 
-    const sql = "INSERT INTO contacts (name,email,phone,company,status) Values (?,?,?,?,?)";
+  const sql = "INSERT INTO contacts (name,email,phone,company,status) Values (?,?,?,?,?)";
 
-    db.query(sql,[name, email, phone, company, status], (err, result) => {
-        if(err){
-            console.log(err);
-            return res.status(500).json({error: "Database Error!"})
-        }
-        res.json({
-            id: result.insertId,
-            name,
-            email,
-            phone,
-            company,
-            status,
-        })
+  db.query(sql, [name, email, phone, company, status], (err, result) => {
+    if (err) {
+      console.log(err);
+      return res.status(500).json({ error: "Database Error!" })
+    }
+    res.json({
+      id: result.insertId,
+      name,
+      email,
+      phone,
+      company,
+      status,
     })
+  })
 })
 
 //DELETE A CONTACT
-app.delete('/admin/contacts/:id',verifyToken,authorize('admin'),(req,res) => {
-    const sql = "DELETE FROM contacts WHERE id = ?"
+app.delete('/admin/contacts/:id', verifyToken, authorize('admin'), (req, res) => {
+  const sql = "DELETE FROM contacts WHERE id = ?"
 
-    db.query(sql,[id],(err,result) =>{
-        if(err){
-            console.log('Delete Error :',err)
-            return res.status(500).json({error:'Failed to delete!'})
-        }
-        res.json({message:'Contact Deleted Successfully!'})
-    })
+  db.query(sql, [id], (err, result) => {
+    if (err) {
+      console.log('Delete Error :', err)
+      return res.status(500).json({ error: 'Failed to delete!' })
+    }
+    res.json({ message: 'Contact Deleted Successfully!' })
+  })
 })
 
 //-------------------------
@@ -778,63 +772,63 @@ app.get("/admins/departments", verifyToken, (req, res) => {
 
 
 //ADD NEW DEPARTMENT
-app.post("/admins/departments",verifyToken,authorize('admin'),(req,res) => {
-    const {name,description,status} = req.body;
+app.post("/admins/departments", verifyToken, authorize('admin'), (req, res) => {
+  const { name, description, status } = req.body;
 
-    const sql = "INSERT into departments (name,description,status) Values (?,?,?)";
+  const sql = "INSERT into departments (name,description,status) Values (?,?,?)";
 
-    db.query(sql,[name,description,status],(err,result) => {
-        if(err){
-            console.log(err)
-            return res.status(500).json({error:'Failed to add department!'})
-        }
-        res.json({
-            name,
-            description,
-            status
-        })
+  db.query(sql, [name, description, status], (err, result) => {
+    if (err) {
+      console.log(err)
+      return res.status(500).json({ error: 'Failed to add department!' })
+    }
+    res.json({
+      name,
+      description,
+      status
     })
+  })
 
 })
 
 //EDIT DEPARTMENT
-app.put("/admins/departments/:id",verifyToken,authorize('admin'), (req, res) => {
-    const { id } = req.params;
-    const { name, description, status } = req.body;
+app.put("/admins/departments/:id", verifyToken, authorize('admin'), (req, res) => {
+  const { id } = req.params;
+  const { name, description, status } = req.body;
 
-    const sql = `UPDATE departments 
+  const sql = `UPDATE departments 
                  SET name = ?, description = ?, status = ?
                  WHERE department_id = ?`;
 
-    db.query(sql, [name, description, status, id], (err, result) => {
-        if (err) {
-            console.log("Error updating department:", err);
-            return res.status(500).json({ error: "Failed to update department!" });
-        }
+  db.query(sql, [name, description, status, id], (err, result) => {
+    if (err) {
+      console.log("Error updating department:", err);
+      return res.status(500).json({ error: "Failed to update department!" });
+    }
 
-        res.json({
-            message: "Department Updated Successfully!",
-            id,
-            name,
-            description,
-            status
-        });
+    res.json({
+      message: "Department Updated Successfully!",
+      id,
+      name,
+      description,
+      status
     });
+  });
 });
 
 //DELETE DEPARTMENT
-app.delete('/admins/departments/:id',verifyToken,authorize('admin'),(req,res) => {
-    const {id} = req.params;
+app.delete('/admins/departments/:id', verifyToken, authorize('admin'), (req, res) => {
+  const { id } = req.params;
 
-    const sql = "DELETE FROM departments where department_id=?"
+  const sql = "DELETE FROM departments where department_id=?"
 
-    db.query(sql, [id], (err,result) => {
-        if(err){
-            console.log("Error Deleting Department",err)
-            return res.status(500).json({message:'Failed to Delete department!'})
-        }
-        res.json({message:"Department Deleted Successfully!"})
-    })
+  db.query(sql, [id], (err, result) => {
+    if (err) {
+      console.log("Error Deleting Department", err)
+      return res.status(500).json({ message: 'Failed to Delete department!' })
+    }
+    res.json({ message: "Department Deleted Successfully!" })
+  })
 })
 
 //-----------------------
@@ -842,8 +836,8 @@ app.delete('/admins/departments/:id',verifyToken,authorize('admin'),(req,res) =>
 //-----------------------
 
 //GET ALL DESIGNATIONS
-app.get("/admins/designations", verifyToken,authorize('admin'),(req, res) => {
-    const sql = `SELECT 
+app.get("/admins/designations", verifyToken, authorize('admin'), (req, res) => {
+  const sql = `SELECT 
     d.id,
     d.name,
     d.department_id,
@@ -857,73 +851,73 @@ app.get("/admins/designations", verifyToken,authorize('admin'),(req, res) => {
     GROUP BY d.id
     ORDER BY d.id ASC`;
 
-    db.query(sql, (err, result) => {
-        if (err) {
-            console.error("Error loading designations:", err);
-            return res.status(500).json({ error: "Failed to load designations!" });
-        }
-        res.status(200).json(result);
-    });
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.error("Error loading designations:", err);
+      return res.status(500).json({ error: "Failed to load designations!" });
+    }
+    res.status(200).json(result);
+  });
 });
 
 //ADD NEW DESIGNATION
-app.post("/admins/designations",verifyToken,authorize('admin'),(req,res) => {
-    const {name,department_id,status} = req.body;
+app.post("/admins/designations", verifyToken, authorize('admin'), (req, res) => {
+  const { name, department_id, status } = req.body;
 
-    const sql = "INSERT into designations (name,department_id,status) Values (?,?,?)";
+  const sql = "INSERT into designations (name,department_id,status) Values (?,?,?)";
 
-    db.query(sql,[name,department_id,status],(err,result) => {
-        if(err){
-            console.log(err)
-            return res.status(500).json({error:'Failed to add designations!'})
-        }
-        res.json({
-            name,
-            department_id,
-            status
-        })
+  db.query(sql, [name, department_id, status], (err, result) => {
+    if (err) {
+      console.log(err)
+      return res.status(500).json({ error: 'Failed to add designations!' })
+    }
+    res.json({
+      name,
+      department_id,
+      status
     })
+  })
 
 })
 
 //EDIT DEPARTMENT
-app.put("/admins/designations/:id",verifyToken,authorize('admin'), (req, res) => {
-    const { id } = req.params;
-    const { name, department_id, status } = req.body;
+app.put("/admins/designations/:id", verifyToken, authorize('admin'), (req, res) => {
+  const { id } = req.params;
+  const { name, department_id, status } = req.body;
 
-    const sql = `UPDATE designations 
+  const sql = `UPDATE designations 
                  SET name = ?, department_id = ?, status = ?
                  WHERE id = ?`;
 
-    db.query(sql, [name, department_id, status, id], (err, result) => {
-        if (err) {
-            console.log("Error updating designations:", err);
-            return res.status(500).json({ error: "Failed to update designations!" });
-        }
+  db.query(sql, [name, department_id, status, id], (err, result) => {
+    if (err) {
+      console.log("Error updating designations:", err);
+      return res.status(500).json({ error: "Failed to update designations!" });
+    }
 
-        res.json({
-            message: "Designation Updated Successfully!",
-            id,
-            name,
-            department_id,
-            status
-        });
+    res.json({
+      message: "Designation Updated Successfully!",
+      id,
+      name,
+      department_id,
+      status
     });
+  });
 });
 
 //DELETE DEPARTMENT
-app.delete('/admins/designations/:id',verifyToken,authorize('admin'),(req,res) => {
-    const {id} = req.params;
+app.delete('/admins/designations/:id', verifyToken, authorize('admin'), (req, res) => {
+  const { id } = req.params;
 
-    const sql = "DELETE FROM designations where id=?"
+  const sql = "DELETE FROM designations where id=?"
 
-    db.query(sql, [id], (err,result) => {
-        if(err){
-            console.log("Error Deleting Designation",err)
-            return res.status(500).json({message:'Failed to Delete designation!'})
-        }
-        res.json({message:"Designation Deleted Successfully!"})
-    })
+  db.query(sql, [id], (err, result) => {
+    if (err) {
+      console.log("Error Deleting Designation", err)
+      return res.status(500).json({ message: 'Failed to Delete designation!' })
+    }
+    res.json({ message: "Designation Deleted Successfully!" })
+  })
 })
 
 //-----------------------------
@@ -932,7 +926,7 @@ app.delete('/admins/designations/:id',verifyToken,authorize('admin'),(req,res) =
 
 
 //GET ALL LEADS
-app.get('/leads',verifyToken, (req, res) => {
+app.get('/leads', verifyToken, (req, res) => {
   const sql = `
     SELECT 
       l.*, 
@@ -954,76 +948,76 @@ app.get('/leads',verifyToken, (req, res) => {
 
 
 //ADD NEW LEAD
-app.post('/leads',verifyToken,authorize('admin'),(req,res) => {
-    const {name,company,email,phone,lead_source,lead_status,priority,description} = req.body;
+app.post('/leads', verifyToken, authorize('admin'), (req, res) => {
+  const { name, company, email, phone, lead_source, lead_status, priority, description } = req.body;
 
-    const sql = 'INSERT into leads (name,company,email,phone,lead_source,lead_status,priority,description) VALUES (?,?,?,?,?,?,?,?)';
+  const sql = 'INSERT into leads (name,company,email,phone,lead_source,lead_status,priority,description) VALUES (?,?,?,?,?,?,?,?)';
 
-    db.query(sql, [name,company,email,phone,lead_source,lead_status,priority,description],(err,result) => {
-        if(err){
-            console.log('Error Adding Lead :',err)
-            return res.status(500).json({error:'Error Adding Leads!'})
-        }
-        res.json({
-            name,
-            company,
-            email,
-            phone,
-            lead_source,
-            lead_status,
-            priority,
-            description,
-        })
+  db.query(sql, [name, company, email, phone, lead_source, lead_status, priority, description], (err, result) => {
+    if (err) {
+      console.log('Error Adding Lead :', err)
+      return res.status(500).json({ error: 'Error Adding Leads!' })
+    }
+    res.json({
+      name,
+      company,
+      email,
+      phone,
+      lead_source,
+      lead_status,
+      priority,
+      description,
     })
+  })
 
 })
 
 //EDIT LEADS
-app.put('/leads/:id',verifyToken,authorize('admin'),(req,res) => {
-    const {id} = req.params
-    const {name,company,email,phone,lead_source,lead_status,priority,description,assigned_to} = req.body;
+app.put('/leads/:id', verifyToken, authorize('admin'), (req, res) => {
+  const { id } = req.params
+  const { name, company, email, phone, lead_source, lead_status, priority, description, assigned_to } = req.body;
 
-    const sql = 'UPDATE leads SET name = ? , company = ? , email =? , phone = ?, lead_source = ? , lead_status = ?, priority = ? , description = ? , assigned_to = ? WHERE id = ?'
+  const sql = 'UPDATE leads SET name = ? , company = ? , email =? , phone = ?, lead_source = ? , lead_status = ?, priority = ? , description = ? , assigned_to = ? WHERE id = ?'
 
-    db.query(sql,[name,company,email,phone,lead_source,lead_status,priority,description,assigned_to], (err,result) => {
-        if(err){
-            console.log('Error updating leads :',err)
-            return res.status(500).json({error:'Error Updating Leads!'})
-        }
-        res.json({
-            message:'Lead Updated Successfully!',
-            name,
-            company,
-            email,
-            phone,
-            lead_source,
-            lead_status,
-            priority,
-            description,
-            assigned_to
-        })
+  db.query(sql, [name, company, email, phone, lead_source, lead_status, priority, description, assigned_to, id], (err, result) => {
+    if (err) {
+      console.log('Error updating leads :', err)
+      return res.status(500).json({ error: 'Error Updating Leads!' })
+    }
+    res.json({
+      message: 'Lead Updated Successfully!',
+      name,
+      company,
+      email,
+      phone,
+      lead_source,
+      lead_status,
+      priority,
+      description,
+      assigned_to
     })
+  })
 })
 
 //DELETE A LEAD
-app.delete('/leads/:id',verifyToken,authorize('admin'),(req,res) => {
-    const {id} = req.params;
+app.delete('/leads/:id', verifyToken, authorize('admin'), (req, res) => {
+  const { id } = req.params;
 
-    const sql = 'DELETE FROM leads WHERE id = ?';
+  const sql = 'DELETE FROM leads WHERE id = ?';
 
-    db.query(sql,[id],(err,result) => {
-        if(err){
-            console.log('Delete Error : ',err)
-            return res.status(500).json({error:'Error Deleting Lead!'})
-        }
-        res.json({
-            message:'Lead Deleted Successfully!'
-        })
+  db.query(sql, [id], (err, result) => {
+    if (err) {
+      console.log('Delete Error : ', err)
+      return res.status(500).json({ error: 'Error Deleting Lead!' })
+    }
+    res.json({
+      message: 'Lead Deleted Successfully!'
     })
+  })
 })
 
 //DELETE MULTIPLE LEADS
-app.post("/leads/delete_many",verifyToken,authorize('admin'), (req, res) => {
+app.post("/leads/delete_many", verifyToken, authorize('admin'), (req, res) => {
   const { ids } = req.body; // array of IDs
 
   if (!ids || ids.length === 0) {
@@ -1042,20 +1036,20 @@ app.post("/leads/delete_many",verifyToken,authorize('admin'), (req, res) => {
 });
 
 //UPDATE ASSIGNED_TO LEADS
-app.put("/leads/assign/:id",verifyToken,authorize('admin'),(req,res) => {
-    const {id} = req.params;
+app.put("/leads/assign/:id", verifyToken, authorize('admin'), (req, res) => {
+  const { id } = req.params;
 
-    const {assigned_to} = req.body;
+  const { assigned_to } = req.body;
 
-    const sql = 'UPDATE leads SET assigned_to = ? WHERE id = ?'
+  const sql = 'UPDATE leads SET assigned_to = ? WHERE id = ?'
 
-    db.query(sql,[assigned_to,id],(err,result) => {
-        if(err){
-            console.log('Error returning user!',err)
-            return res.status(500).json({error:'Error assigning user!'})
-        }
-        res.json({message:'User Assigned Successfully!'});
-    })
+  db.query(sql, [assigned_to, id], (err, result) => {
+    if (err) {
+      console.log('Error returning user!', err)
+      return res.status(500).json({ error: 'Error assigning user!' })
+    }
+    res.json({ message: 'User Assigned Successfully!' });
+  })
 })
 
 // ---------------------
@@ -1074,42 +1068,42 @@ app.post("/leads/followups", verifyToken, (req, res) => {
     lead_status,
   } = req.body;
 
-  const sql = `
-    CALL sp_create_followup(?,?,?,?,?,?,?,?,?)
-  `;
+  // ✅ SANITIZE INPUTS: Convert undefined or empty strings to null for the database
+  const values = [
+    lead_id || null,
+    lead_name || null,
+    company || null,
+    followup_type || null,
+    assigned_to || null,
+    followup_date || null,
+    next_followup_date || null, // If empty string, convert to null for DATE/DATETIME columns
+    notes || null,
+    lead_status || null
+  ].map(val => (val === "" ? null : val));
 
-  db.query(
-    sql,
-    [
-      lead_id,
-      lead_name,
-      company,
-      followup_type,
-      assigned_to,
-      followup_date,
-      next_followup_date,
-      notes,
-      lead_status
-    ],
-    (err) => {
-      if (err) {
-        console.log(err);
-        return res.status(500).json({ error: err.message });
-      }
-      res.json({ success: true });
+  const sql = `CALL sp_create_followup(?,?,?,?,?,?,?,?,?)`;
+
+  db.query(sql, values, (err) => {
+    if (err) {
+      console.error("❌ FOLLOW-UP ERROR:", err);
+      return res.status(500).json({
+        error: "Database error saving follow-up",
+        details: err.message
+      });
     }
-  );
+    res.json({ success: true });
+  });
 });
 
 
 //GET ALL FOLLOWUPS
-app.get('/admin/followups',(req,res)=>{
+app.get('/admin/followups', (req, res) => {
   const sql = "SELECT followups.*,users.name As assigned_user_name FROM followups LEFT JOIN users ON followups.assigned_to = users.id "
 
-  db.query(sql,(err,result)=>{
-    if(err){
+  db.query(sql, (err, result) => {
+    if (err) {
       console.log(err)
-      return res.status(500).json({error:'Error fetching data!'})
+      return res.status(500).json({ error: 'Error fetching data!' })
     }
     res.json(result)
   })
@@ -1174,20 +1168,20 @@ app.post(
               }
 
               // 4️⃣ OPTIONAL: notify assigned user immediately
-             db.query(
-  `
+              db.query(
+                `
   INSERT INTO notifications
   (user_id, title, message, status, reference_type, reference_id)
   VALUES (?, ?, ?, 'UNREAD', ?, ?)
   `,
-  [
-    assigned_to,                 // WHO gets notification
-    "Follow-up Request",          // TITLE
-    message,                      // MESSAGE
-    "FOLLOWUP",                   // reference_type
-    followup_id                  // reference_id
-  ]
-);
+                [
+                  assigned_to,                 // WHO gets notification
+                  "Follow-up Request",          // TITLE
+                  message,                      // MESSAGE
+                  "FOLLOWUP",                   // reference_type
+                  followup_id                  // reference_id
+                ]
+              );
 
 
               res.json({ success: true });
@@ -1207,100 +1201,100 @@ app.post(
 //----------------------
 
 //GET TOTAL TASKS
-app.get('/tasks/total',verifyToken,authorize('admin'),(req,res) => {
-    
-    const sql = "SELECT COUNT(*) AS total FROM tasks";
+app.get('/tasks/total', verifyToken, authorize('admin'), (req, res) => {
 
-    db.query(sql,(err,result) => {
-        if(err){
-            console.log(err)
-            return res.status(500).json({error: 'Error fetching total tasks!'})
-        }
-        res.json({ total: result[0].total})
-    })
+  const sql = "SELECT COUNT(*) AS total FROM tasks";
+
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.log(err)
+      return res.status(500).json({ error: 'Error fetching total tasks!' })
+    }
+    res.json({ total: result[0].total })
+  })
 })
 
 //GET COMPLETED TASKS
-app.get('/tasks/completed',verifyToken,authorize('admin'),(req,res) => {
-    const sql = "SELECT COUNT(*) As completed FROM tasks WHERE status = 'COMPLETED';"
+app.get('/tasks/completed', verifyToken, authorize('admin'), (req, res) => {
+  const sql = "SELECT COUNT(*) As completed FROM tasks WHERE status = 'COMPLETED';"
 
-    db.query(sql,(err,result) => {
-        if(err){
-            console.log(err)
-            return res.status(500).json({error: 'Error fetching completed tasks!'})
-        }
-        res.json({ completed: result[0].completed})
-    })
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.log(err)
+      return res.status(500).json({ error: 'Error fetching completed tasks!' })
+    }
+    res.json({ completed: result[0].completed })
+  })
 })
 
 //GET IN_PROGRESS TASKS
-app.get('/tasks/in_progress',verifyToken,authorize('admin'),(req,res) => {
-    const sql = "SELECT COUNT(*) As in_progress FROM tasks WHERE status = 'IN_PROGRESS';"
+app.get('/tasks/in_progress', verifyToken, authorize('admin'), (req, res) => {
+  const sql = "SELECT COUNT(*) As in_progress FROM tasks WHERE status = 'IN_PROGRESS';"
 
-    db.query(sql,(err,result) => {
-        if(err){
-            console.log(err)
-            return res.status(500).json({error: 'Error fetching completed tasks!'})
-        }
-        res.json({ in_progress: result[0].in_progress})
-    })
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.log(err)
+      return res.status(500).json({ error: 'Error fetching completed tasks!' })
+    }
+    res.json({ in_progress: result[0].in_progress })
+  })
 })
 
 //GET OVERDUE TASKS
-app.get('/tasks/overdues',verifyToken,authorize('admin'),(req,res) => {
-    const sql = "SELECT COUNT(*) As overdue FROM tasks WHERE due_date < CURDATE() AND status != 'COMPLETED'; "
+app.get('/tasks/overdues', verifyToken, authorize('admin'), (req, res) => {
+  const sql = "SELECT COUNT(*) As overdue FROM tasks WHERE due_date < CURDATE() AND status != 'COMPLETED'; "
 
-    db.query(sql,(err,result) => {
-        if(err){
-            console.log(err)
-            return res.status(500).json({error: 'Error fetching overdue tasks!'})
-        }
-        res.json({ overdue: result[0].overdue})
-    })
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.log(err)
+      return res.status(500).json({ error: 'Error fetching overdue tasks!' })
+    }
+    res.json({ overdue: result[0].overdue })
+  })
 })
 
 //GET TO DO TASKS
-app.get('/tasks',verifyToken,authorize('admin'),(req,res) => {
-    const sql = "SELECT * FROM tasks WHERE status = 'TO_DO';"
+app.get('/tasks', verifyToken, authorize('admin'), (req, res) => {
+  const sql = "SELECT * FROM tasks WHERE status = 'TO_DO';"
 
-    db.query(sql,(err,result) => {
-        if(err){
-            console.log(err)
-            return res.status(500).json({error:'Error fetching task!'})
-        }
-        res.json(result)
-    })
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.log(err)
+      return res.status(500).json({ error: 'Error fetching task!' })
+    }
+    res.json(result)
+  })
 })
 
 //GET IN_PROGRESS TASK DATA
-app.get('/tasks/inProgress',verifyToken,authorize('admin'),(req,res) => {
-    const sql = "SELECT * FROM tasks WHERE status = 'IN_PROGRESS' "
+app.get('/tasks/inProgress', verifyToken, authorize('admin'), (req, res) => {
+  const sql = "SELECT * FROM tasks WHERE status = 'IN_PROGRESS' "
 
-    db.query(sql,(err,result) => {
-        if(err){
-            console.log(err)
-            return res.status(500).json({error:'Error fetching in_progress task!'})
-        }
-        res.json(result)
-    })
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.log(err)
+      return res.status(500).json({ error: 'Error fetching in_progress task!' })
+    }
+    res.json(result)
+  })
 
 })
 
 //GET COMPLETED TASK DATA
-app.get('/tasks/completedData',verifyToken,authorize('admin'),(req,res) => {
-    const sql = "SELECT * FROM tasks WHERE status = 'COMPLETED' "
+app.get('/tasks/completedData', verifyToken, authorize('admin'), (req, res) => {
+  const sql = "SELECT * FROM tasks WHERE status = 'COMPLETED' "
 
-    db.query(sql,(err,result) => {
-        if(err){
-            console.log(err)
-            return res.status(500).json({error:'Error fetching completed task!'})
-        }
-        res.json(result)
-    })
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.log(err)
+      return res.status(500).json({ error: 'Error fetching completed task!' })
+    }
+    res.json(result)
+  })
 
 })
 //GET TASK BY ID
-app.get("/tasks/:id", verifyToken,(req, res) => {
+app.get("/tasks/:id", verifyToken, (req, res) => {
   const { id } = req.params;
 
   const sql = "SELECT * FROM tasks WHERE id = ?";
@@ -1416,7 +1410,7 @@ app.post('/tasks/add', verifyToken, authorize('admin'), (req, res) => {
 
 
 //EDIT TASK 
-app.put("/tasks/edit/:id",verifyToken,authorize('admin'), (req, res) => {
+app.put("/tasks/edit/:id", verifyToken, authorize('admin'), (req, res) => {
   const { id } = req.params;
 
   const {
@@ -1466,7 +1460,7 @@ app.put("/tasks/edit/:id",verifyToken,authorize('admin'), (req, res) => {
     }
   );
   // UPDATE TASK CALENDAR EVENT
-const updateCalendarSql = `
+  const updateCalendarSql = `
   UPDATE calendar_events
   SET 
     title = ?,
@@ -1477,13 +1471,13 @@ const updateCalendarSql = `
     AND reference_id = ?
 `;
 
-db.query(updateCalendarSql, [
-  `Task: ${title}`,
-  due_date,
-  priority,
-  status,
-  id
-]);
+  db.query(updateCalendarSql, [
+    `Task: ${title}`,
+    due_date,
+    priority,
+    status,
+    id
+  ]);
 
 });
 
@@ -1545,7 +1539,7 @@ app.delete(
 //------------------------
 // USER DASHBOARD
 //------------------------
-app.put("/leads/start", verifyToken,(req, res) => {
+app.put("/leads/start", verifyToken, (req, res) => {
   const leadId = req.params;
 
   const sql = `UPDATE leads SET updated_at = NOW(), lead_status='IN_PROGRESS' WHERE id = ?`;
@@ -1556,7 +1550,7 @@ app.put("/leads/start", verifyToken,(req, res) => {
   });
 });
 
-app.get("/user/leads",verifyToken, (req, res) => {
+app.get("/user/leads", verifyToken, (req, res) => {
   const userId = req.user.id;
 
   const sql = `
@@ -1579,18 +1573,18 @@ app.get("/user/leads",verifyToken, (req, res) => {
 });
 
 //GET ID SPECIFIC LEAD
-app.get('/leads/:id',verifyToken,(req,res) =>{
-    const {id} = req.params;
+app.get('/leads/:id', verifyToken, (req, res) => {
+  const { id } = req.params;
 
-    const sql = 'SELECT * from leads where id =?';
+  const sql = 'SELECT * from leads where id =?';
 
-    db.query(sql,[id],(err,result)=>{
-        if(err){
-            console.log(err)
-            res.status(500).json({error:'Error fetching lead data!'})
-        }
-        res.json(result[0])
-    })
+  db.query(sql, [id], (err, result) => {
+    if (err) {
+      console.log(err)
+      res.status(500).json({ error: 'Error fetching lead data!' })
+    }
+    res.json(result[0])
+  })
 })
 
 // //START WORK BUTTON ROUTE
@@ -1716,20 +1710,20 @@ app.put('/leads/status/:id', verifyToken, (req, res) => {
 });
 
 //GET ACTIVE WORKING LEADS
-app.get("/reports/active",verifyToken, (req, res) => {
-    const sql = `
+app.get("/reports/active", verifyToken, (req, res) => {
+  const sql = `
       SELECT lead_id 
       FROM reports 
       WHERE closed_at IS NULL
     `;
 
-    db.query(sql, (err, result) => {
-        if (err) return res.status(500).json({ error: "DB error" });
+  db.query(sql, (err, result) => {
+    if (err) return res.status(500).json({ error: "DB error" });
 
-        const activeLeadIds = result.map(r => r.lead_id);
+    const activeLeadIds = result.map(r => r.lead_id);
 
-        res.json(activeLeadIds);
-    });
+    res.json(activeLeadIds);
+  });
 });
 
 //------------------------
@@ -1755,8 +1749,8 @@ app.get('/user/profile', verifyToken, (req, res) => {
 //-------------------------
 
 //GET ALL TASKS
-app.get('/tasks/:id',verifyToken,(req,res) => {
-    const userId = req.user.id;
+app.get('/tasks/:id', verifyToken, (req, res) => {
+  const userId = req.user.id;
 
   const sql = `
     SELECT * 
@@ -1772,7 +1766,7 @@ app.get('/tasks/:id',verifyToken,(req,res) => {
 });
 
 // GET SINGLE TASK DATA
-app.get("/tasks/view/:taskId",verifyToken, (req, res) => {
+app.get("/tasks/view/:taskId", verifyToken, (req, res) => {
   const { taskId } = req.params;
 
   const sql = "SELECT * FROM tasks WHERE id = ?";
@@ -1792,7 +1786,7 @@ app.get("/tasks/view/:taskId",verifyToken, (req, res) => {
 });
 
 // UPDATE TASK STATUS
-app.put("/tasks/status/:taskId",verifyToken, (req, res) => {
+app.put("/tasks/status/:taskId", verifyToken, (req, res) => {
   const { taskId } = req.params;
   const { status } = req.body;
 
@@ -1970,32 +1964,32 @@ app.get("/notifications", verifyToken, (req, res) => {
 
 
 //GET NOTIFICATION SINGLE USER
-app.get("/notifications/user/:id",verifyToken,(req,res)=>{
-    const {id} = req.params;
+app.get("/notifications/user/:id", verifyToken, (req, res) => {
+  const { id } = req.params;
 
-    const sql = " SELECT id,user_id,title,message,reference_id,status,created_at FROM notifications WHERE user_id = ?"
+  const sql = " SELECT id,user_id,title,message,reference_id,status,created_at FROM notifications WHERE user_id = ?"
 
-    db.query(sql,[id],(err,result)=>{
-        if(err) return res.status(500).json(err);
-        res.json(result)
-    })
+  db.query(sql, [id], (err, result) => {
+    if (err) return res.status(500).json(err);
+    res.json(result)
+  })
 })
 
 
 //MAIL COUNT
-app.get('/mails',verifyToken,(req,res) => {
+app.get('/mails', verifyToken, (req, res) => {
   const userId = req.user.id;
 
-    const sql = "SELECT COUNT(*) AS total FROM notifications WHERE user_id = ? AND status = 'UNREAD'"
+  const sql = "SELECT COUNT(*) AS total FROM notifications WHERE user_id = ? AND status = 'UNREAD'"
 
-    db.query(sql,[userId],(err,result) => {
-        if(err){
-            console.log(err)
-            return res.status(500).json({error:'Error getting message count!'})
-        }
-        res.json({total: result[0].total})
-    })
-    
+  db.query(sql, [userId], (err, result) => {
+    if (err) {
+      console.log(err)
+      return res.status(500).json({ error: 'Error getting message count!' })
+    }
+    res.json({ total: result[0].total })
+  })
+
 })
 
 //UPDATE STATUS AS READ
@@ -2032,7 +2026,7 @@ app.delete("/notifications/clear", verifyToken, (req, res) => {
 //------------------
 
 //Get all projects
-app.get('/admin/projects',verifyToken,authorize('admin'),(req,res) => {
+app.get('/admin/projects', verifyToken, authorize('admin'), (req, res) => {
   const sql = `
       SELECT 
         p.*,
@@ -2041,12 +2035,12 @@ app.get('/admin/projects',verifyToken,authorize('admin'),(req,res) => {
       LEFT JOIN users u1 ON p.assigned_to = u1.id
     `;
 
-  db.query(sql,(err,result)=>{
-    if(err){
-    console.log(err)
-    return res.status(500).json({error:'Error fetching projects!'})
-  }
-  res.json(result)
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.log(err)
+      return res.status(500).json({ error: 'Error fetching projects!' })
+    }
+    res.json(result)
   })
 })
 
@@ -2081,8 +2075,8 @@ app.get('/user/projects', verifyToken, (req, res) => {
 
 
 //Assign Projects
-app.put('/admin/projects/assign',verifyToken,authorize('admin'),(req,res) => {
-  const {user_id, project_id} = req.body;
+app.put('/admin/projects/assign', verifyToken, authorize('admin'), (req, res) => {
+  const { user_id, project_id } = req.body;
   const assignedBy = req.user.id;
 
   const sql = "UPDATE projects SET assigned_to = ?, assigned_by = ? WHERE project_id = ?"
@@ -2162,50 +2156,22 @@ app.post('/user/projects/close', verifyToken, (req, res) => {
 
 
 //GET ALL USERS with User Roles
-app.get('/admin/users',verifyToken,(req,res) => {
-    const sql = "Select * from users where role = 'user'";
+app.get('/admin/users', verifyToken, (req, res) => {
+  const sql = "Select * from users where role = 'user'";
 
-    db.query(sql,(err,result) => {
-        if(err){
-            console.log(err)
-            return res.status(500).json({error:'Error fetching users data!'})
-        }
-        res.json(result)
-    })
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.log(err)
+      return res.status(500).json({ error: 'Error fetching users data!' })
+    }
+    res.json(result)
+  })
 })
 
 //-----------------
 // CALENDAR
 //-----------------
-
-app.get("/admin/calendar/events", verifyToken, (req, res) => {
-  const userId = req.user.id;
-
-  const sql = `
-    SELECT 
-  c.id,
-  c.title,
-  c.user_id,
-  u.name AS user_name,
-  u.email,
-  c.event_type,
-  c.end_datetime
-FROM calendar_events c
-JOIN users u ON c.user_id = u.id
-ORDER BY c.end_datetime ASC;
-
-  `;
-
-  db.query(sql, [userId], (err, results) => {
-    if (err) {
-      console.error("Calendar fetch error:", err);
-      return res.status(500).json({ error: "Failed to fetch calendar events" });
-    }
-
-    // ✅ Send data exactly like TEMP EVENTS
-    res.json(results);
-  });
-});
+// Consolidated into /admin/calendar/events below
 
 app.get("/user/calendar/events", verifyToken, (req, res) => {
   const userId = req.user.id;
@@ -2215,10 +2181,11 @@ app.get("/user/calendar/events", verifyToken, (req, res) => {
       id,
       title,
       event_type,
+      start_datetime,
       end_datetime
     FROM calendar_events
     WHERE user_id = ?
-    ORDER BY end_datetime ASC
+    ORDER BY COALESCE(start_datetime, end_datetime) ASC
   `;
 
   db.query(sql, [userId], (err, results) => {
@@ -2583,14 +2550,14 @@ app.put(
     `;
 
     db.query(
-  `
+      `
   UPDATE calendar_events
   SET status = ?
   WHERE source_table = 'meetings'
     AND reference_id = ?
   `,
-  [status, id]
-);
+      [status, id]
+    );
 
 
     db.query(sql, [status, id], (err, result) => {
@@ -2796,16 +2763,16 @@ app.put("/calls/:id/status", verifyToken, (req, res) => {
 });
 
 //Get Call History
-app.get('/calls/history',verifyToken,(req,res)=>{
-  
+app.get('/calls/history', verifyToken, (req, res) => {
+
   const userId = req.user.id;
 
   const sql = "SELECT * FROM call_history where user_id = ?"
 
-  db.query(sql,[userId],(err,result)=>{
-    if(err){
+  db.query(sql, [userId], (err, result) => {
+    if (err) {
       console.log(err)
-      res.status(500).json({error:'Error fetching data!'})
+      res.status(500).json({ error: 'Error fetching data!' })
     }
     res.json(result)
   })
@@ -2934,4 +2901,4 @@ app.get("/admins/designations/export", verifyToken, authorize("admin"), (req, re
 
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT,()=>console.log(`Server running on port ${PORT}`))
+app.listen(PORT, () => console.log(`Server running on port ${PORT}`))

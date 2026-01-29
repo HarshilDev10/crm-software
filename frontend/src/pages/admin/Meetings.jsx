@@ -87,16 +87,16 @@ const Meetings = () => {
   };
 
   // ✅ AUTO CLOSE MEETING AFTER 1 DAY
-const isMeetingClosed = (meetingDate) => {
-  const now = new Date();
-  const scheduled = new Date(meetingDate);
+  const isMeetingClosed = (meetingDate) => {
+    const now = new Date();
+    const scheduled = new Date(meetingDate);
 
-  // Difference in days
-  const diffTime = now - scheduled;
-  const diffDays = diffTime / (1000 * 60 * 60 * 24);
+    // Difference in days
+    const diffTime = now - scheduled;
+    const diffDays = diffTime / (1000 * 60 * 60 * 24);
 
-  return diffDays > 1; // ✅ Closed if more than 1 day passed
-};
+    return diffDays > 1; // ✅ Closed if more than 1 day passed
+  };
 
 
   /* ================= UI ================= */
@@ -104,19 +104,19 @@ const isMeetingClosed = (meetingDate) => {
   return (
     <div className="w-full h-full animate-fadeIn">
       {/* PAGE HEADER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8">
+      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
         <div>
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+          <h1 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
             Meetings Panel
           </h1>
-          <p className="text-slate-500 mt-1 font-medium">
+          <p className="text-slate-500 mt-1 font-medium text-sm sm:text-base">
             Schedule and manage collaborative sessions efficiently.
           </p>
         </div>
 
         <button
           onClick={() => setCreateModal(true)}
-          className="mt-4 md:mt-0 px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold rounded-xl shadow-lg hover:shadow-blue-500/30 hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2"
+          className="w-full md:w-auto px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold rounded-xl shadow-lg hover:shadow-blue-500/30 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2"
         >
           <FiPlus size={20} />
           <span>Schedule Meeting</span>
@@ -143,61 +143,64 @@ const isMeetingClosed = (meetingDate) => {
                   </div>
                   <div>
                     <h3 className="font-bold text-slate-800 line-clamp-1">{m.title}</h3>
-                    <span
-  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase
-  ${
-    isMeetingClosed(m.meeting_date)
-      ? "bg-gray-200 text-gray-600"
-      : m.status === "COMPLETED"
-      ? "bg-emerald-100 text-emerald-700"
-      : m.status === "CANCELLED"
-      ? "bg-rose-100 text-rose-700"
-      : "bg-blue-100 text-blue-700"
-  }`}
->
-  {isMeetingClosed(m.meeting_date)
-    ? "CLOSED"
-    : m.status || "SCHEDULED"}
-</span>
-
-                    <span className={`px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider ${m.status === "COMPLETED" ? "bg-emerald-100 text-emerald-700" :
-                        m.status === "CANCELLED" ? "bg-rose-100 text-rose-700" :
-                          "bg-blue-100 text-blue-700"
-                      }`}>
-{isMeetingClosed(m.meeting_date) ? "CLOSED" : (m.status || "SCHEDULED")}
-                    </span>
                   </div>
                 </div>
               </div>
 
-              <div className="space-y-2 mb-4">
-                <p className="text-sm text-slate-600 flex items-center gap-2">
-                  <FiCalendar className="text-slate-400" /> {formatDate(m.meeting_date)}
-                </p>
-                {m.meet_link ? (
-  isMeetingClosed(m.meeting_date) ? (
-    <button
-      disabled
-      className="inline-flex items-center gap-1 px-4 py-1.5 
-      bg-gray-300 text-gray-500 text-xs font-bold rounded-lg cursor-not-allowed"
-    >
-      Closed
-    </button>
-  ) : (
-    <a
-      href={m.meet_link}
-      target="_blank"
-      rel="noreferrer"
-      className="inline-flex items-center gap-1 px-4 py-1.5 
-      bg-blue-600 text-white text-xs font-bold rounded-lg hover:bg-blue-700 hover:scale-105 transition-all shadow-md"
-    >
-      Join
-    </a>
-  )
-) : (
-  <span className="text-slate-300 text-xs">—</span>
-)}
-
+              <div className="space-y-3 mb-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm text-slate-600 flex items-center gap-2">
+                    <FiCalendar className="text-slate-400" /> {formatDate(m.meeting_date)}
+                  </p>
+                  <span
+                    className={`px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase
+                    ${isMeetingClosed(m.meeting_date)
+                        ? "bg-gray-200 text-gray-600"
+                        : m.status === "COMPLETED"
+                          ? "bg-emerald-100 text-emerald-700"
+                          : m.status === "CANCELLED"
+                            ? "bg-rose-100 text-rose-700"
+                            : "bg-blue-100 text-blue-700"
+                      }`}
+                  >
+                    {isMeetingClosed(m.meeting_date) ? "CLOSED" : (m.status || "SCHEDULED")}
+                  </span>
+                </div>
+                <div className="flex gap-2">
+                  {m.meet_link ? (
+                    isMeetingClosed(m.meeting_date) ? (
+                      <button
+                        disabled
+                        className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 
+                        bg-gray-100 text-gray-400 text-xs font-bold rounded-xl cursor-not-allowed border border-slate-200"
+                      >
+                        Closed
+                      </button>
+                    ) : (
+                      <a
+                        href={m.meet_link}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 
+                        bg-blue-600 text-white text-xs font-bold rounded-xl hover:bg-blue-700 hover:scale-[1.02] active:scale-95 transition-all shadow-md"
+                      >
+                        <FiVideo size={16} /> Join Meeting
+                      </a>
+                    )
+                  ) : (
+                    <span className="text-slate-400 text-xs bg-slate-50 px-4 py-2.5 rounded-xl border border-dotted border-slate-200 flex-1 text-center font-medium">No Link</span>
+                  )}
+                  <button
+                    onClick={() => {
+                      setSelectedMeeting(m);
+                      setViewModal(true);
+                    }}
+                    className="p-2.5 rounded-xl bg-slate-50 text-slate-400 hover:bg-slate-100 hover:text-blue-600 transition-all border border-slate-100 shadow-sm"
+                    title="View Details"
+                  >
+                    <FiEye size={20} />
+                  </button>
+                </div>
               </div>
 
               <div className="pt-3 border-t border-slate-50">
@@ -239,7 +242,7 @@ const isMeetingClosed = (meetingDate) => {
                 meetings.map((m, index) => (
                   <tr key={m.id} className="hover:bg-blue-50/40 transition-colors">
                     <td className="p-4 ">
-                        <span className="text-sm text-slate-500">#{m.id}</span>
+                      <span className="text-sm text-slate-500">#{m.id}</span>
                     </td>
                     <td className="p-4">
                       <div className="flex items-center gap-3">
@@ -257,27 +260,27 @@ const isMeetingClosed = (meetingDate) => {
                     </td>
                     <td className="p-4 text-center">
                       <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase ${m.status === "COMPLETED" ? "bg-emerald-100 text-emerald-700" :
-                          m.status === "CANCELLED" ? "bg-rose-100 text-rose-700" :
-                            "bg-blue-100 text-blue-700"
+                        m.status === "CANCELLED" ? "bg-rose-100 text-rose-700" :
+                          "bg-blue-100 text-blue-700"
                         }`}>
                         {m.status || "SCHEDULED"}
                       </span>
                     </td>
                     <td className="p-4 text-center">
                       {isMeetingClosed(m.meeting_date) ? (
-  <span className="text-gray-400 font-bold text-xs">
-    Meeting Closed
-  </span>
-) : (
-  <a
-    href={m.meet_link}
-    target="_blank"
-    rel="noreferrer"
-    className="bg-blue-600 text-white p-2 rounded-lg shadow-lg hover:bg-blue-500"
-  >
-    Join Meeting
-  </a>
-)}
+                        <span className="text-gray-400 font-bold text-xs">
+                          Meeting Closed
+                        </span>
+                      ) : (
+                        <a
+                          href={m.meet_link}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="bg-blue-600 text-white p-2 rounded-lg shadow-lg hover:bg-blue-500"
+                        >
+                          Join
+                        </a>
+                      )}
 
                     </td>
                     <td className="p-4 text-center">
@@ -418,8 +421,8 @@ const isMeetingClosed = (meetingDate) => {
                   <h3 className="text-2xl font-bold text-slate-800 tracking-tight leading-7">{selectedMeeting.title}</h3>
                 </div>
                 <span className={`px-3 py-1 rounded-lg text-xs font-bold uppercase ${selectedMeeting.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-700' :
-                    selectedMeeting.status === 'CANCELLED' ? 'bg-rose-100 text-rose-700' :
-                      'bg-blue-100 text-blue-700'
+                  selectedMeeting.status === 'CANCELLED' ? 'bg-rose-100 text-rose-700' :
+                    'bg-blue-100 text-blue-700'
                   }`}>
                   {selectedMeeting.status || "SCHEDULED"}
                 </span>
@@ -448,28 +451,28 @@ const isMeetingClosed = (meetingDate) => {
               </div>
 
               {selectedMeeting.meet_link && (
-  isMeetingClosed(selectedMeeting.meeting_date) ? (
-    <button
-      disabled
-      className="w-full flex items-center justify-center gap-2 
+                isMeetingClosed(selectedMeeting.meeting_date) ? (
+                  <button
+                    disabled
+                    className="w-full flex items-center justify-center gap-2 
       px-6 py-3 bg-gray-300 text-gray-500 font-bold 
       rounded-xl cursor-not-allowed"
-    >
-      Meeting Closed
-    </button>
-  ) : (
-    <a
-      href={selectedMeeting.meet_link}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="w-full flex items-center justify-center gap-2 
+                  >
+                    Meeting Closed
+                  </button>
+                ) : (
+                  <a
+                    href={selectedMeeting.meet_link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full flex items-center justify-center gap-2 
       px-6 py-3 bg-blue-600 text-white font-bold 
       rounded-xl shadow-lg hover:bg-blue-700 hover:scale-[1.02] hover:transition-all"
-    >
-      <FiVideo size={20} /> Join Meet Now
-    </a>
-  )
-)}
+                  >
+                    <FiVideo size={20} /> Join Meet Now
+                  </a>
+                )
+              )}
 
             </div>
 

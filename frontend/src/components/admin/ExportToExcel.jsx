@@ -52,7 +52,7 @@ const ExportToExcel = ({ apiUrl, filename, buttonText }) => {
     <button
       onClick={handleExport}
       disabled={loading}
-      className="px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl shadow-lg hover:shadow-emerald-500/30 hover:scale-105 active:scale-95 transition-all flex items-center gap-2"
+      className="px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl shadow-lg  hover:shadow-emerald-500/30 hover:scale-105 active:scale-95 transition-all flex items-center gap-2 "
     >
       <FiDownload size={18} />
       {loading ? "Exporting..." : buttonText}

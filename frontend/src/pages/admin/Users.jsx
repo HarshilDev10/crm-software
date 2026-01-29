@@ -167,8 +167,8 @@ const Users = () => {
                   </div>
                 </td>
                 <td className="p-4 text-slate-600">{item.email}</td>
-                <td className="p-4">
-                  <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase ${item.role === 'admin' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}`}>
+                <td className="p-4 ">
+                  <span className={`px-2.5 py-1 rounded-full text-xs capitalize font-semibold ${item.role === 'admin' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}`}>
                     {item.role}
                   </span>
                 </td>

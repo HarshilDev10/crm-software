@@ -71,46 +71,48 @@ const Designations = () => {
   return (
     <div className="w-full h-full animate-fadeIn">
       {/* PAGE HEADER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8">
+      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
         <div>
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">Designations</h1>
-          <p className="text-slate-500 mt-1 font-medium">Manage role designations and hierarchy.</p>
+          <h1 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">Designations</h1>
+          <p className="text-slate-500 mt-1 font-medium text-sm sm:text-base">Manage role designations and hierarchy.</p>
         </div>
+
         {/* SEARCH & ACTIONS */}
-        <div className="flex flex-col sm:flex-row gap-4 mt-4 md:mt-0 w-full md:w-auto">
+        <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
           <div className="relative w-full sm:w-64">
             <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search designations..."
-              className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 shadow-sm focus:ring-2 focus:ring-blue-100 outline-none"
+              placeholder="Search..."
+              className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 shadow-sm focus:ring-2 focus:ring-blue-100 outline-none text-sm"
             />
           </div>
-          <div className="flex gap-2">
+
+          <div className="flex items-center gap-2">
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 outline-none focus:ring-2 focus:ring-blue-100 text-slate-600 font-medium"
+              className="px-3 py-2.5 rounded-xl bg-white border border-slate-200 outline-none focus:ring-2 focus:ring-blue-100 text-slate-600 font-bold text-xs"
             >
-              <option value="all">All Status</option>
+              <option value="all">Status</option>
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
             </select>
-            <button onClick={() => setIsModal(true)} className="flex-1 sm:flex-none px-4 py-2.5 bg-blue-600 text-white rounded-xl shadow-lg hover:bg-blue-700 hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2 font-bold">
-              <FiPlus size={18} /> <span className="hidden sm:inline">Add Role</span> <span className="sm:hidden">Add</span>
+
+            <button
+              onClick={() => setIsModal(true)}
+              className="flex-1 sm:flex-none px-4 py-2.5 bg-blue-600 text-white rounded-xl shadow-lg hover:bg-blue-700 active:scale-95 transition-all flex items-center justify-center gap-2 font-bold text-xs"
+            >
+              <FiPlus size={16} /> <span>Add</span>
             </button>
-            <div className="hidden sm:block">
+
+            <div className="flex-1 sm:flex-none">
               <ExportToExcel apiUrl="/admins/designations/export" filename="Designations_Report" buttonText="Export" />
             </div>
           </div>
         </div>
-      </div>
-
-      {/* MOBILE EXPORT BUTTON */}
-      <div className="mb-4 flex justify-end sm:hidden">
-        <ExportToExcel apiUrl="/admins/designations/export" filename="Designations_Report" buttonText="Export" />
       </div>
 
       {/* ================= MOBILE VIEW (CARDS) ================= */}

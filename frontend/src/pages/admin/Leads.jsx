@@ -218,37 +218,31 @@ const Leads = () => {
   return (
     <div className="w-full h-full animate-fadeIn">
       {/* PAGE HEADER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8">
+      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
         <div>
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+          <h1 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
             Leads Management
           </h1>
-          <p className="text-slate-500 mt-1 font-medium">
+          <p className="text-slate-500 mt-1 font-medium text-sm sm:text-base">
             Monitor and track potential business opportunities.
           </p>
         </div>
-        <div className="mt-4 md:mt-0 flex gap-3">
-          <div className="hidden sm:block">
+        <div className="flex items-center justify-between gap-7 w-full md:w-auto">
+          <button
+            onClick={handleAddLead}
+            className="flex-1 md:flex-none px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl shadow-lg hover:shadow-blue-500/30 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2 font-bold"
+          >
+            <FiPlus size={18} />
+            <span>Add Lead</span>
+          </button>
+          <div className="flex-1 md:flex-none">
             <ExportToExcel
               apiUrl="/export/leads"
               filename="Leads_Report"
               buttonText="Export Data"
             />
           </div>
-          <button
-            onClick={handleAddLead}
-            className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl shadow-lg hover:shadow-blue-500/30 hover:scale-105 active:scale-95 transition-all flex items-center gap-2 font-bold"
-          >
-            <FiPlus size={18} />
-            <span className="hidden sm:inline">Add Lead</span>
-            <span className="sm:hidden">Add</span>
-          </button>
         </div>
-      </div>
-
-      {/* MOBILE EXPORT */}
-      <div className="mb-4 flex justify-end sm:hidden">
-        <ExportToExcel apiUrl="/export/leads" filename="Leads_Report" buttonText="Export Data" />
       </div>
 
 

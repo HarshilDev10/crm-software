@@ -156,8 +156,8 @@ const Tasks = () => {
   const TaskCard = ({ item }) => (
     <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-100 hover:shadow-lg hover:-translate-y-1 transition-all duration-300 group relative overflow-hidden">
       <div className={`absolute top-0 left-0 w-1 h-full ${item.priority === "URGENT" ? "bg-red-500" :
-          item.priority === "HIGH" ? "bg-orange-500" :
-            item.priority === "MEDIUM" ? "bg-yellow-500" : "bg-blue-500"
+        item.priority === "HIGH" ? "bg-orange-500" :
+          item.priority === "MEDIUM" ? "bg-yellow-500" : "bg-blue-500"
         }`} />
 
       <div className="flex justify-between items-start mb-2 pl-3">
@@ -177,9 +177,9 @@ const Tasks = () => {
       <div className="pl-3 flex flex-wrap gap-2 items-center justify-between mt-auto">
         <div className="flex items-center gap-2">
           <span className={`px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider ${item.priority === "URGENT" ? "bg-red-100 text-red-700 animate-pulse" :
-              item.priority === "HIGH" ? "bg-orange-100 text-orange-700" :
-                item.priority === "MEDIUM" ? "bg-yellow-100 text-yellow-700" :
-                  "bg-blue-100 text-blue-700"
+            item.priority === "HIGH" ? "bg-orange-100 text-orange-700" :
+              item.priority === "MEDIUM" ? "bg-yellow-100 text-yellow-700" :
+                "bg-blue-100 text-blue-700"
             }`}>
             {item.priority}
           </span>
@@ -206,18 +206,18 @@ const Tasks = () => {
   return (
     <div className="w-full h-full">
       {/* PAGE HEADER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 animate-fadeIn">
+      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4 animate-fadeIn">
         <div>
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+          <h1 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
             Tasks
           </h1>
-          <p className="text-slate-500 mt-1 font-medium">
+          <p className="text-slate-500 mt-1 font-medium text-sm sm:text-base">
             Manage assignments and track progress.
           </p>
         </div>
         <button
           onClick={() => setModal(true)}
-          className="mt-4 md:mt-0 px-6 py-3 bg-slate-900 text-white rounded-xl shadow-lg shadow-slate-900/20 hover:bg-slate-800 hover:scale-105 active:scale-95 transition-all flex items-center gap-2 font-bold"
+          className="w-full md:w-auto px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl shadow-md shadow-slate-900/20 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2 font-bold"
         >
           <FiPlus size={20} /> New Task
         </button>

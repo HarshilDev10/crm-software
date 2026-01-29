@@ -44,22 +44,22 @@ const Projects = () => {
   return (
     <div className="w-full h-full animate-fadeIn">
       {/* PAGE HEADER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8">
+      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
         <div>
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+          <h1 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
             Projects
           </h1>
-          <p className="text-slate-500 mt-1 font-medium">Manage and assign projects efficiently.</p>
+          <p className="text-slate-500 mt-1 font-medium text-sm sm:text-base">Manage and assign projects efficiently.</p>
         </div>
         {/* SEARCH */}
-        <div className="relative w-full md:w-80 mt-4 md:mt-0">
+        <div className="relative w-full md:w-80">
           <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="search"
-            placeholder="Search projects by ID or Name..."
+            placeholder="Search projects..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-11 pr-4 py-3 rounded-xl bg-white border border-slate-200 shadow-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-400 outline-none transition-all"
+            className="w-full pl-11 pr-4 py-3 rounded-xl bg-white border border-slate-200 shadow-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-400 outline-none transition-all text-sm"
           />
         </div>
       </div>

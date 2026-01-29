@@ -93,33 +93,90 @@ const Dashboard = () => {
   ];
 
   const pieData = [
-    { name: "To Do", value: totalTasks - completedTasks - inProgressTasks },
-    { name: "In Progress", value: inProgressTasks },
-    { name: "Completed", value: completedTasks },
-    { name: "Overdue", value: overdueTasks },
+    { name: "Converted", value: convertedLeads },
+    { name: "Lost", value: lostLeads },
+    { name: "Pending", value: pendingLeads },
   ].filter(d => d.value > 0);
 
-  const COLORS = ["#3b82f6", "#facc15", "#22c55e", "#ef4444"];
+  const BAR_COLORS = ["#cbd5e1", "#2563eb", "#4f46e5", "#0F172A"]; // Slate 300 (ToDo), Blue 600 (InProgress), Indigo 600 (Completed), Sidebar Dark (Overdue)
 
-  const StatCard = ({ title, value, percentage, icon: Icon, color, onClick, reverseTrend }) => (
-    <div className="glass-card p-5 rounded-2xl border border-white/50 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02] cursor-pointer group" onClick={onClick}>
-      <div className="flex justify-between items-start">
-        <div>
-          <p className="text-slate-500 text-sm font-medium mb-1">{title}</p>
-          <h2 className={`text-3xl font-bold text-slate-800`}>{value}</h2>
+  // Name-based color mapping for professional branding
+  const getLeadColor = (name) => {
+    const colorMap = {
+      "Converted": "#4f46e5",  // Indigo 600
+      "Lost": "#94a3b8",       // Slate 400
+      "Pending": "#2563eb"     // Blue 600
+    };
+    return colorMap[name] || "#4f46e5";
+  };
+
+  // Custom Tooltip for professional look with dynamic coloring
+  const CustomTooltip = ({ active, payload, label }) => {
+    if (active && payload && payload.length) {
+      return (
+        <div className="bg-white p-4 rounded-xl shadow-2xl border border-slate-50 min-w-[120px]">
+          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 border-b border-slate-50 pb-1">{label}</p>
+          {payload.map((item, index) => (
+            <div key={index} className="flex justify-between items-center gap-4 py-1">
+              <span className="text-xs font-bold uppercase tracking-tight" style={{ color: item.color || item.fill || '#64748b' }}>
+                {item.name}:
+              </span>
+              <span className="text-xs font-black text-slate-800">{item.value}</span>
+            </div>
+          ))}
         </div>
-        <div className={`p-3 rounded-xl bg-${color}-50 text-${color}-600 group-hover:bg-${color}-100 transition-colors`}>
-          <Icon size={24} />
+      );
+    }
+    return null;
+  };
+
+  const StatCard = ({ title, value, percentage, icon: Icon, color, onClick, reverseTrend, subtitle }) => {
+    const accentColors = {
+      blue: 'border-blue-500',
+      emerald: 'border-emerald-500',
+      rose: 'border-rose-500',
+      amber: 'border-amber-500',
+    };
+
+    const iconColors = {
+      blue: 'bg-blue-50 text-blue-600',
+      emerald: 'bg-emerald-50 text-emerald-600',
+      rose: 'bg-rose-50 text-rose-600',
+      amber: 'bg-amber-50 text-amber-600',
+    };
+
+    return (
+      <div
+        className={`bg-white p-6 rounded-2xl border-l-4 ${accentColors[color] || 'border-slate-300'} shadow-sm hover:shadow-xl transition-all duration-300 cursor-pointer h-full flex flex-col justify-between group relative overflow-hidden`}
+        onClick={onClick}
+      >
+        <div className="flex justify-between items-start mb-2 relative z-10">
+          <div>
+            <p className="text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-1">{title}</p>
+            <h2 className="text-3xl font-black text-slate-800 tracking-tight">{value}</h2>
+            {subtitle && (
+              <p className="text-[11px] text-slate-500 font-medium mt-1 leading-tight opacity-70 italic">{subtitle}</p>
+            )}
+          </div>
+          <div className={`w-12 h-12 rounded-full ${iconColors[color] || 'bg-slate-50 text-slate-600'} flex items-center justify-center transition-transform duration-300 group-hover:scale-110 shadow-inner`}>
+            <Icon size={20} />
+          </div>
         </div>
+
+        {percentage && (
+          <div className="flex items-center gap-2 relative z-10">
+            <div className={`flex items-center gap-0.5 px-2 py-2 rounded-md text-[10px] font-bold ${(percentage >= 0 && !reverseTrend) || (percentage < 0 && reverseTrend) ? "bg-gradient-to-r from-emerald-100 to-emerald-50  text-emerald-700" : "bg-gradient-to-r from-rose-100 to-rose-50  text-rose-700"}`}>
+              {percentage >= 0 ? "↑" : "↓"} {Math.abs(percentage)}%
+              <span className="text-[10px] text-slate-400 font-medium">vs last week</span>
+            </div>
+          </div>
+        )}
+
+        {/* Decorative element */}
+        <div className={`absolute -right-4 -bottom-4 w-24 h-24 ${iconColors[color]?.split(' ')[0] || 'bg-slate-50'} rounded-full opacity-10 group-hover:scale-150 transition-transform duration-700`}></div>
       </div>
-      {percentage && (
-        <div className={`mt-3 text-xs font-bold px-2 py-1 rounded-lg w-fit flex items-center gap-1 ${(percentage >= 0 && !reverseTrend) || (percentage < 0 && reverseTrend) ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"
-          }`}>
-          {percentage >= 0 ? "↑" : "↓"} {Math.abs(percentage)}% <span className="text-slate-400 font-normal ml-1">vs last week</span>
-        </div>
-      )}
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="w-full h-full animate-fadeIn pb-10">
@@ -137,6 +194,7 @@ const Dashboard = () => {
           percentage={growthPercentage}
           icon={FiUsers}
           color="blue"
+          subtitle="New opportunities"
           onClick={() => openModal("/leads/data/today", setLeadsTodayData, setLeadsTodayModal)}
         />
         <StatCard
@@ -144,7 +202,8 @@ const Dashboard = () => {
           value={convertedLeads}
           percentage={convertedPercentage}
           icon={FiTrendingUp}
-          color="indigo"
+          color="emerald"
+          subtitle="Successfully closed"
           onClick={() => openModal("/leads/data/converted", setLeadsConvertedData, setLeadsConvertedModal)}
         />
         <StatCard
@@ -153,6 +212,7 @@ const Dashboard = () => {
           percentage={lostGrowth}
           icon={FiAlertTriangle}
           color="rose"
+          subtitle="Needs attention"
           reverseTrend={true}
           onClick={() => openModal("/leads/data/lost", setLeadsLostData, setLeadsLostModal)}
         />
@@ -161,6 +221,7 @@ const Dashboard = () => {
           value={pendingLeads}
           icon={FiClock}
           color="amber"
+          subtitle="Awaiting follow-up"
           onClick={() => openModal("/leads/data/today", setLeadsTodayData, setLeadsTodayModal)}
         />
       </div>
@@ -177,36 +238,77 @@ const Dashboard = () => {
             <div className="p-2 bg-orange-50 text-orange-600 rounded-lg"><FiBarChart2 /></div>
           </div>
           <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={barData} barCategoryGap="20%">
-              <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} dy={10} />
-              <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
-              <Tooltip cursor={{ fill: '#f1f5f9' }} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)' }} />
-              <Bar dataKey="tasks" fill="#f59e0b" radius={[6, 6, 0, 0]} barSize={40}>
-                {barData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={COLORS[index]} />
-                ))}
+            <BarChart data={barData} barCategoryGap="25%">
+              <defs>
+                <linearGradient id="colorBlue" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#2563eb" stopOpacity={0.9} />
+                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.7} />
+                </linearGradient>
+                <linearGradient id="colorIndigo" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.9} />
+                  <stop offset="95%" stopColor="#6366f1" stopOpacity={0.7} />
+                </linearGradient>
+                <linearGradient id="colorSlate" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#94a3b8" stopOpacity={0.8} />
+                  <stop offset="95%" stopColor="#cbd5e1" stopOpacity={0.6} />
+                </linearGradient>
+                <linearGradient id="colorDark" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#0F172A" stopOpacity={0.9} />
+                  <stop offset="95%" stopColor="#334155" stopOpacity={0.7} />
+                </linearGradient>
+              </defs>
+              <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 11, fontWeight: 600 }} dy={10} />
+              <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 11, fontWeight: 600 }} />
+              <Tooltip
+                cursor={{ fill: 'rgba(241, 245, 249, 0.4)' }}
+                content={<CustomTooltip />}
+              />
+              <Bar dataKey="tasks" radius={[8, 8, 0, 0]} barSize={40}>
+                {barData.map((entry, index) => {
+                  const gradientMap = ["url(#colorSlate)", "url(#colorBlue)", "url(#colorIndigo)", "url(#colorDark)"];
+                  const colorMap = ["#94a3b8", "#2563eb", "#4f46e5", "#0F172A"];
+                  return <Cell key={`cell-${index}`} fill={gradientMap[index]} color={colorMap[index]} />;
+                })}
               </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>
 
-        {/* TASK STATUS PIE */}
+        {/* LEADS STATUS PIE */}
         <div className="glass-card p-6 rounded-2xl border border-white/50 shadow-lg flex flex-col">
           <div className="flex justify-between items-center mb-6">
             <div>
-              <h2 className="text-lg font-bold text-slate-800">Status Breakdown</h2>
-              <p className="text-xs text-slate-500 font-medium">Task completion metrics</p>
+              <h2 className="text-lg font-bold text-slate-800">Leads Breakdown</h2>
+              <p className="text-xs text-slate-500 font-medium">Lead conversion metrics</p>
             </div>
-            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg"><FiActivity /></div>
+            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg"><FiUsers /></div>
           </div>
           <div className="flex-1 flex items-center justify-center">
-            <ResponsiveContainer width="100%" height={250}>
+            <ResponsiveContainer width="100%" height={260}>
               <PieChart>
-                <Pie data={pieData} innerRadius={60} outerRadius={90} paddingAngle={5} dataKey="value">
-                  {pieData.map((entry, index) => <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} strokeWidth={0} />)}
+                <Pie
+                  data={pieData}
+                  innerRadius={70}
+                  outerRadius={100}
+                  paddingAngle={10}
+                  dataKey="value"
+                  animationBegin={0}
+                  animationDuration={1500}
+                >
+                  {pieData.map((entry) => {
+                    const color = getLeadColor(entry.name);
+                    return <Cell key={`cell-${entry.name}`} fill={color} color={color} strokeWidth={0} />;
+                  })}
                 </Pie>
-                <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)' }} />
-                <Legend verticalAlign="bottom" height={36} iconType="circle" />
+                <Tooltip
+                  content={<CustomTooltip />}
+                />
+                <Legend
+                  verticalAlign="bottom"
+                  height={36}
+                  iconType="circle"
+                  formatter={(value) => <span className="text-[11px] font-bold text-slate-500 uppercase tracking-[0.1em]">{value}</span>}
+                />
               </PieChart>
             </ResponsiveContainer>
           </div>
@@ -224,14 +326,19 @@ const Dashboard = () => {
         </div>
 
         <ResponsiveContainer width="100%" height={320}>
-          <BarChart data={monthlyTaskData.map(d => ({ ...d, completionRate: d.created ? ((d.completed / d.created) * 100).toFixed(0) : 0 }))} barGap={8}>
-            <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} dy={10} />
-            <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
-            <Tooltip cursor={{ fill: '#f1f5f9' }} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)' }} />
-            <Legend iconType="circle" wrapperStyle={{ paddingTop: '20px' }} />
-            <Bar dataKey="created" name="Created" fill="#cbd5e1" radius={[4, 4, 0, 0]} barSize={20} />
-            <Bar dataKey="completed" name="Completed" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={20} />
-            <Line type="monotone" dataKey="completionRate" name="Rate %" stroke="#f59e0b" strokeWidth={3} dot={{ r: 4, fill: '#f59e0b', strokeWidth: 0 }} />
+          <BarChart data={monthlyTaskData.map(d => ({ ...d, completionRate: d.created ? ((d.completed / d.created) * 100).toFixed(0) : 0 }))} barGap={4}>
+            <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 11, fontWeight: 500 }} dy={10} />
+            <YAxis axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 11, fontWeight: 500 }} />
+            <Tooltip
+              cursor={{ fill: '#f8fafc' }}
+              content={<CustomTooltip />}
+            />
+            <Legend iconType="circle" wrapperStyle={{ paddingTop: '20px' }} formatter={(value) => <span className="text-xs font-bold text-slate-600 uppercase">{value}</span>} />
+            <Bar dataKey="created" name="Created" fill="url(#colorSlate)" radius={[4, 4, 0, 0]} barSize={12} color="#cbd5e1" />
+            <Bar dataKey="in_progress" name="In Progress" fill="url(#colorBlue)" radius={[4, 4, 0, 0]} barSize={12} color="#2563eb" />
+            <Bar dataKey="completed" name="Completed" fill="url(#colorIndigo)" radius={[4, 4, 0, 0]} barSize={12} color="#4f46e5" />
+            <Bar dataKey="overdue" name="Overdue" fill="url(#colorDark)" radius={[4, 4, 0, 0]} barSize={12} color="#0F172A" />
+            <Line type="monotone" dataKey="completionRate" name="Rate %" stroke="#10b981" strokeWidth={3} dot={{ r: 4, fill: '#10b981', strokeWidth: 0 }} />
           </BarChart>
         </ResponsiveContainer>
       </div>
