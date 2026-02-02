@@ -56,6 +56,7 @@ app.use(cookieParser())
 app.use("/uploads", express.static("uploads"));
 
 
+
 //MY SQL CONNECTION
 
 console.log("ENV CHECK:", {
@@ -104,7 +105,7 @@ const storage = multer.diskStorage({
   },
 
   filename: (req, file, cb) => {
-    const userName = req.body.name.replace(/\s+/g, "_"); 
+    const userName = req.body.name.replace(/\s+/g, "_");
     const ext = path.extname(file.originalname);
 
     cb(null, userName + ext);
@@ -113,7 +114,20 @@ const storage = multer.diskStorage({
 
 const upload = multer({ storage });
 
+/* ✅ TASK FILE STORAGE */
+const taskStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, path.join(__dirname, "uploads/tasks"));
+  },
 
+  filename: (req, file, cb) => {
+    cb(null, Date.now() + "-" + file.originalname);
+  },
+});
+
+const uploadTaskFiles = multer({ storage: taskStorage });
+
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 //REGISTER USERS
 app.post("/register", upload.single("image"), async (req, res) => {
@@ -268,20 +282,19 @@ const syncCalendarEvent = (data, callback) => {
   const sql = `
     INSERT INTO calendar_events
     (title, start_datetime, end_datetime, event_type,
-     priority, user_id, reference_id, reference_type, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     priority, user_id, reference_id, reference_type)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `;
 
   db.query(sql, [
     data.title,
     data.start_datetime,
     data.end_datetime,
-    data.event_type,
-    data.priority || null,
+    (data.event_type || "").toLowerCase(),
+    (data.priority || "").toLowerCase() || null,
     data.user_id,
     data.reference_id,
-    data.reference_type,
-    data.status || "SCHEDULED"
+    data.reference_type
   ], callback);
 };
 
@@ -1476,149 +1489,188 @@ app.get("/user/tasks", verifyToken, (req, res) => {
 
 
 //ADD NEW TASK
-app.post('/tasks/add', verifyToken, authorize('admin'), (req, res) => {
-  const userId = req.user.id; // admin creating the task
+app.post(
+  "/tasks/add",
+  verifyToken,
+  authorize("admin"),
+  uploadTaskFiles.array("attachments", 5), // ✅ max 5 files
+  (req, res) => {
+    const userId = req.user.id;
 
-  const {
-    title,
-    description,
-    status = 'PENDING',
-    priority = 'MEDIUM',
-    due_date,
-    assigned_to
-  } = req.body;
+    const {
+      title,
+      description,
+      status = "TO_DO",
+      priority = "MEDIUM",
+      due_date,
+      assigned_to,
+    } = req.body;
 
-  if (!title || !due_date) {
-    return res.status(400).json({ error: "Title and due date are required" });
-  }
+    if (!title || !due_date) {
+      return res.status(400).json({ error: "Title and due date required" });
+    }
 
-  const start_date = new Date();
+    // ✅ Uploaded files
+    const attachments = req.files
+      ? req.files.map((file) => `/uploads/tasks/${file.filename}`)
+      : [];
 
-  const taskSql = `
-    INSERT INTO tasks
-    (title, description, status, priority, due_date, assigned_to)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `;
+    const sql = `
+      INSERT INTO tasks
+      (title, description, status, priority, due_date, assigned_to, attachments)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `;
 
-  db.query(
-    taskSql,
-    [title, description, status, priority, due_date, assigned_to || null],
-    (err, result) => {
-      if (err) {
-        console.error("Error adding task:", err);
-        return res.status(500).json({ error: "Error adding task" });
-      }
-
-      const taskId = result.insertId;
-
-      /* ================== CALENDAR ENTRY ================== */
-
-      const calendarSql = `
-        INSERT INTO calendar_events
-        (title, start_datetime, end_datetime, event_type, priority, user_id, reference_id, reference_type)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      `;
-
-      const calendarValues = [
-        `Task: ${title}`,       // title
-        start_date,               // start_datetime
-        due_date,                   // end_datetime
-        'task',                 // event_type
-        priority,               // priority
-        assigned_to || userId,  // calendar owner
-        taskId,                 // reference_id
-        'tasks'                 // reference_type
-      ];
-
-      db.query(calendarSql, calendarValues, (calErr) => {
-        if (calErr) {
-          console.error("Calendar insert failed:", calErr);
-          // Task exists but calendar failed — still return success
+    db.query(
+      sql,
+      [
+        title,
+        description,
+        status,
+        priority,
+        due_date,
+        assigned_to || null,
+        JSON.stringify(attachments), // ✅ store file list
+      ],
+      (err, result) => {
+        if (err) {
+          console.log("Task Insert Error:", err);
+          return res.status(500).json({ error: "Failed to create task" });
         }
 
-        return res.json({
+        const taskId = result.insertId;
+
+        // ✅ Sync to Calendar
+        syncCalendarEvent({
+          title: `Task: ${title}`,
+          start_datetime: due_date,
+          end_datetime: due_date,
+          event_type: "task",
+          priority: priority,
+          user_id: assigned_to || userId,
+          reference_id: taskId,
+          reference_type: "tasks"
+        });
+
+        res.json({
           success: true,
           message: "Task added successfully",
-          taskId
+          taskId,
+          attachments,
         });
-      });
-    }
-  );
-});
+      }
+    );
+  }
+);
+
 
 
 
 //EDIT TASK 
-app.put("/tasks/edit/:id", verifyToken, authorize('admin'), (req, res) => {
-  const { id } = req.params;
+app.put(
+  "/tasks/edit/:id",
+  verifyToken,
+  authorize("admin"),
 
-  const {
-    title,
-    description,
-    status,
-    priority,
-    due_date,
-    assigned_to,
-  } = req.body;
+  // ✅ Multer Middleware
+  upload.array("attachments", 5),
 
-  const sql = `
-    UPDATE tasks
-    SET 
-      title = ?,
-      description = ?,
-      status = ?,
-      priority = ?,
-      due_date = ?,
-      assigned_to = ?,
-      updated_at = NOW()
-    WHERE id = ?
-  `;
+  (req, res) => {
+    const { id } = req.params;
 
-  db.query(
-    sql,
-    [
+    const {
+      title,
+      description,
+      status,
+      priority,
+      due_date,
+      assigned_to,
+    } = req.body;
+
+    // ✅ Uploaded Files
+    const files = req.files;
+
+    // ✅ If new files uploaded → store filenames
+    let newAttachments = null;
+
+    if (files && files.length > 0) {
+      newAttachments = JSON.stringify(files.map((f) => f.filename));
+    }
+
+    /* ✅ SQL Update */
+    let sql = `
+      UPDATE tasks
+      SET 
+        title = ?,
+        description = ?,
+        status = ?,
+        priority = ?,
+        due_date = ?,
+        assigned_to = ?,
+        updated_at = NOW()
+    `;
+
+    const values = [
       title,
       description,
       status,
       priority,
       due_date,
       assigned_to || null,
-      id,
-    ],
-    (err, result) => {
+    ];
+
+    // ✅ Only update attachments if uploaded
+    if (newAttachments) {
+      sql += `, attachments = ?`;
+      values.push(newAttachments);
+    }
+
+    sql += ` WHERE id = ?`;
+    values.push(id);
+
+    db.query(sql, values, (err, result) => {
       if (err) {
         console.error("Error updating task:", err);
-        return res.status(500).json({ error: "Failed to update task" });
+        return res.status(500).json({
+          error: "Failed to update task",
+        });
       }
 
       if (result.affectedRows === 0) {
-        return res.status(404).json({ error: "Task not found" });
+        return res.status(404).json({
+          error: "Task not found",
+        });
       }
 
-      res.json({ success: true, message: "Task updated successfully" });
-    }
-  );
-  // UPDATE TASK CALENDAR EVENT
-  const updateCalendarSql = `
-  UPDATE calendar_events
-  SET 
-    title = ?,
-    end_datetime = ?,
-    priority = ?,
-    status = ?
-  WHERE source_table = 'tasks'
-    AND reference_id = ?
-`;
+      /* ✅ UPDATE CALENDAR EVENT */
+      const updateCalendarSql = `
+        UPDATE calendar_events
+        SET 
+          title = ?,
+          start_datetime = ?,
+          end_datetime = ?,
+          priority = ?,
+          user_id = ?
+        WHERE reference_type = 'tasks'
+          AND reference_id = ?
+      `;
 
-  db.query(updateCalendarSql, [
-    `Task: ${title}`,
-    due_date,
-    priority,
-    status,
-    id
-  ]);
+      db.query(updateCalendarSql, [
+        `Task: ${title}`,
+        due_date,
+        due_date,
+        priority,
+        assigned_to || req.user.id,
+        id,
+      ]);
 
-});
+      res.json({
+        success: true,
+        message: "Task updated successfully!",
+      });
+    });
+  }
+);
 
 
 // DELETE TASK BY ID
@@ -2707,15 +2759,29 @@ app.post('/meetings', verifyToken, authorize('admin'), (req, res) => {
       }
 
       /* CALENDAR EVENT */
+      /* CALENDAR EVENT (CREATOR) */
       syncCalendarEvent({
         title: `Meeting: ${title}`,
         start_datetime: meeting_date,
-        event_type: 'MEETING',
+        event_type: 'meeting',
         user_id: createdBy,
         reference_id: meetingId,
-        reference_type: 'meetings',
-        status: 'SCHEDULED'
+        reference_type: 'meetings'
       });
+
+      /* CALENDAR EVENTS (PARTICIPANTS) */
+      if (participants?.length) {
+        participants.forEach(userId => {
+          syncCalendarEvent({
+            title: `Meeting: ${title}`,
+            start_datetime: meeting_date,
+            event_type: 'meeting',
+            user_id: userId,
+            reference_id: meetingId,
+            reference_type: 'meetings'
+          });
+        });
+      }
 
       /* NOTIFICATIONS */
       db.query(

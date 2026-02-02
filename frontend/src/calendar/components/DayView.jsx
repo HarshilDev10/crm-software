@@ -36,7 +36,7 @@ const DayView = ({ selectedDate, events, isAdmin = false }) => {
     }
 
     if (path) {
-      navigate(`${path}?highlight=${event.id}`);
+      navigate(path, { state: { highlightId: event.id } });
     }
   };
 

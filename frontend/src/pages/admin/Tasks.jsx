@@ -20,7 +20,6 @@ const Tasks = () => {
   const highlightId = location.state?.highlightId;
   const [activeHighlight, setActiveHighlight] = useState(null);
   const processedHighlight = useRef(null);
-  const hasProcessedOnMount = useRef(false);
 
   useEffect(() => {
     if (highlightId) {
@@ -48,6 +47,21 @@ const Tasks = () => {
   const [editTask, setEditTask] = useState(null);
   const [modal, setModal] = useState(false);
   const [errors, setErrors] = useState({});
+
+  const [taskFiles, setTaskFiles] = useState([]);
+
+  const handleFileChange = (e) => {
+    const selectedFiles = Array.from(e.target.files);
+
+    setTaskFiles((prev) => [...prev, ...selectedFiles]);
+  };
+
+  const removeFile = (index) => {
+    const updatedFiles = taskFiles.filter((_, i) => i !== index);
+    setTaskFiles(updatedFiles);
+  };
+
+
 
   const [addTask, setAddTask] = useState({
     title: "",
@@ -166,51 +180,84 @@ const Tasks = () => {
 
   const handleAdd = async (e) => {
     e.preventDefault();
-    const validationErrors = validateTaskForm(addTask);
-    setErrors(validationErrors);
-
-    if (Object.keys(validationErrors).length > 0) {
-      toast.error("Please fix form errors!");
-      return;
-    }
 
     try {
-      await api.post('/tasks/add', { ...addTask, assigned_to: addTask.assigned_to || null })
-      setAddTask({ title: "", description: "", status: "TO_DO", priority: "LOW", due_date: "", assigned_to: "" });
-      setErrors({});
-      toast.success('Task Added Successfully!')
-      setModal(false)
-      fetchAllData();
+      // ✅ FormData is required for files
+      const formData = new FormData();
+
+      formData.append("title", addTask.title);
+      formData.append("description", addTask.description);
+      formData.append("status", addTask.status);
+      formData.append("priority", addTask.priority);
+      formData.append("due_date", addTask.due_date);
+      formData.append("assigned_to", addTask.assigned_to);
+
+      // ✅ Append Multiple Files
+      taskFiles.forEach((file) => {
+        formData.append("attachments", file);
+      });
+
+      await api.post("/tasks/add", formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      });
+
+      toast.success("Task Created Successfully!");
+
+      setModal(false);
+
+      setTaskFiles([]);
+
+      fetchToDoTasks();
+      fetchCompletedTaskData();
+      fetchInProgressData();
     } catch (err) {
-      console.log('Failed to add task!', err)
-      toast.error('Failed to add a Task!')
+      console.log(err);
+      toast.error("Failed to Create Task!");
     }
-  }
+  };
+
 
   const handleEdit = async (e) => {
     e.preventDefault();
-    if (!editTask) return;
-
-    const validationErrors = validateTaskForm(editTask);
-    setErrors(validationErrors);
-
-    if (Object.keys(validationErrors).length > 0) {
-      toast.error("Please fix form errors!");
-      return;
-    }
 
     try {
-      await api.put(`/tasks/edit/${editTask.id}`, { ...editTask, assigned_to: editTask.assigned_to || null })
-      setEditModal(false)
-      setEditTask(null);
-      setErrors({});
-      fetchAllData();
-      toast.success('Status Updated Successfully!')
+      const formData = new FormData();
+
+      formData.append("title", editTask.title);
+      formData.append("description", editTask.description);
+      formData.append("status", editTask.status);
+      formData.append("priority", editTask.priority);
+      formData.append("due_date", editTask.due_date);
+      formData.append("assigned_to", editTask.assigned_to);
+
+      // ✅ Append New Files (if selected)
+      taskFiles.forEach((file) => {
+        formData.append("attachments", file);
+      });
+
+      await api.put(`/tasks/edit/${editTask.id}`, formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      });
+
+      toast.success("Task Updated Successfully!");
+
+      setEditModal(false);
+
+      setTaskFiles([]);
+
+      fetchToDoTasks();
+      fetchCompletedTaskData();
+      fetchInProgressData();
     } catch (err) {
-      console.log(err)
-      toast.error('Error Updating Status!')
+      console.log(err);
+      toast.error("Failed to Update Task!");
     }
-  }
+  };
+
 
   const handleChange = (e) => {
     const newAddTask = { ...addTask, [e.target.name]: e.target.value };
@@ -265,7 +312,7 @@ const Tasks = () => {
 
       <div className="pl-3 flex flex-wrap gap-2 items-center justify-between mt-auto">
         <div className="flex items-center gap-2">
-          <span className={`px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider ${item.priority === "URGENT" ? "bg-red-100 text-red-700 animate-pulse" :
+          <span className={`px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider ${item.priority === "URGENT" ? "bg-red-100 text-red-700 animate-pulse blink" :
             item.priority === "HIGH" ? "bg-orange-100 text-orange-700" :
               item.priority === "MEDIUM" ? "bg-yellow-100 text-yellow-700" :
                 "bg-blue-100 text-blue-700"
@@ -371,7 +418,7 @@ const Tasks = () => {
           <div className="bg-white w-[500px] rounded-2xl shadow-2xl overflow-hidden animate-scaleUp">
             <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
               <h2 className="text-xl font-bold text-slate-800">{editModal ? "Edit Task" : "Create New Task"}</h2>
-              <button onClick={() => { setModal(false); setEditModal(false); setEditTask(null); }} className="text-slate-400 hover:text-rose-500 transition-colors">
+              <button onClick={() => { setModal(false); setEditModal(false); setEditTask(null); setTaskFiles([]) }} className="text-slate-400 hover:text-rose-500 transition-colors">
                 <FiPlus size={24} className="rotate-45" />
               </button>
             </div>
@@ -451,9 +498,51 @@ const Tasks = () => {
                   </select>
                 </div>
               </div>
+              {/* ✅ MULTIPLE FILE UPLOAD FIELD */}
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-500 uppercase">
+                  Attach Files
+                </label>
+
+                <input
+                  type="file"
+                  multiple
+                  onChange={handleFileChange}
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                />
+
+                {/* ✅ SHOW UPLOADED FILES LIST */}
+                {taskFiles.length > 0 && (
+                  <div className="mt-3 space-y-2">
+                    <p className="text-xs font-bold text-slate-400 uppercase">
+                      Selected Files:
+                    </p>
+
+                    {taskFiles.map((file, index) => (
+                      <div
+                        key={index}
+                        className="flex justify-between items-center bg-slate-100 px-3 py-2 rounded-lg"
+                      >
+                        <p className="text-sm text-slate-700 truncate">
+                          {file.name}
+                        </p>
+
+                        <button
+                          type="button"
+                          onClick={() => removeFile(index)}
+                          className="text-rose-500 hover:text-rose-700 font-bold"
+                        >
+                          ❌
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
 
               <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
-                <button type="button" onClick={() => { setModal(false); setEditModal(false); setEditTask(null); }} className="px-5 py-2 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors">
+                <button type="button" onClick={() => { setModal(false); setEditModal(false); setEditTask(null); setTaskFiles([]) }} className="px-5 py-2 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors">
                   Cancel
                 </button>
                 <button type="submit" className="px-6 py-2 rounded-xl bg-blue-600 text-white font-bold shadow-lg hover:bg-blue-800 hover:scale-105 active:scale-95 transition-all">

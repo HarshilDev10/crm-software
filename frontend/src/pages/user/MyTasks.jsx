@@ -123,7 +123,7 @@ const TasksTable = () => {
 
   const getPriorityStyles = (priority) => {
     switch (priority) {
-      case "URGENT": return "text-rose-600 font-black";
+      case "URGENT": return "text-rose-600 font-black blink";
       case "HIGH": return "text-amber-600 font-bold";
       case "MEDIUM": return "text-blue-600 font-bold";
       default: return "text-slate-500 font-medium";
