@@ -415,7 +415,7 @@ const Tasks = () => {
       {/* MODALS */}
       {(modal || editModal) && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn">
-          <div className="bg-white w-[500px] rounded-2xl shadow-2xl overflow-hidden animate-scaleUp">
+          <div className="bg-white w-[95%] sm:w-[500px] rounded-2xl shadow-2xl overflow-hidden animate-scaleUp">
             <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
               <h2 className="text-xl font-bold text-slate-800">{editModal ? "Edit Task" : "Create New Task"}</h2>
               <button onClick={() => { setModal(false); setEditModal(false); setEditTask(null); setTaskFiles([]) }} className="text-slate-400 hover:text-rose-500 transition-colors">
@@ -450,7 +450,7 @@ const Tasks = () => {
                 {errors.description && <p className="text-rose-500 text-[10px] font-bold mt-1 ml-1 uppercase">{errors.description}</p>}
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-500 uppercase">Status</label>
                   <select name="status" value={editModal ? editTask.status : addTask.status}
@@ -474,7 +474,7 @@ const Tasks = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-500 uppercase">Due Date</label>
                   <input type="date" name="due_date" value={editModal ? editTask.due_date : addTask.due_date}

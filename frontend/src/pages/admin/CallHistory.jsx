@@ -77,72 +77,126 @@ const CallHistory = () => {
       {loading ? (
         <div className="text-center py-12 text-slate-500 font-medium">Loading...</div>
       ) : (
-        <div className="glass-card rounded-2xl border border-slate-200/60 shadow-lg overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead className="bg-slate-50/80 text-slate-600 border-b border-slate-200">
-                <tr>
-                  <th className="p-4 font-semibold text-sm">User</th>
-                  <th className="p-4 font-semibold text-sm">Contact</th>
-                  <th className="p-4 font-semibold text-sm text-center">Status</th>
-                  <th className="p-4 font-semibold text-sm">Notes</th>
-                  <th className="p-4 font-semibold text-sm text-center">Date & Time</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredHistory.length === 0 ? (
+        <>
+          <div className="glass-card rounded-2xl border border-slate-200/60 shadow-lg overflow-hidden hidden md:block">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead className="bg-slate-50/80 text-slate-600 border-b border-slate-200">
                   <tr>
-                    <td colSpan="5" className="p-10 text-center text-slate-400 italic">
-                      No call history found.
-                    </td>
+                    <th className="p-4 font-semibold text-sm">User</th>
+                    <th className="p-4 font-semibold text-sm">Contact</th>
+                    <th className="p-4 font-semibold text-sm text-center">Status</th>
+                    <th className="p-4 font-semibold text-sm">Notes</th>
+                    <th className="p-4 font-semibold text-sm text-center">Date & Time</th>
                   </tr>
-                ) : (
-                  filteredHistory.map((item) => (
-                    <tr key={item.id} className="hover:bg-blue-50/40 transition-colors">
-                      <td className="p-4">
-                        <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600">
-                            <FiUser size={14} />
-                          </div>
-                          <span className="font-medium text-slate-800">{item.user_name || "—"}</span>
-                        </div>
-                      </td>
-                      <td className="p-4">
-                        <div className="font-medium text-slate-800">{item.contact_name || "—"}</div>
-                        <div className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                          <FiSmartphone size={10} /> {item.phone}
-                        </div>
-                      </td>
-                      <td className="p-4 text-center">
-                        <span
-                          className={`inline-flex px-3 py-1 rounded-full text-xs font-semibold uppercase ${
-                            item.status === "completed"
-                              ? "bg-emerald-100 text-emerald-700"
-                              : item.status === "failed"
-                              ? "bg-rose-100 text-rose-700"
-                              : item.status === "busy"
-                              ? "bg-amber-100 text-amber-700"
-                              : "bg-slate-100 text-slate-600"
-                          }`}
-                        >
-                          {(item.status || "").replace("_", " ")}
-                        </span>
-                      </td>
-                      <td className="p-4 max-w-xs">
-                        <div className="text-sm text-slate-600 line-clamp-2" title={item.notes}>
-                          {item.notes || "—"}
-                        </div>
-                      </td>
-                      <td className="p-4 text-center text-sm text-slate-600 whitespace-nowrap">
-                        {formatCallDateTime(item.call_time)}
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredHistory.length === 0 ? (
+                    <tr>
+                      <td colSpan="5" className="p-10 text-center text-slate-400 italic">
+                        No call history found.
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    filteredHistory.map((item) => (
+                      <tr key={item.id} className="hover:bg-blue-50/40 transition-colors">
+                        <td className="p-4">
+                          <div className="flex items-center gap-2">
+                            <div className="w-8 h-8 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600">
+                              <FiUser size={14} />
+                            </div>
+                            <span className="font-medium text-slate-800">{item.user_name || "—"}</span>
+                          </div>
+                        </td>
+                        <td className="p-4">
+                          <div className="font-medium text-slate-800">{item.contact_name || "—"}</div>
+                          <div className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                            <FiSmartphone size={10} /> {item.phone}
+                          </div>
+                        </td>
+                        <td className="p-4 text-center">
+                          <span
+                            className={`inline-flex px-3 py-1 rounded-full text-xs font-semibold uppercase ${item.status === "completed"
+                              ? "bg-emerald-100 text-emerald-700"
+                              : item.status === "failed"
+                                ? "bg-rose-100 text-rose-700"
+                                : item.status === "busy"
+                                  ? "bg-amber-100 text-amber-700"
+                                  : "bg-slate-100 text-slate-600"
+                              }`}
+                          >
+                            {(item.status || "").replace("_", " ")}
+                          </span>
+                        </td>
+                        <td className="p-4 max-w-xs">
+                          <div className="text-sm text-slate-600 line-clamp-2" title={item.notes}>
+                            {item.notes || "—"}
+                          </div>
+                        </td>
+                        <td className="p-4 text-center text-sm text-slate-600 whitespace-nowrap">
+                          {formatCallDateTime(item.call_time)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
+          <div className="md:hidden space-y-4">
+            {filteredHistory.length === 0 ? (
+              <div className="text-center py-10 text-slate-400 italic">
+                No call history found.
+              </div>
+            ) : (
+              filteredHistory.map((item) => (
+                <div key={item.id} className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm flex flex-col gap-3">
+                  <div className="flex justify-between items-start">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600 shrink-0">
+                        <FiUser size={18} />
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-slate-800">{item.contact_name || "Unknown"}</h3>
+                        <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
+                          <FiSmartphone size={10} /> {item.phone}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-xs font-bold text-slate-400 block">{formatCallDateTime(item.call_time).split('•')[0]}</span>
+                      <span className="text-xs text-slate-400 block mt-0.5">{formatCallDateTime(item.call_time).split('•')[1]}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between border-t border-slate-50 pt-3">
+                    <span
+                      className={`inline-flex px-2.5 py-1 rounded-lg text-xs font-bold uppercase ${item.status === "completed"
+                        ? "bg-emerald-100 text-emerald-700"
+                        : item.status === "failed"
+                          ? "bg-rose-100 text-rose-700"
+                          : item.status === "busy"
+                            ? "bg-amber-100 text-amber-700"
+                            : "bg-slate-100 text-slate-600"
+                        }`}
+                    >
+                      {(item.status || "").replace("_", " ")}
+                    </span>
+                    <span className="text-xs text-slate-400 font-medium">
+                      by {item.user_name || "—"}
+                    </span>
+                  </div>
+
+                  {item.notes && (
+                    <div className="bg-slate-50 p-3 rounded-lg text-sm text-slate-600 italic border border-slate-100">
+                      "{item.notes}"
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </>
       )}
     </div>
   );
