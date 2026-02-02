@@ -15,10 +15,28 @@ const Users = () => {
   const [editModal, setEditModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
 
-  const [form, setForm] = useState({ name: "", department_id: "", designation_id: "", gender: "" });
+const [form, setForm] = useState({
+  name: "",
+  email: "",
+  password: "",
+  department_id: "",
+  designation_id: "",
+  gender: "",
+  image: null, 
+});
+  const [errors, setErrors] = useState({});
 
   const resetForm = () => {
-    setForm({ name: "", department_id: "", designation_id: "", gender: "" });
+setForm({
+  name: "",
+  email: "",
+  password: "",
+  department_id: "",
+  designation_id: "",
+  gender: "",
+  image: null, 
+});
+    setErrors({});
     setFilteredDesignations([]);
     setEditingId(null);
   };
@@ -29,34 +47,126 @@ const Users = () => {
 
   useEffect(() => { fetchUsers(); fetchDepartments(); fetchDesignations(); }, []);
 
-  const handleChange = (e) => setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  const handleChange = (e) => {
+  const { name, value, files } = e.target;
+
+  if (name === "image") {
+    setForm((prev) => ({ ...prev, image: files[0] }));
+    return;
+  }
+
+  setForm((prev) => ({ ...prev, [name]: value }));
+
+  if (errors[name]) {
+    setErrors((prev) => ({ ...prev, [name]: "" }));
+  }
+};
+
+
+  const validate = () => {
+    const newErrors = {};
+    if (!form.name.trim()) newErrors.name = "Name is required";
+    if (!form.gender) newErrors.gender = "Gender is required";
+    if (!form.department_id) newErrors.department_id = "Department is required";
+    if (!form.designation_id) newErrors.designation_id = "Designation is required";
+
+    if (addModal) {
+      if (!form.email.trim()) {
+        newErrors.email = "Email is required";
+      } else if (!/\S+@\S+\.\S+/.test(form.email)) {
+        newErrors.email = "Invalid email format";
+      }
+      if (!form.password) {
+        newErrors.password = "Password is required";
+      } else if (form.password.length < 6) {
+        newErrors.password = "Password must be at least 6 characters";
+      }
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
 
   const openAddModal = () => { resetForm(); setAddModal(true); };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    try {
-      await api.post("/register", form);
-      toast.success("User added successfully");
-      setAddModal(false); resetForm(); fetchUsers();
-    } catch (err) { toast.error("Failed to add user"); }
-  };
+const handleSubmit = async (e) => {
+  e.preventDefault();
+  if (!validate()) return;
+
+  try {
+    const formData = new FormData();
+
+    formData.append("name", form.name);
+    formData.append("email", form.email);
+    formData.append("password", form.password);
+    formData.append("department", form.department_id);
+    formData.append("designation", form.designation_id);
+    formData.append("gender", form.gender);
+
+    if (form.image) {
+      formData.append("image", form.image);
+    }
+
+    await api.post("/register", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+
+    toast.success("User added successfully!");
+    setAddModal(false);
+    resetForm();
+    fetchUsers();
+
+  } catch (err) {
+    toast.error(err.response?.data?.error || "Failed to add user");
+  }
+};
+
 
   const openEditModal = (user) => {
     setEditingId(user.id);
-    setForm({ name: user.name, department_id: user.department, designation_id: user.designation, gender: user.gender });
+    setForm({
+  name: user.name,
+  email: user.email || "",
+  password: "",
+  department_id: user.department,
+  designation_id: user.designation,
+  gender: user.gender,
+  image: null, 
+});
+
     setEditModal(true);
+    setErrors({});
   };
 
   const handleUpdate = async (e) => {
-    e.preventDefault();
-    try {
-      await api.put(`/users/${editingId}`, {
-        name: form.name, department: form.department_id, designation: form.designation_id, gender: form.gender
-      }, { withCredentials: true });
-      toast.success("User updated"); setEditModal(false); fetchUsers();
-    } catch (err) { toast.error("Failed to update user"); }
-  };
+  e.preventDefault();
+  if (!validate()) return;
+
+  try {
+    const formData = new FormData();
+
+    formData.append("name", form.name);
+    formData.append("department", form.department_id);
+    formData.append("designation", form.designation_id);
+    formData.append("gender", form.gender);
+
+    if (form.image) {
+      formData.append("image", form.image);
+    }
+
+    await api.put(`/users/${editingId}`, formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+
+    toast.success("User updated successfully!");
+    setEditModal(false);
+    fetchUsers();
+
+  } catch (err) {
+    toast.error(err.response?.data?.error || "Failed to update user");
+  }
+};
+
 
   const handleDelete = async (id) => {
     if (!window.confirm("Are you sure you want to delete user?")) return;
@@ -204,18 +314,42 @@ const Users = () => {
 
             <form onSubmit={addModal ? handleSubmit : handleUpdate} className="p-6 space-y-4">
               <div>
+  <label className="text-xs font-bold text-slate-500 uppercase">
+    Profile Image
+  </label>
+
+  <input
+    type="file"
+    name="image"
+    accept="image/*"
+    onChange={handleChange}
+    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+  />
+
+  {/* Preview file name */}
+  {form.image && (
+    <p className="text-[10px] mt-1 text-green-600 font-bold">
+      Selected: {form.image.name}
+    </p>
+  )}
+</div>
+
+              <div>
                 <label className="text-xs font-bold text-slate-500 uppercase">Full Name</label>
-                <input type="text" name='name' value={form.name} onChange={handleChange} placeholder="Enter full name" className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none" required />
+                <input type="text" name='name' value={form.name} onChange={handleChange} placeholder="Enter full name" className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${errors.name ? 'border-rose-500' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none`} />
+                {errors.name && <p className="text-rose-500 text-[10px] font-bold mt-1 ml-1 uppercase">{errors.name}</p>}
               </div>
               {addModal && (
                 <div className="space-y-4">
                   <div>
                     <label className="text-xs font-bold text-slate-500 uppercase">Email</label>
-                    <input type="email" name='email' value={form.email} onChange={handleChange} placeholder="Enter email" className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none" required />
+                    <input type="email" name='email' value={form.email} onChange={handleChange} placeholder="Enter email" className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${errors.email ? 'border-rose-500' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none`} />
+                    {errors.email && <p className="text-rose-500 text-[10px] font-bold mt-1 ml-1 uppercase">{errors.email}</p>}
                   </div>
                   <div>
                     <label className="text-xs font-bold text-slate-500 uppercase">Password</label>
-                    <input type="password" name='password' value={form.password} onChange={handleChange} placeholder="Enter password" className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none" required />
+                    <input type="password" name='password' value={form.password} onChange={handleChange} placeholder="Enter password" className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${errors.password ? 'border-rose-500' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none`} />
+                    {errors.password && <p className="text-rose-500 text-[10px] font-bold mt-1 ml-1 uppercase">{errors.password}</p>}
                   </div>
                 </div>
               )}
@@ -223,42 +357,39 @@ const Users = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs font-bold text-slate-500 uppercase">Department</label>
-                  <select value={form.department_id || form.department} onChange={(e) => {
-                    // Logic from original code for department change
-                    const deptVal = e.target.value;
-                    if (addModal) {
-                      const deptName = deptVal;
-                      setForm(prev => ({ ...prev, department: deptName, designation: "" }));
-                      const selectedDept = departments.find(d => d.name === deptName);
-                      setFilteredDesignations(designations.filter(d => d.department_id === selectedDept?.department_id));
-                    } else {
-                      setForm(prev => ({ ...prev, department_id: Number(deptVal), designation_id: "" }));
-                    }
-                  }} className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none">
+                  <select name="department_id" value={form.department_id} onChange={(e) => {
+                    const val = Number(e.target.value);
+                    setForm(prev => ({ ...prev, department_id: val, designation_id: "" }));
+                    if (errors.department_id) setErrors(prev => ({ ...prev, department_id: "" }));
+                  }} className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${errors.department_id ? 'border-rose-500' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none`}>
                     <option value="">Select Dept</option>
-                    {departments.map((item) => <option key={item.department_id} value={addModal ? item.name : item.department_id}>{item.name}</option>)}
+                    {departments.map((item) => <option key={item.department_id} value={item.department_id}>{item.name}</option>)}
                   </select>
+                  {errors.department_id && <p className="text-rose-500 text-[10px] font-bold mt-1 ml-1 uppercase">{errors.department_id}</p>}
                 </div>
                 <div>
                   <label className="text-xs font-bold text-slate-500 uppercase">Designation</label>
-                  <select value={addModal ? form.designation : form.designation_id} onChange={(e) => {
-                    const val = e.target.value;
-                    addModal ? setForm(prev => ({ ...prev, designation: val })) : setForm(prev => ({ ...prev, designation_id: val }));
-                  }} disabled={!(addModal ? form.department : form.department_id)} className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none">
+                  <select name="designation_id" value={form.designation_id} onChange={(e) => {
+                    const val = Number(e.target.value);
+                    setForm(prev => ({ ...prev, designation_id: val }));
+                    if (errors.designation_id) setErrors(prev => ({ ...prev, designation_id: "" }));
+                  }} disabled={!form.department_id} className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${errors.designation_id ? 'border-rose-500' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none`}>
                     <option value="">Select Role</option>
-                    {filteredDesignations.map((item) => <option key={item.id} value={addModal ? item.name : item.id}>{item.name}</option>)}
+                    {filteredDesignations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                   </select>
+                  {errors.designation_id && <p className="text-rose-500 text-[10px] font-bold mt-1 ml-1 uppercase">{errors.designation_id}</p>}
                 </div>
               </div>
 
               <div>
                 <label className="text-xs font-bold text-slate-500 uppercase">Gender</label>
-                <select name='gender' value={form.gender} onChange={handleChange} className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none">
+                <select name='gender' value={form.gender} onChange={handleChange} className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${errors.gender ? 'border-rose-500' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none`}>
                   <option value="">Select Gender</option>
                   <option value="MALE">Male</option>
                   <option value="FEMALE">Female</option>
                   <option value="OTHER">Other</option>
                 </select>
+                {errors.gender && <p className="text-rose-500 text-[10px] font-bold mt-1 ml-1 uppercase">{errors.gender}</p>}
               </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">

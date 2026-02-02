@@ -1,11 +1,31 @@
-import React, { useEffect, useState } from "react";
-import { FiEdit, FiTrash, FiSearch, FiFilter, FiPlus, FiEye, FiCalendar, FiSmartphone, FiMail, FiLayers, FiActivity, FiX, FiCheckCircle } from "react-icons/fi";
-import { useParams } from "react-router-dom";
+import React, { useEffect, useState, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../../utils/RoutingApi";
 import { RiAlarmLine, RiChat1Line, RiPhoneLine } from "react-icons/ri";
+import { FiSearch, FiFilter, FiLayers, FiEye, FiX, FiEdit, FiSmartphone, FiMail } from "react-icons/fi";
 
 const MyLeads = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const highlightId = location.state?.highlightId;
+  const [activeHighlight, setActiveHighlight] = useState(highlightId);
+  const processedHighlight = useRef(null);
+
+  useEffect(() => {
+    if (highlightId && processedHighlight.current !== highlightId) {
+      processedHighlight.current = highlightId;
+      setActiveHighlight(highlightId);
+
+      const timer = setTimeout(() => {
+        setActiveHighlight(null);
+        // Clear highlightId from location state
+        navigate(location.pathname, { replace: true, state: {} });
+      }, 8000);
+      return () => clearTimeout(timer);
+    }
+  }, [highlightId, location.pathname, navigate]);
+
   const [leads, setLeads] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -29,11 +49,9 @@ const MyLeads = () => {
     lead_status: "",
   });
 
-  const { id } = useParams();
-
   const fetchLeads = async () => {
     try {
-      const response = await api.get(`/user/leads`, { withCredentials: true });
+      const response = await api.get("/user/leads", { withCredentials: true });
       setLeads(response.data);
     } catch (err) {
       console.log("Error Fetching Data!", err);
@@ -52,7 +70,22 @@ const MyLeads = () => {
   useEffect(() => {
     fetchLeads();
     fetchActiveReports();
-  }, [id]);
+  }, []);
+
+  useEffect(() => {
+    if (activeHighlight) {
+      const timer = setTimeout(() => {
+        const elements = document.querySelectorAll('.blink-effect');
+        const visibleElement = Array.from(elements).find(el => el.offsetParent !== null);
+        if (visibleElement) {
+          visibleElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        // Reset processed ref to allow highlighting the same item again if navigated back
+        processedHighlight.current = null;
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [activeHighlight, leads]);
 
   const handleView = async (id) => {
     try {
@@ -102,11 +135,13 @@ const MyLeads = () => {
         status: callStatus,
         notes: callNotes
       });
+      toast.success("Call disposition saved");
       setShowCallModal(false);
       setCallNotes("");
       setCallStatus("completed");
     } catch (err) {
       console.error("Failed to update call", err);
+      toast.error("Failed to update call status");
     }
   };
 
@@ -260,7 +295,7 @@ const MyLeads = () => {
           filteredLeads.map((item, index) => (
             <div
               key={item.id}
-              className="glass-card p-5 rounded-xl border border-slate-100 shadow-sm animate-fadeInUp"
+              className={`glass-card p-5 rounded-xl border border-slate-100 shadow-sm animate-fadeInUp ${activeHighlight == item.id ? 'blink-effect' : ''}`}
               style={{ animationDelay: `${index * 0.05}s` }}
             >
               <div className="flex justify-between items-start mb-3">
@@ -341,7 +376,7 @@ const MyLeads = () => {
                 </tr>
               ) : (
                 filteredLeads.map((item, index) => (
-                  <tr key={item.id} className={`hover:bg-blue-50/40 transition-colors ${activeLeads.includes(item.id) ? "bg-blue-50/70" : ""}`}>
+                  <tr key={item.id} className={`hover:bg-blue-50/40 transition-colors ${activeLeads.includes(item.id) ? "bg-blue-50/70" : ""} ${activeHighlight == item.id ? 'blink-effect' : ''}`}>
                     <td className="p-4">
                       <div className="font-bold text-slate-800">{item.name}</div>
                       <div className="text-xs text-slate-400">{item.company || "No Company"} • {item.lead_source}</div>
@@ -552,7 +587,7 @@ const MyLeads = () => {
 
               <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
                 <button type="button" onClick={() => setFollowModal(false)} className="px-6 py-2 rounded-xl font-bold text-slate-500 hover:bg-slate-100 transition-all">Cancel</button>
-                <button type="submit" className="px-8 py-2 bg-blue-600 text-white font-bold rounded-xl shadow-lg hover:shadow-blue-500/30 hover:scale-105 transition-all">Log Follow Up</button>
+                <button type="submit" className="px-8 py-2 bg-blue-600 text-white font-bold rounded-xl shadow-lg hover:shadow-blue-500/30 hover:scale-105 transition-all">Follow Up</button>
               </div>
             </form>
           </div>
@@ -571,7 +606,7 @@ const MyLeads = () => {
                 <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Outcome</label>
                 <select value={callStatus} onChange={(e) => setCallStatus(e.target.value)} className="w-full p-3 rounded-xl bg-slate-50 border border-slate-200 font-bold text-slate-600 outline-none">
                   <option value="completed">Call Completed</option>
-                  <option value="busy">Busy / Recieve later</option>
+                  <option value="busy">Busy / Receive later</option>
                   <option value="no_answer">No Answer</option>
                   <option value="cancelled">Cancelled</option>
                 </select>
@@ -582,7 +617,7 @@ const MyLeads = () => {
               </div>
             </div>
             <div className="p-6 bg-slate-50 flex justify-end gap-3">
-              <button onClick={handleUpdateCall} className="w-full py-3 bg-emerald-600 text-white font-bold rounded-xl shadow-lg hover:bg-emerald-700 transition-all">Complete Disposition</button>
+              <button onClick={handleUpdateCall} className="w-full py-3 bg-emerald-600 text-white font-bold rounded-xl shadow-lg hover:bg-emerald-700 transition-all">Complete</button>
             </div>
           </div>
         </div>

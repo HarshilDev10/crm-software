@@ -64,6 +64,7 @@ const UserSidebar = () => {
           bg-[#0f172a] flex flex-col shadow-2xl
           transform transition-all duration-500 ease-in-out z-[65]
           border-r border-white/5
+          rounded-r-4xl
           ${open ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
           lg:relative lg:shadow-none
         `}
@@ -85,7 +86,7 @@ const UserSidebar = () => {
         </div>
 
         {/* MENU ITEMS - NO SCROLL */}
-        <nav className="flex-1 px-3 py-3 space-y-1 overflow-hidden relative z-10">
+        <nav className="flex-1 px-3 py-3 space-y-0.5 overflow-hidden relative z-10">
           {menu.map((item, index) => {
             const active = location.pathname === item.path;
 
@@ -127,7 +128,7 @@ const UserSidebar = () => {
         </nav>
 
         {/* LOGOUT BUTTON */}
-        <div className="px-3 py-3 border-t border-white/5 bg-slate-900/50 shrink-0">
+        <div className="px-3 py-3 border-t border-white/5 shrink-0">
           <Link
             to="/logout"
             className="flex items-center justify-center gap-3 px-4 py-2 rounded-xl text-sm font-bold text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 transition-all group"

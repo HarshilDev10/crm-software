@@ -12,6 +12,8 @@ import {
   RiCalendar2Line,
   RiVideoChatLine,
   RiLogoutBoxRLine,
+  RiPhoneLine,
+  RiChat1Line,
 } from "react-icons/ri";
 import { TbReportAnalytics } from "react-icons/tb";
 import logo from "../../assets/logo.png";
@@ -35,6 +37,8 @@ const AdminSidebar = () => {
     { name: "Projects", path: "/admin/projects", icon: <RiFolderChartLine /> },
     { name: "Calendar", path: "/admin/calendar", icon: <RiCalendar2Line /> },
     { name: "Meetings", path: "/admin/meetings", icon: <RiVideoChatLine /> },
+    { name: "Call History", path: "/admin/callhistory", icon: <RiPhoneLine /> },
+    { name: "SMS History", path: "/admin/smshistory", icon: <RiChat1Line /> },
   ];
 
   return (

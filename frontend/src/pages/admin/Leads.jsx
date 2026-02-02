@@ -1,10 +1,30 @@
-import React, { useEffect, useState } from "react";
-import { FiEdit, FiTrash, FiSearch, FiFilter, FiPlus, FiUser, FiMail, FiPhone, FiBriefcase, FiX, FiCheckCircle, FiInfo, FiTag } from "react-icons/fi";
+import React, { useEffect, useState, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { FiEdit, FiTrash, FiSearch, FiFilter, FiPlus, FiUser, FiMail, FiPhone, FiBriefcase, FiX, FiCheckCircle, FiInfo, FiTag, FiEye, FiCalendar } from "react-icons/fi";
 import toast from "react-hot-toast";
 import api from "../../utils/RoutingApi";
 import ExportToExcel from "../../components/admin/ExportToExcel";
 
 const Leads = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const highlightId = location.state?.highlightId;
+  const [activeHighlight, setActiveHighlight] = useState(null);
+
+  useEffect(() => {
+    if (highlightId) {
+      // Immediately clear the location state to prevent re-highlight on refresh
+      navigate(location.pathname, { replace: true, state: {} });
+      setActiveHighlight(highlightId);
+
+      // Stop the highlight after 7 seconds
+      const timer = setTimeout(() => {
+        setActiveHighlight(null);
+      }, 7000);
+      return () => clearTimeout(timer);
+    }
+  }, [highlightId, location.pathname, navigate]);
+
   const [leads, setLeads] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
@@ -14,6 +34,8 @@ const Leads = () => {
   const [assignUserId, setAssignUserId] = useState("");
   const [isEdit, setIsEdit] = useState(false);
   const [editLeadId, setEditLeadId] = useState(null);
+  const [viewModalOpen, setViewModalOpen] = useState(false);
+  const [viewLeadData, setViewLeadData] = useState(null);
 
   const [form, setformData] = useState({
     name: "",
@@ -24,10 +46,14 @@ const Leads = () => {
     lead_status: "",
     priority: "",
     description: "",
+    assigned_to: null,
   });
 
   const [statusFilter, setStatusFilter] = useState("all");
   const [priorityFilter, setPriorityFilter] = useState("all");
+
+  // Validation errors
+  const [formErrors, setFormErrors] = useState({});
 
   //SELECTED DELETE
   const [selectedIds, setSelectedIds] = useState([]);
@@ -94,29 +120,65 @@ const Leads = () => {
     setIsEdit(true);
     setEditLeadId(lead.id);
 
+    // Strip +91 prefix when loading phone number for editing
+    const phoneWithoutPrefix = lead.phone?.startsWith('+91')
+      ? lead.phone.substring(3)
+      : lead.phone;
+
     setformData({
       name: lead.name,
       company: lead.company,
       email: lead.email,
-      phone: lead.phone,
+      phone: phoneWithoutPrefix,
       lead_source: lead.lead_source,
       lead_status: lead.lead_status,
       priority: lead.priority,
       description: lead.description || "",
+      assigned_to: lead.assigned_to || null,
     });
 
+    setFormErrors({});
     setModalOpen(true);
+  };
+
+  const handleViewLead = (lead) => {
+    setViewLeadData(lead);
+    setViewModalOpen(true);
+  };
+
+  const validateForm = () => {
+    const errors = {};
+
+    if (!form.phone.trim()) {
+      errors.phone = "Contact number is required";
+    } else if (!/^[0-9]{10}$/.test(form.phone.replace(/\s/g, ''))) {
+      errors.phone = "Phone number must be exactly 10 digits";
+    }
+
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
   };
 
   const handleSave = async (e) => {
     e.preventDefault();
 
+    if (!validateForm()) {
+      toast.error("Please fix validation errors");
+      return;
+    }
+
     try {
+      // Prepend +91 to phone number before sending to backend
+      const dataToSubmit = {
+        ...form,
+        phone: `+91${form.phone.replace(/\s/g, '')}`
+      };
+
       if (isEdit) {
-        await api.put(`/leads/${editLeadId}`, form);
+        await api.put(`/leads/${editLeadId}`, dataToSubmit);
         toast.success("Lead Updated Successfully!");
       } else {
-        await api.post("/leads", form);
+        await api.post("/leads", dataToSubmit);
         toast.success("Lead Added Successfully!");
       }
 
@@ -129,8 +191,10 @@ const Leads = () => {
         lead_status: "",
         priority: "",
         description: "",
+        assigned_to: null,
       });
 
+      setFormErrors({});
       setIsEdit(false);
       setEditLeadId(null);
       setModalOpen(false);
@@ -173,6 +237,7 @@ const Leads = () => {
       lead_status: "",
       priority: "",
       description: "",
+      assigned_to: "",
     });
 
     setModalOpen(true);
@@ -214,6 +279,21 @@ const Leads = () => {
     fetchLeads();
     fetchUsers();
   }, []);
+
+  useEffect(() => {
+    if (activeHighlight) {
+      const timer = setTimeout(() => {
+        const elements = document.querySelectorAll('.blink-effect');
+        const visibleElement = Array.from(elements).find(el => el.offsetParent !== null);
+        if (visibleElement) {
+          visibleElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        // Reset processed ref to allow highlighting the same item again if navigated back
+        processedHighlight.current = null;
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [activeHighlight, leads]);
 
   return (
     <div className="w-full h-full animate-fadeIn">
@@ -303,7 +383,7 @@ const Leads = () => {
         {filteredLeads.map((item, index) => (
           <div
             key={item.id}
-            className="glass-card p-5 rounded-xl border border-slate-100 shadow-sm animate-fadeInUp"
+            className={`glass-card p-5 rounded-xl border border-slate-100 shadow-sm animate-fadeInUp ${activeHighlight == item.id ? 'blink-effect' : ''}`}
             style={{ animationDelay: `${index * 0.05}s` }}
           >
             <div className="flex justify-between items-start mb-3">
@@ -361,6 +441,13 @@ const Leads = () => {
               </div>
               <div className="flex gap-2">
                 <button
+                  className="p-2 text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100"
+                  onClick={() => handleViewLead(item)}
+                  title="View Details"
+                >
+                  <FiEye size={16} />
+                </button>
+                <button
                   className="p-2 text-indigo-600 bg-indigo-50 rounded-lg hover:bg-indigo-100"
                   onClick={() => handleEdit(item)}
                 >
@@ -408,7 +495,7 @@ const Leads = () => {
               {filteredLeads.map((item, index) => (
                 <tr
                   key={item.id}
-                  className="hover:bg-blue-50/40 transition-colors"
+                  className={`hover:bg-blue-50/40 transition-colors ${activeHighlight == item.id ? 'blink-effect' : ''}`}
                 >
                   <td className="p-4 text-center">
                     <input
@@ -465,6 +552,13 @@ const Leads = () => {
 
                   <td className="p-4 text-center">
                     <div className="flex justify-center gap-2">
+                      <button
+                        className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                        onClick={() => handleViewLead(item)}
+                        title="View Lead"
+                      >
+                        <FiEye size={18} />
+                      </button>
                       <button
                         className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
                         onClick={() => handleEdit(item)}
@@ -532,9 +626,10 @@ const Leads = () => {
                     className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all" />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase">Phone</label>
-                  <input type="text" name="phone" value={form.phone} onChange={handleChange} placeholder="+1 234 567 890"
+                  <label className="text-xs font-bold text-slate-500 uppercase">Phone <span className="text-red-500">*</span></label>
+                  <input type="text" name="phone" value={form.phone} onChange={handleChange} placeholder="Enter 10 digit phone number"
                     className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all" />
+                  {formErrors.phone && <span className="text-red-500 text-xs mt-1 block">{formErrors.phone}</span>}
                 </div>
               </div>
 
@@ -592,6 +687,103 @@ const Leads = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* VIEW LEAD MODAL */}
+      {viewModalOpen && viewLeadData && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn">
+          <div className="bg-white w-[600px] rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-4">
+            <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center">
+                  <FiBriefcase size={20} />
+                </div>
+                <div>
+                  <h2 className="text-xl font-bold text-slate-800">{viewLeadData.name}</h2>
+                  <p className="text-sm text-slate-500 font-medium">{viewLeadData.company}</p>
+                </div>
+              </div>
+              <button
+                className="text-slate-400 hover:text-rose-500 transition-colors"
+                onClick={() => setViewModalOpen(false)}
+              >
+                <FiX size={24} />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-6 max-h-[80vh] overflow-y-auto custom-scrollbar">
+              {/* STATUS & PRIORITY BADGES */}
+              <div className="flex gap-3">
+                <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${viewLeadData.lead_status === 'CONVERTED' ? 'bg-emerald-100 text-emerald-700' :
+                  viewLeadData.lead_status === 'LOST' ? 'bg-rose-100 text-rose-700' :
+                    'bg-blue-100 text-blue-700'
+                  }`}>
+                  {viewLeadData.lead_status}
+                </span>
+                <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${viewLeadData.priority === 'URGENT' ? 'bg-rose-100 text-rose-700 blink' :
+                  viewLeadData.priority === 'HIGH' ? 'bg-orange-100 text-orange-700' :
+                    'bg-slate-100 text-slate-600'
+                  }`}>
+                  {viewLeadData.priority} Priority
+                </span>
+              </div>
+
+              {/* CONTACT INFO GRID */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-50 p-4 rounded-xl border border-slate-100">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Email Address</label>
+                  <p className="text-slate-700 font-medium flex items-center gap-2">
+                    <FiMail className="text-blue-500" /> {viewLeadData.email}
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Phone Number</label>
+                  <p className="text-slate-700 font-medium flex items-center gap-2">
+                    <FiPhone className="text-blue-500" /> {viewLeadData.phone}
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Lead Source</label>
+                  <div className="flex items-center gap-2 text-slate-700 font-medium capitalize">
+                    <div className="w-2 h-2 rounded-full bg-indigo-400"></div>
+                    {viewLeadData.lead_source?.toLowerCase().replace('_', ' ')}
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Assigned To</label>
+                  <p className="text-slate-700 font-medium flex items-center gap-2">
+                    <FiUser className="text-blue-500" /> {viewLeadData.assigned_user_name || "Unassigned"}
+                  </p>
+                </div>
+              </div>
+
+              {/* DESCRIPTION */}
+              <div className="space-y-2">
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Description / Notes</label>
+                <div className="bg-white border border-slate-200 rounded-xl p-4 text-slate-600 text-sm leading-relaxed min-h-[100px]">
+                  {viewLeadData.description || "No description provided."}
+                </div>
+              </div>
+
+              {/* FOOTER INFO */}
+              <div className="flex items-center justify-between text-[11px] text-slate-400 font-medium pt-2 border-t border-slate-100">
+                <span className="flex items-center gap-1">
+                  <FiCalendar size={12} /> Created: {viewLeadData.created_at ? new Date(viewLeadData.created_at).toLocaleDateString() : 'N/A'}
+                </span>
+                <span>ID: #{viewLeadData.id}</span>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 px-6 py-4 border-t border-slate-100 flex justify-end">
+              <button
+                onClick={() => setViewModalOpen(false)}
+                className="px-6 py-2 bg-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-300 transition-all"
+              >
+                Close View
+              </button>
+            </div>
           </div>
         </div>
       )}

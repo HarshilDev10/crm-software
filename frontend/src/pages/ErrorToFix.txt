@@ -8,3 +8,23 @@
 -> start and stop validate input field
 
 2.Admin Panel
+
+
+
+----------------
+TESTED FUNCTIONALIIES
+ADMIN -> 
+
+-> DASHBOARD
+-> LEADS
+-> DEPARTMENTS
+-> DESIGNATIONS
+-> TASKS
+-> USERS
+-> PROJECT REPORTS
+-> PROJECTS
+-> CALENDAR
+-> MEETINGS
+
+USER ->
+

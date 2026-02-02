@@ -1,9 +1,30 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import api from "../../utils/RoutingApi";
 import toast from "react-hot-toast";
 import { FiPlus, FiEye, FiX, FiCalendar, FiClock, FiLink, FiUsers, FiVideo, FiCheckCircle, FiXCircle, FiTrendingUp } from "react-icons/fi";
 
 const Meetings = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const highlightId = location.state?.highlightId;
+  const [activeHighlight, setActiveHighlight] = useState(null);
+  const processedHighlight = useRef(null);
+
+  useEffect(() => {
+    if (highlightId) {
+      // Immediately clear the location state to prevent re-highlight on refresh
+      navigate(location.pathname, { replace: true, state: {} });
+      setActiveHighlight(highlightId);
+
+      // Stop the highlight after 7 seconds
+      const timer = setTimeout(() => {
+        setActiveHighlight(null);
+      }, 7000);
+      return () => clearTimeout(timer);
+    }
+  }, [highlightId, location.pathname, navigate]);
+
   const [meetings, setMeetings] = useState([]);
   const [users, setUsers] = useState([]);
 
@@ -18,6 +39,7 @@ const Meetings = () => {
     meet_link: "",
     participants: []
   });
+  const [errors, setErrors] = useState({});
 
   /* ================= FETCH DATA ================= */
 
@@ -45,6 +67,21 @@ const Meetings = () => {
     fetchUsers();
   }, []);
 
+  useEffect(() => {
+    if (activeHighlight) {
+      const timer = setTimeout(() => {
+        const elements = document.querySelectorAll('.blink-effect');
+        const visibleElement = Array.from(elements).find(el => el.offsetParent !== null);
+        if (visibleElement) {
+          visibleElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        // Reset processed ref to allow highlighting the same item again if navigated back
+        processedHighlight.current = null;
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [activeHighlight, meetings]);
+
   /* ================= HANDLERS ================= */
 
   const handleChange = (e) => {
@@ -60,8 +97,23 @@ const Meetings = () => {
     }));
   };
 
+  const validateForm = () => {
+    let newErrors = {};
+    if (!form.title.trim()) newErrors.title = "Meeting title is required";
+    if (!form.meet_link.trim()) newErrors.meet_link = "Meeting link is required";
+    else if (!/^(https?:\/\/)/.test(form.meet_link)) newErrors.meet_link = "Invalid link format";
+    if (!form.meeting_date) newErrors.meeting_date = "Date and time are required";
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
   const handleCreateMeeting = async (e) => {
     e.preventDefault();
+    if (!validateForm()) {
+      toast.error("Please fill required fields");
+      return;
+    }
 
     try {
       await api.post("/meetings", form);
@@ -86,6 +138,19 @@ const Meetings = () => {
     return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   };
 
+  const updateMeetingStatus = async (id, status) => {
+    try {
+      await api.put(`/meetings/status/${id}`, { status });
+      toast.success(`Meeting marked as ${status.toLowerCase()}`);
+      setViewModal(false);
+      setSelectedMeeting(null);
+      fetchMeetings();
+    } catch (err) {
+      console.log(err);
+      toast.error("Failed to update meeting status");
+    }
+  };
+
   // ✅ AUTO CLOSE MEETING AFTER 1 DAY
   const isMeetingClosed = (meetingDate) => {
     const now = new Date();
@@ -97,6 +162,8 @@ const Meetings = () => {
 
     return diffDays > 1; // ✅ Closed if more than 1 day passed
   };
+
+
 
 
   /* ================= UI ================= */
@@ -133,7 +200,7 @@ const Meetings = () => {
           meetings.map((m, index) => (
             <div
               key={m.id}
-              className="glass-card p-5 rounded-xl border border-slate-100 shadow-sm animate-fadeInUp"
+              className={`glass-card p-5 rounded-xl border border-slate-100 shadow-sm animate-fadeInUp ${activeHighlight == m.id ? 'blink-effect' : ''}`}
               style={{ animationDelay: `${index * 0.05}s` }}
             >
               <div className="flex justify-between items-start mb-3">
@@ -240,7 +307,7 @@ const Meetings = () => {
                 </tr>
               ) : (
                 meetings.map((m, index) => (
-                  <tr key={m.id} className="hover:bg-blue-50/40 transition-colors">
+                  <tr key={m.id} className={`hover:bg-blue-50/40 transition-colors ${activeHighlight == m.id ? 'blink-effect' : ''}`}>
                     <td className="p-4 ">
                       <span className="text-sm text-slate-500">#{m.id}</span>
                     </td>
@@ -267,11 +334,16 @@ const Meetings = () => {
                       </span>
                     </td>
                     <td className="p-4 text-center">
-                      {isMeetingClosed(m.meeting_date) ? (
-                        <span className="text-gray-400 font-bold text-xs">
-                          Meeting Closed
+                      {m.status === "CANCELLED" ? (
+                        <span className="text-red-600 p-2 font-bold text-xs">
+                          Meeting Cancelled
                         </span>
-                      ) : (
+                      ) : m.status === "COMPLETED" ? (
+                        <span className="text-green-600 p-2 font-bold text-xs">
+                          Meeting Completed
+                        </span>
+                      )
+                        : (
                         <a
                           href={m.meet_link}
                           target="_blank"
@@ -284,16 +356,36 @@ const Meetings = () => {
 
                     </td>
                     <td className="p-4 text-center">
-                      <button
-                        onClick={() => {
-                          setSelectedMeeting(m);
-                          setViewModal(true);
-                        }}
-                        className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                        title="View Details"
-                      >
-                        <FiEye size={20} />
-                      </button>
+                      <div className="flex items-center justify-center gap-2 flex-wrap">
+                        <button
+                          onClick={() => {
+                            setSelectedMeeting(m);
+                            setViewModal(true);
+                          }}
+                          className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
+                          title="View Details"
+                        >
+                          <FiEye size={20} />
+                        </button>
+                        {m.status !== "COMPLETED" && m.status !== "CANCELLED" && !isMeetingClosed(m.meeting_date) && (
+                          <>
+                            <button
+                              onClick={() => updateMeetingStatus(m.id, "COMPLETED")}
+                              className="p-2 text-emerald-500 hover:bg-emerald-50 rounded-lg transition-all"
+                              title="Mark Completed"
+                            >
+                              <FiCheckCircle size={20} />
+                            </button>
+                            <button
+                              onClick={() => updateMeetingStatus(m.id, "CANCELLED")}
+                              className="p-2 text-rose-500 hover:bg-rose-50 rounded-lg transition-all"
+                              title="Cancel Meeting"
+                            >
+                              <FiXCircle size={20} />
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -309,22 +401,25 @@ const Meetings = () => {
           <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden animate-scaleUp">
             <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
               <h2 className="text-xl font-bold text-slate-800">New Meeting Request</h2>
-              <button onClick={() => setCreateModal(false)} className="text-slate-400 hover:text-rose-500 transition-colors">
+              <button onClick={() => { setCreateModal(false); setErrors({}); }} className="text-slate-400 hover:text-rose-500 transition-colors">
                 <FiX size={24} />
               </button>
             </div>
 
             <form className="p-6 space-y-4 max-h-[85vh] overflow-y-auto custom-scrollbar" onSubmit={handleCreateMeeting}>
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Meeting Title</label>
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Meeting Title*</label>
                 <input
                   name="title"
                   placeholder="E.g. Project Kickoff"
                   value={form.title}
-                  onChange={handleChange}
-                  className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
-                  required
+                  onChange={(e) => {
+                    handleChange(e);
+                    if (errors.title) setErrors({ ...errors, title: "" });
+                  }}
+                  className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${errors.title ? 'border-rose-500' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none transition-all`}
                 />
+                {errors.title && <p className="text-rose-500 text-[10px] font-bold mt-1 ml-1 uppercase">{errors.title}</p>}
               </div>
 
               <div>
@@ -341,26 +436,33 @@ const Meetings = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Date & Time</label>
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Date & Time*</label>
                   <input
                     type="datetime-local"
                     name="meeting_date"
                     value={form.meeting_date}
-                    onChange={handleChange}
-                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
-                    required
+                    onChange={(e) => {
+                      handleChange(e);
+                      if (errors.meeting_date) setErrors({ ...errors, meeting_date: "" });
+                    }}
+                    className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${errors.meeting_date ? 'border-rose-500' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none transition-all`}
                   />
+                  {errors.meeting_date && <p className="text-rose-500 text-[10px] font-bold mt-1 ml-1 uppercase">{errors.meeting_date}</p>}
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Meeting Link</label>
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Meeting Link*</label>
                   <input
-                    type="url"
+                    type="text"
                     name="meet_link"
                     placeholder="https://meet.google.com/..."
                     value={form.meet_link}
-                    onChange={handleChange}
-                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
+                    onChange={(e) => {
+                      handleChange(e);
+                      if (errors.meet_link) setErrors({ ...errors, meet_link: "" });
+                    }}
+                    className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${errors.meet_link ? 'border-rose-500' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none transition-all`}
                   />
+                  {errors.meet_link && <p className="text-rose-500 text-[10px] font-bold mt-1 ml-1 uppercase">{errors.meet_link}</p>}
                 </div>
               </div>
 
@@ -384,7 +486,7 @@ const Meetings = () => {
               <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setCreateModal(false)}
+                  onClick={() => { setCreateModal(false); setErrors({}); }}
                   className="px-5 py-2.5 rounded-xl text-slate-600 font-bold hover:bg-slate-100 transition-colors"
                 >
                   Discard
@@ -407,9 +509,9 @@ const Meetings = () => {
           <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden animate-scaleUp">
             <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
               <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-                <FiVideo className="text-blue-600" /> Meeting Intelligence
+                <FiVideo className="text-blue-600" /> Meeting
               </h2>
-              <button onClick={() => setViewModal(false)} className="text-slate-400 hover:text-rose-500 transition-colors">
+              <button onClick={() => { setViewModal(false); setSelectedMeeting(null); }} className="text-slate-400 hover:text-rose-500 transition-colors">
                 <FiX size={24} />
               </button>
             </div>
@@ -474,11 +576,28 @@ const Meetings = () => {
                 )
               )}
 
+              {selectedMeeting.status !== "COMPLETED" && selectedMeeting.status !== "CANCELLED" && !isMeetingClosed(selectedMeeting.meeting_date) && (
+                <div className="grid grid-cols-2 gap-4 pt-2">
+                  <button
+                    onClick={() => updateMeetingStatus(selectedMeeting.id, "COMPLETED")}
+                    className="flex items-center justify-center gap-2 py-3 bg-emerald-50 text-emerald-700 font-bold text-xs uppercase tracking-wide rounded-xl border border-emerald-100 hover:bg-emerald-600 hover:text-white transition-all"
+                  >
+                    <FiCheckCircle size={18} /> Mark Completed
+                  </button>
+                  <button
+                    onClick={() => updateMeetingStatus(selectedMeeting.id, "CANCELLED")}
+                    className="flex items-center justify-center gap-2 py-3 bg-rose-50 text-rose-700 font-bold text-xs uppercase tracking-wide rounded-xl border border-rose-100 hover:bg-rose-600 hover:text-white transition-all"
+                  >
+                    <FiXCircle size={18} /> Cancel Meeting
+                  </button>
+                </div>
+              )}
+
             </div>
 
             <div className="flex justify-end p-6 bg-slate-50 border-t border-slate-100">
               <button
-                onClick={() => setViewModal(false)}
+                onClick={() => { setViewModal(false); setSelectedMeeting(null); }}
                 className="px-6 py-2.5 bg-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-300 transition-colors"
               >
                 Dismiss

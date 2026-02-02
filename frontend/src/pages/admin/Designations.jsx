@@ -13,6 +13,8 @@ const Designations = () => {
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [editForm, setEditForm] = useState({ id: "", name: "", department_id: "", status: false })
+  const [errors, setErrors] = useState({});
+
 
   const fetchdesignations = async () => {
     try { const response = await api.get('/admins/designations'); setdesignations(response.data); } catch (error) { console.log("Error Fetching designations : ", error) }
@@ -29,11 +31,35 @@ const Designations = () => {
 
   const handleChange = ((e) => {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
-    setForm({ ...form, [e.target.name]: value });
+    const newForm = { ...form, [e.target.name]: value };
+    setForm(newForm);
+    setErrors(validateForm(newForm));
   })
+
+  const validateForm = (values) => {
+    let newErrors = {};
+
+    if (!values.name || !values.name.trim()) {
+      newErrors.name = "Designation Name is required."
+    }
+
+    if (!values.department_id) {
+      newErrors.department_id = "Department is required."
+    }
+
+    return newErrors;
+  }
 
   const handleSave = async (e) => {
     e.preventDefault();
+    const validationErrors = validateForm(form);
+    setErrors(validationErrors);
+
+    if (Object.keys(validationErrors).length > 0) {
+      toast.error("Please fix form errors!");
+      return;
+    }
+
     try {
       await api.post('/admins/designations', { name: form.name, department_id: form.department_id, status: form.status ? "ACTIVE" : "INACTIVE" })
       setForm({ name: "", department_id: "", status: false });
@@ -41,13 +67,28 @@ const Designations = () => {
     } catch (err) { console.log(err); toast.error('Failed to add designation!'); }
   }
 
+  const handleOpenAddModal = () => {
+    setForm({ name: "", department_id: "", status: false });
+    setErrors({});
+    setIsModal(true);
+  };
+
   const openEditModal = (item) => {
     setEditForm({ id: item.id, name: item.name, department_id: item.department_id, status: item.status === "ACTIVE" })
+    setErrors({});
     setEditModal(true);
   }
 
   const handleEdit = async (e) => {
     e.preventDefault();
+    const validationErrors = validateForm(editForm);
+    setErrors(validationErrors);
+
+    if (Object.keys(validationErrors).length > 0) {
+      toast.error("Please fix form errors!");
+      return;
+    }
+
     try {
       await api.put(`/admins/designations/${editForm.id}`, {
         name: editForm.name, department_id: editForm.department_id, status: editForm.status ? "ACTIVE" : "INACTIVE"
@@ -90,27 +131,27 @@ const Designations = () => {
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-2.5 rounded-xl bg-white border border-slate-200 outline-none focus:ring-2 focus:ring-blue-100 text-slate-600 font-bold text-xs"
+              className="flex-1 sm:flex-none w-full sm:w-auto px-3 py-2.5 rounded-xl bg-white border border-slate-200 outline-none focus:ring-2 focus:ring-blue-100 text-slate-600 font-bold text-xs"
             >
               <option value="all">Status</option>
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
             </select>
 
+            <div className="flex-1 sm:flex-none">
+              <ExportToExcel apiUrl="/admins/designations/export" filename="Designations_Report" buttonText="Export" className="w-full justify-center" />
+            </div>
+
             <button
-              onClick={() => setIsModal(true)}
-              className="flex-1 sm:flex-none px-4 py-2.5 bg-blue-600 text-white rounded-xl shadow-lg hover:bg-blue-700 active:scale-95 transition-all flex items-center justify-center gap-2 font-bold text-xs"
+              onClick={handleOpenAddModal}
+              className="flex-1 sm:flex-none px-4 py-2.5 bg-blue-600 text-white rounded-xl shadow-lg hover:bg-blue-700 active:scale-95 transition-all flex items-center justify-center gap-1 font-bold"
             >
               <FiPlus size={16} /> <span>Add</span>
             </button>
-
-            <div className="flex-1 sm:flex-none">
-              <ExportToExcel apiUrl="/admins/designations/export" filename="Designations_Report" buttonText="Export" />
-            </div>
           </div>
         </div>
       </div>
@@ -165,7 +206,7 @@ const Designations = () => {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {filtereddesignations.map((item, index) => (
+            {filtereddesignations.map((item) => (
               <tr key={item.id} className="hover:bg-blue-50/40 transition-colors">
                 <td className="p-4 text-slate-500 font-mono text-xs">#{item.id}</td>
                 <td className="p-4 font-medium text-slate-800">
@@ -219,14 +260,20 @@ const Designations = () => {
               </button>
             </div>
             <form onSubmit={handleSave} className="p-6 space-y-4">
-              <input type="text" name="name" placeholder="Designation Name" onChange={handleChange} className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none" required />
-              <select name="department_id" value={form.department_id} onChange={handleChange} className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none" required>
-                <option value="">Select Department</option>
-                {departments.map((dept) => <option key={dept.department_id} value={dept.department_id}>{dept.name}</option>)}
-              </select>
+              <div>
+                <input type="text" name="name" placeholder="Designation Name" value={form.name} onChange={handleChange} className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${errors.name ? 'border-rose-500' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none`} />
+                {errors.name && <p className="text-rose-500 text-[10px] font-bold mt-1 ml-1 uppercase">{errors.name}</p>}
+              </div>
+              <div>
+                <select name="department_id" value={form.department_id} onChange={handleChange} className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${errors.department_id ? 'border-rose-500' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none`}>
+                  <option value="">Select Department</option>
+                  {departments.map((dept) => <option key={dept.department_id} value={dept.department_id}>{dept.name}</option>)}
+                </select>
+                {errors.department_id && <p className="text-rose-500 text-[10px] font-bold mt-1 ml-1 uppercase">{errors.department_id}</p>}
+              </div>
               <div>
                 <label className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-100 transition-colors">
-                  <input type="checkbox" name="status" onChange={handleChange} className="w-5 h-5 text-blue-600 rounded focus:ring-blue-500 border-gray-300" />
+                  <input type="checkbox" name="status" checked={form.status} onChange={handleChange} className="w-5 h-5 text-blue-600 rounded focus:ring-blue-500 border-gray-300" />
                   <span className="font-bold text-slate-700">Set as Active</span>
                 </label>
               </div>
@@ -254,11 +301,25 @@ const Designations = () => {
                 <label className="text-xs font-bold text-slate-500 uppercase">Designation ID</label>
                 <input disabled value={editForm.id} className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-500 font-mono" />
               </div>
-              <input value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none" required />
-              <select value={editForm.department_id} onChange={(e) => setEditForm({ ...editForm, department_id: e.target.value })} className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none" required>
-                <option value="">Select Department</option>
-                {departments.map((dept) => <option key={dept.department_id} value={dept.department_id}>{dept.name}</option>)}
-              </select>
+              <div>
+                <input value={editForm.name} onChange={(e) => {
+                  const updated = { ...editForm, name: e.target.value };
+                  setEditForm(updated);
+                  setErrors(validateForm(updated));
+                }} className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${errors.name ? 'border-rose-500' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none`} />
+                {errors.name && <p className="text-rose-500 text-[10px] font-bold mt-1 ml-1 uppercase">{errors.name}</p>}
+              </div>
+              <div>
+                <select value={editForm.department_id} onChange={(e) => {
+                  const updated = { ...editForm, department_id: e.target.value };
+                  setEditForm(updated);
+                  setErrors(validateForm(updated));
+                }} className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${errors.department_id ? 'border-rose-500' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none`}>
+                  <option value="">Select Department</option>
+                  {departments.map((dept) => <option key={dept.department_id} value={dept.department_id}>{dept.name}</option>)}
+                </select>
+                {errors.department_id && <p className="text-rose-500 text-[10px] font-bold mt-1 ml-1 uppercase">{errors.department_id}</p>}
+              </div>
               <div>
                 <label className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-100 transition-colors">
                   <input type="checkbox" checked={editForm.status} onChange={(e) => setEditForm({ ...editForm, status: e.target.checked })} className="w-5 h-5 text-blue-600 rounded focus:ring-blue-500 border-gray-300" />

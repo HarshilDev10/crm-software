@@ -15,6 +15,7 @@ const Reports = () => {
     title: "",
     message: "",
   });
+  const [errors, setErrors] = useState({});
   const [viewModal, setViewModal] = useState(false);
   const [viewReport, setViewReport] = useState(null);
 
@@ -82,8 +83,20 @@ const Reports = () => {
   };
 
   /* ================= SEND NOTIFICATION ================= */
+  const validateForm = () => {
+    let newErrors = {};
+    if (!form.title.trim()) newErrors.title = "Title is required";
+    if (!form.message.trim()) newErrors.message = "Message is required";
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
   const handleSubmit = async () => {
     if (!selectedReport) return;
+    if (!validateForm()) {
+      toast.error("Please fill required fields");
+      return;
+    }
 
     try {
       await api.post(
@@ -100,6 +113,7 @@ const Reports = () => {
       setModal(false);
       setSelectedReport(null);
       setForm({ title: "", message: "" });
+      setErrors({});
     } catch (err) {
       console.error(err.response?.data || err.message);
       toast.error("Failed to send update request");
@@ -171,8 +185,8 @@ const Reports = () => {
               </div>
               <span
                 className={`px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider ${item.report_status === "WORKING"
-                    ? "bg-emerald-100 text-emerald-700"
-                    : "bg-slate-200 text-slate-600"
+                  ? "bg-emerald-100 text-emerald-700"
+                  : "bg-slate-200 text-slate-600"
                   }`}
               >
                 {item.report_status}
@@ -362,37 +376,45 @@ const Reports = () => {
           <div className="bg-white max-w-md w-full rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-4">
             <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
               <h2 className="text-xl font-bold text-slate-800">Request Update</h2>
-              <button onClick={() => setModal(false)} className="text-slate-400 hover:text-rose-500 transition-colors">
+              <button onClick={() => { setModal(false); setErrors({}); }} className="text-slate-400 hover:text-rose-500 transition-colors">
                 <FiX size={24} />
               </button>
             </div>
 
             <div className="p-6 space-y-4">
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase">Title</label>
+                <label className="text-xs font-bold text-slate-500 uppercase">Title*</label>
                 <input
-                  className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
+                  className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${errors.title ? 'border-rose-500' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none transition-all`}
                   placeholder="Enter request title"
                   value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  onChange={(e) => {
+                    setForm({ ...form, title: e.target.value });
+                    if (errors.title) setErrors({ ...errors, title: "" });
+                  }}
                 />
+                {errors.title && <p className="text-rose-500 text-[10px] font-bold mt-1 ml-1 uppercase">{errors.title}</p>}
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase">Message</label>
+                <label className="text-xs font-bold text-slate-500 uppercase">Message*</label>
                 <textarea
-                  className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all resize-none"
+                  className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${errors.message ? 'border-rose-500' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none transition-all resize-none`}
                   rows={4}
                   placeholder="Enter your message..."
                   value={form.message}
-                  onChange={(e) => setForm({ ...form, message: e.target.value })}
+                  onChange={(e) => {
+                    setForm({ ...form, message: e.target.value });
+                    if (errors.message) setErrors({ ...errors, message: "" });
+                  }}
                 />
+                {errors.message && <p className="text-rose-500 text-[10px] font-bold mt-1 ml-1 uppercase">{errors.message}</p>}
               </div>
             </div>
 
             <div className="flex justify-end gap-3 p-6 pt-2">
               <button
-                onClick={() => setModal(false)}
+                onClick={() => { setModal(false); setErrors({}); }}
                 className="px-5 py-2.5 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors"
               >
                 Cancel

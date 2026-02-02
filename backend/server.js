@@ -49,10 +49,12 @@ app.use(
 );
 
 
-
+app.use(express.json());
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 app.use(cookieParser())
+app.use("/uploads", express.static("uploads"));
+
 
 //MY SQL CONNECTION
 
@@ -92,46 +94,85 @@ app.get("/monthly/stats", (req, res) => {
   });
 });
 
+//MULTER CONFIG
+const path = require("path");
+const multer = require("multer");
 
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, path.join(__dirname, "uploads"));
+  },
+
+  filename: (req, file, cb) => {
+    const userName = req.body.name.replace(/\s+/g, "_"); 
+    const ext = path.extname(file.originalname);
+
+    cb(null, userName + ext);
+  },
+});
+
+const upload = multer({ storage });
 
 
 
 //REGISTER USERS
-app.post("/register", async (req, res) => {
+app.post("/register", upload.single("image"), async (req, res) => {
   const saltRounds = 10;
 
   console.log("REQ BODY:", req.body);
-  const { name, email, password, department, designation, gender } = req.body;
+  console.log("REQ FILE:", req.file);
 
+  const { name, email, password, department, designation, gender } = req.body;
 
   if (!name || !email || !password) {
     return res.status(400).json({ error: "Required fields missing" });
   }
 
   try {
-    const hashedPassword = await bcrypt.hash(password, saltRounds)
+    // ✅ Hash password
+    const hashedPassword = await bcrypt.hash(password, saltRounds);
+
+    // ✅ Image path saved in DB
+    const imagePath = req.file ? `/uploads/${req.file.filename}` : null;
+
+    // ✅ Insert user with image
     const sql = `
-    INSERT INTO users 
-    (name, email, password, role, department, designation, gender)
-    VALUES (?, ?, ?, 'user', ?, ?, ?)
+      INSERT INTO users 
+      (name, email, password, role, department, designation, gender, image)
+      VALUES (?, ?, ?, 'user', ?, ?, ?, ?)
     `;
 
     db.query(
       sql,
-      [name, email, hashedPassword, department, designation, gender],
+      [
+        name,
+        email,
+        hashedPassword,
+        department,
+        designation,
+        gender,
+        imagePath,
+      ],
       (err, result) => {
         if (err) {
           console.log("MYSQL ERROR:", err);
-          return res.status(500).json({ error: 'Failed to register !' });
+          return res.status(500).json({ error: "Failed to register!" });
         }
-        res.json({ success: 'Registered Successfully!' });
+
+        res.json({
+          success: true,
+          message: "Registered Successfully!",
+          userId: result.insertId,
+          image: imagePath,
+        });
       }
     );
   } catch (err) {
-    console.log(err)
-    return res.status(400).json({ error: 'Internal Server Error!' })
+    console.log(err);
+    return res.status(500).json({ error: "Internal Server Error!" });
   }
 });
+
 
 
 // LOGIN USERS
@@ -208,6 +249,42 @@ const verifyToken = (req, res, next) => {
   }
 };
 
+//ME ROUTE 
+app.get("/me", verifyToken, (req, res) => {
+  res.json(req.user);
+});
+
+//AUTHORIZATION
+const authorize = (role) => {
+  return (req, res, next) => {
+    if (req.user.role !== role) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    next();
+  };
+};
+
+const syncCalendarEvent = (data, callback) => {
+  const sql = `
+    INSERT INTO calendar_events
+    (title, start_datetime, end_datetime, event_type,
+     priority, user_id, reference_id, reference_type, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `;
+
+  db.query(sql, [
+    data.title,
+    data.start_datetime,
+    data.end_datetime,
+    data.event_type,
+    data.priority || null,
+    data.user_id,
+    data.reference_id,
+    data.reference_type,
+    data.status || "SCHEDULED"
+  ], callback);
+};
+
 
 /* ================= LIVE SMS ROUTE ================= */
 app.post("/sms/send", verifyToken, async (req, res) => {
@@ -229,15 +306,15 @@ app.post("/sms/send", verifyToken, async (req, res) => {
       body: message
     });
 
-    // Store SMS log
+    // Store SMS log with status "sent" (Twilio returns "queued" initially; we record accepted/sent)
     const sql = `
       INSERT INTO sms_logs (user_id, phone, message, twilio_sid, status, lead_name)
-      VALUES (?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, 'sent', ?)
     `;
 
     db.query(
       sql,
-      [req.user.id, to, message, sms.sid, sms.status, lead_name],
+      [req.user.id, to, message, sms.sid, lead_name],
       (err) => {
         if (err) console.error("SMS LOG ERROR:", err);
       }
@@ -247,11 +324,29 @@ app.post("/sms/send", verifyToken, async (req, res) => {
 
   } catch (err) {
     console.error("❌ SMS ERROR:", err);
+
+    // Log failed send so it appears in SMS history (use req.body; "to" is not in scope in catch)
+    const failSql = `
+      INSERT INTO sms_logs (user_id, phone, message, twilio_sid, status, lead_name)
+      VALUES (?, ?, ?, 'Wrong Contact Format', 'failed', ?)
+    `;
+    const failPhone = req.body.phone != null ? String(req.body.phone).trim() : '';
+    const failTo = failPhone ? (failPhone.startsWith("+") ? failPhone : `+${failPhone}`) : '';
+    const failMessage = req.body.message != null ? req.body.message : '';
+    const failLeadName = req.body.lead_name != null ? req.body.lead_name : '';
+    db.query(
+      failSql,
+      [req.user.id, failTo, failMessage, failLeadName],
+      (logErr) => {
+        if (logErr) console.error("SMS FAIL LOG ERROR:", logErr);
+      }
+    );
+
     res.status(500).json({ error: err.message });
   }
 });
 
-//SMS HISTORY
+//SMS HISTORY (user - own logs only)
 app.get('/sms/history', verifyToken, async (req, res) => {
 
   const userId = req.user.id;
@@ -269,7 +364,22 @@ app.get('/sms/history', verifyToken, async (req, res) => {
 
 })
 
-
+// ADMIN: All users' SMS history (for admin panel)
+app.get('/admin/sms/history', verifyToken, authorize('admin'), (req, res) => {
+  const sql = `
+    SELECT s.*, u.name AS user_name
+    FROM sms_logs s
+    LEFT JOIN users u ON s.user_id = u.id
+    ORDER BY s.created_at DESC
+  `;
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.error('Admin SMS history error:', err);
+      return res.status(500).json({ error: 'Error fetching SMS history' });
+    }
+    res.json(result);
+  });
+});
 
 //LOGOUT 
 app.post("/logout", (req, res) => {
@@ -284,20 +394,7 @@ app.post("/logout", (req, res) => {
 });
 
 
-//ME ROUTE 
-app.get("/me", verifyToken, (req, res) => {
-  res.json(req.user);
-});
 
-//AUTHORIZATION
-const authorize = (role) => {
-  return (req, res, next) => {
-    if (req.user.role !== role) {
-      return res.status(403).json({ message: "Forbidden" });
-    }
-    next();
-  };
-};
 
 
 
@@ -330,43 +427,43 @@ app.get('/users/:id', (req, res) => {
 })
 
 // UPDATE USER
-app.put("/users/:id", verifyToken, authorize("admin"), (req, res) => {
-  const { id } = req.params;
-  const { name, department, designation, gender } = req.body;
+app.put("/users/:id",
+  verifyToken,
+  authorize("admin"),
+  upload.single("image"),
+  (req, res) => {
 
-  if (!name || !department || !designation || !gender) {
-    return res.status(400).json({ message: "All fields are required" });
-  }
+    const { name, department, designation, gender } = req.body;
 
-  const sql = `
-    UPDATE users
-    SET name = ?, department = ?, designation = ?, gender = ?
-    WHERE id = ?
-  `;
+    const imagePath = req.file
+      ? `/uploads/${req.file.filename}`
+      : null;
 
-  db.query(
-    sql,
-    [name, department, designation, gender, id],
-    (err, result) => {
-      if (err) {
-        console.error(err);
-        return res.status(500).json({ message: "Database error" });
-      }
+    let sql =
+      "UPDATE users SET name=?, department=?, designation=?, gender=?";
 
-      if (result.affectedRows === 0) {
-        return res.status(404).json({ message: "User not found" });
-      }
+    let params = [name, department, designation, gender];
 
-      res.json({ message: "User updated successfully" });
+    if (imagePath) {
+      sql += ", image=?";
+      params.push(imagePath);
     }
-  );
-});
+
+    sql += " WHERE id=?";
+    params.push(req.params.id);
+
+    db.query(sql, params, (err) => {
+      if (err) return res.status(500).json({ error: "Update failed" });
+      res.json({ success: true });
+    });
+  }
+);
 
 
 
 //ADD USER
 app.post('/users/add', verifyToken, authorize('admin'), (req, res) => {
-  const sql = "INSERT INTO users (name,email,password,role,created_at,department,designation,gender) VALUES (?,?,?,'user',?,?,?,?);"
+  const sql = "INSERT INTO users (image,name,email,password,role,created_at,department,designation,gender) VALUES (?,?,?,?,'user',?,?,?,?);"
 
   db.query(sql, (err, result) => {
     if (err) {
@@ -973,19 +1070,35 @@ app.post('/leads', verifyToken, authorize('admin'), (req, res) => {
 })
 
 //EDIT LEADS
-app.put('/leads/:id', verifyToken, authorize('admin'), (req, res) => {
-  const { id } = req.params
-  const { name, company, email, phone, lead_source, lead_status, priority, description, assigned_to } = req.body;
+app.put("/leads/:id", verifyToken, authorize("admin"), (req, res) => {
+  const { id } = req.params;
 
-  const sql = 'UPDATE leads SET name = ? , company = ? , email =? , phone = ?, lead_source = ? , lead_status = ?, priority = ? , description = ? , assigned_to = ? WHERE id = ?'
+  let {
+    name,
+    company,
+    email,
+    phone,
+    lead_source,
+    lead_status,
+    priority,
+    description,
+    assigned_to,
+  } = req.body;
 
-  db.query(sql, [name, company, email, phone, lead_source, lead_status, priority, description, assigned_to, id], (err, result) => {
-    if (err) {
-      console.log('Error updating leads :', err)
-      return res.status(500).json({ error: 'Error Updating Leads!' })
-    }
-    res.json({
-      message: 'Lead Updated Successfully!',
+  if (assigned_to === "" || assigned_to === undefined) {
+    assigned_to = null;
+  }
+
+  const sql = `
+    UPDATE leads 
+    SET name=?, company=?, email=?, phone=?, lead_source=?,
+        lead_status=?, priority=?, description=?, assigned_to=?
+    WHERE id=?
+  `;
+
+  db.query(
+    sql,
+    [
       name,
       company,
       email,
@@ -994,10 +1107,22 @@ app.put('/leads/:id', verifyToken, authorize('admin'), (req, res) => {
       lead_status,
       priority,
       description,
-      assigned_to
-    })
-  })
-})
+      assigned_to,
+      id,
+    ],
+    (err, result) => {
+      if (err) {
+        console.log("Error updating leads:", err);
+        return res.status(500).json({ error: err.message });
+      }
+
+      res.json({
+        message: "Lead Updated Successfully!",
+      });
+    }
+  );
+});
+
 
 //DELETE A LEAD
 app.delete('/leads/:id', verifyToken, authorize('admin'), (req, res) => {
@@ -1091,6 +1216,20 @@ app.post("/leads/followups", verifyToken, (req, res) => {
         details: err.message
       });
     }
+
+    // ✅ Sync Next Follow-up to Calendar
+    if (next_followup_date) {
+      syncCalendarEvent({
+        title: `Follow-up: ${lead_name || 'Lead'}`,
+        start_datetime: next_followup_date,
+        event_type: 'FOLLOWUP',
+        user_id: assigned_to || req.user.id,
+        reference_id: lead_id,
+        reference_type: 'leads',
+        status: 'SCHEDULED'
+      });
+    }
+
     res.json({ success: true });
   });
 });
@@ -1357,13 +1496,13 @@ app.post('/tasks/add', verifyToken, authorize('admin'), (req, res) => {
 
   const taskSql = `
     INSERT INTO tasks
-    (title, description, status, priority,start_date, due_date, assigned_to)
+    (title, description, status, priority, due_date, assigned_to)
     VALUES (?, ?, ?, ?, ?, ?)
   `;
 
   db.query(
     taskSql,
-    [title, description, status, priority, start_date, due_date, assigned_to || null],
+    [title, description, status, priority, due_date, assigned_to || null],
     (err, result) => {
       if (err) {
         console.error("Error adding task:", err);
@@ -1729,19 +1868,42 @@ app.get("/reports/active", verifyToken, (req, res) => {
 //------------------------
 // PROFILE
 //------------------------
-app.get('/user/profile', verifyToken, (req, res) => {
+app.get("/user/profile", verifyToken, (req, res) => {
   const userId = req.user.id;
 
-  const sql = 'SELECT id, name, email, role, department, designation, gender, created_at FROM users WHERE id = ?';
+  const sql = `
+    SELECT 
+      u.id,
+      u.name,
+      u.email,
+      u.role,
+      u.gender,
+      u.created_at,
+      u.image,
+
+      d.name AS department_name,
+      des.name AS designation_name
+
+    FROM users u
+    LEFT JOIN departments d 
+      ON u.department = d.department_id
+
+    LEFT JOIN designations des
+      ON u.designation = des.id
+
+    WHERE u.id = ?
+  `;
 
   db.query(sql, [userId], (err, result) => {
     if (err) {
-      console.log('Error fetching user!', err);
-      return res.status(500).json({ error: 'Error fetching user details!' });
+      console.log("Profile Fetch Error:", err);
+      return res.status(500).json({ error: "Error fetching profile!" });
     }
+
     res.json(result[0]);
   });
 });
+
 
 
 //-------------------------
@@ -2072,6 +2234,66 @@ app.get('/user/projects', verifyToken, (req, res) => {
   });
 });
 
+// Add New Project + Calendar Sync
+app.post("/admin/projects/add", verifyToken, authorize("admin"), (req, res) => {
+
+  const {
+    project_name,
+    description,
+    company_name,
+    phone,
+    assigned_to,
+    email,
+    source,
+    due_date
+  } = req.body;
+
+  const assigned_by = req.user.id;
+
+  const sql = `
+    INSERT INTO projects 
+    (project_name, description, company_name, phone,
+     assigned_to, assigned_by, email, source, due_date)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `;
+
+  db.query(sql, [
+    project_name,
+    description,
+    company_name,
+    phone,
+    assigned_to || null,
+    assigned_by,
+    email,
+    source,
+    due_date
+  ], (err, result) => {
+
+    if (err) return res.status(500).json({ error: err.message });
+
+    const projectId = result.insertId;
+
+    // ✅ Calendar Sync
+    syncCalendarEvent({
+      title: `Project Due: ${project_name}`,
+      start_datetime: due_date,
+      end_datetime: due_date,
+      event_type: "PROJECT",
+      user_id: assigned_to || assigned_by,
+      reference_id: projectId,
+      reference_type: "projects",
+      status: "SCHEDULED"
+    });
+
+    res.status(201).json({
+      success: true,
+      message: "Project + Calendar Event Created",
+      projectId
+    });
+  });
+});
+
+
 
 
 //Assign Projects
@@ -2094,6 +2316,58 @@ app.put('/admin/projects/assign', verifyToken, authorize('admin'), (req, res) =>
     res.json({ success: true, message: 'Project assigned successfully' });
   });
 });
+
+// Update Project
+app.put("/admin/projects/edit/:id", verifyToken, authorize("admin"), (req, res) => {
+
+  const { id } = req.params;
+  const { project_name, due_date } = req.body;
+
+  const sql = `
+    UPDATE projects 
+    SET project_name=?, due_date=?
+    WHERE project_id=?
+  `;
+
+  db.query(sql, [project_name, due_date, id], (err) => {
+
+    if (err) return res.status(500).json({ error: err.message });
+
+    // ✅ Update Calendar Event
+    db.query(`
+      UPDATE calendar_events
+      SET title=?, start_datetime=?, end_datetime=?
+      WHERE reference_type='projects'
+        AND reference_id=?
+    `, [
+      `Project Due: ${project_name}`,
+      due_date,
+      due_date,
+      id
+    ]);
+
+    res.json({ success: true });
+  });
+});
+
+//DELETE PROJECT
+app.delete("/admin/projects/:id", verifyToken, authorize("admin"), (req, res) => {
+
+  const { id } = req.params;
+
+  db.query(`DELETE FROM calendar_events
+            WHERE reference_type='projects'
+            AND reference_id=?`, [id]);
+
+  db.query("DELETE FROM projects WHERE project_id=?", [id], (err) => {
+
+    if (err) return res.status(500).json({ error: err.message });
+
+    res.json({ success: true });
+  });
+});
+
+
 
 //------------------
 // PROJECT REPORTS
@@ -2363,7 +2637,7 @@ app.get('/admin/calendar/events', verifyToken, authorize('admin'), (req, res) =>
   const { user_id, start, end } = req.query;
 
   let sql = `
-    SELECT ce.*, u.name
+    SELECT ce.*, u.name AS user_name
     FROM calendar_events ce
     JOIN users u ON ce.user_id = u.id
     WHERE 1=1
@@ -2433,19 +2707,15 @@ app.post('/meetings', verifyToken, authorize('admin'), (req, res) => {
       }
 
       /* CALENDAR EVENT */
-      db.query(
-        `
-        INSERT INTO calendar_events
-        (title, start_datetime, event_type, status, user_id, reference_id, source_table)
-        VALUES (?, ?, 'MEETING', 'SCHEDULED', ?, ?, 'meetings')
-        `,
-        [
-          `Meeting: ${title}`,
-          meeting_date,
-          createdBy,
-          meetingId
-        ]
-      );
+      syncCalendarEvent({
+        title: `Meeting: ${title}`,
+        start_datetime: meeting_date,
+        event_type: 'MEETING',
+        user_id: createdBy,
+        reference_id: meetingId,
+        reference_type: 'meetings',
+        status: 'SCHEDULED'
+      });
 
       /* NOTIFICATIONS */
       db.query(
@@ -2495,6 +2765,23 @@ app.get('/meetings', verifyToken, authorize('admin'), (req, res) => {
   });
 });
 
+// DELETE MEETING
+app.delete('/meetings/:id', verifyToken, authorize('admin'), (req, res) => {
+  const { id } = req.params;
+
+  // 1. Delete associated calendar event
+  db.query(`DELETE FROM calendar_events WHERE reference_type='meetings' AND reference_id=?`, [id]);
+
+  // 2. Delete meeting participants
+  db.query(`DELETE FROM meeting_participants WHERE meeting_id=?`, [id]);
+
+  // 3. Delete meeting
+  db.query("DELETE FROM meetings WHERE id=?", [id], (err) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json({ success: true, message: "Meeting deleted successfully" });
+  });
+});
+
 
 
 //FETCH MY MEETING(USER)
@@ -2509,6 +2796,7 @@ app.get("/user/meetings", verifyToken, (req, res) => {
       m.agenda,
       m.meeting_date,
       m.meet_link,
+      m.status,
       m.created_at
     FROM meetings m
     INNER JOIN meeting_participants mp 
@@ -2537,38 +2825,33 @@ app.put(
     const { id } = req.params;
     const { status } = req.body;
 
-    const allowedStatus = ["COMPLETED", "CANCELLED"];
+    const allowedStatus = ["COMPLETED", "CANCELLED", "CLOSED"];
 
     if (!allowedStatus.includes(status)) {
       return res.status(400).json({ error: "Invalid status value" });
     }
 
-    const sql = `
-      UPDATE meetings
-      SET status = ?, updated_at = NOW()
-      WHERE id = ?
-    `;
-
-    db.query(
-      `
-  UPDATE calendar_events
-  SET status = ?
-  WHERE source_table = 'meetings'
-    AND reference_id = ?
-  `,
-      [status, id]
-    );
-
+    // Update meetings table (status only; avoid updated_at in case column is missing)
+    const sql = `UPDATE meetings SET status = ? WHERE id = ?`;
 
     db.query(sql, [status, id], (err, result) => {
       if (err) {
-        console.log(err);
+        console.error("Meeting status update error:", err);
         return res.status(500).json({ error: "Status update failed" });
       }
 
       if (result.affectedRows === 0) {
         return res.status(404).json({ error: "Meeting not found" });
       }
+
+      // Update related calendar_events (non-blocking; same column name used when creating meeting)
+      db.query(
+        `UPDATE calendar_events SET status = ? WHERE reference_id = ? AND source_table = 'meetings'`,
+        [status, id],
+        (calErr) => {
+          if (calErr) console.error("Calendar event status update (non-fatal):", calErr);
+        }
+      );
 
       res.json({
         success: true,
@@ -2581,6 +2864,7 @@ app.put(
 //--------------------
 // FOLLOW UPS
 //--------------------
+
 
 app.get('/user/followups', verifyToken, (req, res) => {
   const userId = req.user.id;
@@ -2762,12 +3046,12 @@ app.put("/calls/:id/status", verifyToken, (req, res) => {
   });
 });
 
-//Get Call History
+//Get Call History (user - own calls only)
 app.get('/calls/history', verifyToken, (req, res) => {
 
   const userId = req.user.id;
 
-  const sql = "SELECT * FROM call_history where user_id = ?"
+  const sql = "SELECT * FROM call_history where user_id = ? ORDER BY call_time DESC"
 
   db.query(sql, [userId], (err, result) => {
     if (err) {
@@ -2778,6 +3062,22 @@ app.get('/calls/history', verifyToken, (req, res) => {
   })
 })
 
+// ADMIN: All users' call history (for admin panel)
+app.get('/admin/calls/history', verifyToken, authorize('admin'), (req, res) => {
+  const sql = `
+    SELECT c.*, u.name AS user_name
+    FROM call_history c
+    LEFT JOIN users u ON c.user_id = u.id
+    ORDER BY c.call_time DESC
+  `;
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.error('Admin call history error:', err);
+      return res.status(500).json({ error: 'Error fetching call history' });
+    }
+    res.json(result);
+  });
+});
 
 //EXPORT TO EXCEL APIs
 

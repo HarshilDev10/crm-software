@@ -13,32 +13,34 @@ import {
 const Register = () => {
   const navigate = useNavigate();
 
-  // ✅ Form State
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    department: "",
-    designation: "",
-    gender: "",
-    password: "",
-  });
+  //Form State
+const [form, setForm] = useState({
+  name: "",
+  email: "",
+  department: "",
+  designation: "",
+  gender: "",
+  password: "",
+  image: null, // 
+});
 
-  // ✅ Dropdown Data
+
+  // Dropdown Data
   const [departments, setDepartments] = useState([]);
   const [designations, setDesignations] = useState([]);
 
-  // ✅ UI States
+  //UI States
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // ✅ Field Errors
+  //Field Errors
   const [fieldErrors, setFieldErrors] = useState({});
   const [touched, setTouched] = useState({});
 
-  // ✅ Password Strength
+  // Password Strength
   const [passwordStrength, setPasswordStrength] = useState("");
 
-  // ✅ Single Field Validation
+  // Single Field Validation
   const validateField = (name, value) => {
     switch (name) {
       case "name":
@@ -82,7 +84,7 @@ const Register = () => {
     return "";
   };
 
-  // ✅ Full Form Validation (on Submit)
+  // Full Form Validation (on Submit)
   const validateForm = () => {
     let errors = {};
 
@@ -96,27 +98,21 @@ const Register = () => {
     return Object.keys(errors).length === 0;
   };
 
-  // ✅ Handle Input Change
-  const handleChange = (e) => {
-    const { name, value } = e.target;
+  // Handle Input Change
+const handleChange = (e) => {
+  const { name, value, files } = e.target;
 
-    setForm({ ...form, [name]: value });
+  // ✅ If file input
+  if (name === "image") {
+    setForm({ ...form, image: files[0] });
+    return;
+  }
 
-    // Clear only this field error
-    setFieldErrors((prev) => ({ ...prev, [name]: "" }));
+  setForm({ ...form, [name]: value });
 
-    // Password Strength
-    if (name === "password") {
-      if (value.length < 8) setPasswordStrength("Weak");
-      else if (
-        /[A-Z]/.test(value) &&
-        /[0-9]/.test(value) &&
-        /[!@#$%^&*]/.test(value)
-      )
-        setPasswordStrength("Strong");
-      else setPasswordStrength("Medium");
-    }
-  };
+  setFieldErrors((prev) => ({ ...prev, [name]: "" }));
+};
+
 
   // ✅ Handle Blur (Only One Field Validation)
   const handleBlur = (e) => {
@@ -144,10 +140,23 @@ const Register = () => {
     setError("");
 
     try {
-      await api.post("/register", {
-        ...form,
-        name: form.name.trim(),
-        email: form.email.trim(),
+      const formData = new FormData();
+
+formData.append("name", form.name.trim());
+formData.append("email", form.email.trim());
+formData.append("password", form.password);
+formData.append("department", form.department);
+formData.append("designation", form.designation);
+formData.append("gender", form.gender);
+
+// ✅ Image file
+formData.append("image", form.image);
+
+await api.post("/register", formData, {
+  headers: {
+    "Content-Type": "multipart/form-data",
+  },
+
       });
 
       alert("Registered Successfully! Please Login.");
@@ -209,6 +218,27 @@ const Register = () => {
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {/* Image Upload */}
+<div className="space-y-2">
+  <label className="text-sm font-semibold text-slate-700">
+    Profile Image
+  </label>
+
+  <input
+    type="file"
+    name="image"
+    accept="image/*"
+    onChange={handleChange}
+    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg"
+  />
+
+  {form.image && (
+    <p className="text-xs text-green-600 font-semibold">
+      Selected: {form.image.name}
+    </p>
+  )}
+</div>
+
             {/* Name */}
             <Field
               label="Full Name"

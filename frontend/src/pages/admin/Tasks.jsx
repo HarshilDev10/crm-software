@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
   FiAlertTriangle,
@@ -14,6 +15,27 @@ import {
 import api from "../../utils/RoutingApi";
 
 const Tasks = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const highlightId = location.state?.highlightId;
+  const [activeHighlight, setActiveHighlight] = useState(null);
+  const processedHighlight = useRef(null);
+  const hasProcessedOnMount = useRef(false);
+
+  useEffect(() => {
+    if (highlightId) {
+      // Immediately clear the location state to prevent re-highlight on refresh
+      navigate(location.pathname, { replace: true, state: {} });
+      setActiveHighlight(highlightId);
+
+      // Stop the highlight after 7 seconds
+      const timer = setTimeout(() => {
+        setActiveHighlight(null);
+      }, 7000);
+      return () => clearTimeout(timer);
+    }
+  }, [highlightId, location.pathname, navigate]);
+
   const [totalTasks, setTotalTasks] = useState(0);
   const [completedTasks, setCompletedTasks] = useState(0);
   const [inProgressTasks, setInProgressTasks] = useState(0);
@@ -25,6 +47,7 @@ const Tasks = () => {
   const [editModal, setEditModal] = useState(false);
   const [editTask, setEditTask] = useState(null);
   const [modal, setModal] = useState(false);
+  const [errors, setErrors] = useState({});
 
   const [addTask, setAddTask] = useState({
     title: "",
@@ -35,9 +58,19 @@ const Tasks = () => {
     assigned_to: ""
   });
 
+  const handleOpenAddModal = () => {
+    setAddTask({ title: "", description: "", status: "TO_DO", priority: "LOW", due_date: "", assigned_to: "" });
+    setEditTask(null);
+    setErrors({});
+    setModal(true);
+  };
+
   const openEditModal = (task) => {
-    setEditTask(task);
+    // Format date for HTML date input (YYYY-MM-DD)
+    const formattedDate = task.due_date ? new Date(task.due_date).toISOString().split('T')[0] : "";
+    setEditTask({ ...task, due_date: formattedDate });
     setEditModal(true);
+    setErrors({});
   };
 
   const isOverdue = (dueDate) => {
@@ -97,11 +130,54 @@ const Tasks = () => {
     fetchCompletedTaskData();
   }
 
+  useEffect(() => {
+    if (activeHighlight) {
+      const timer = setTimeout(() => {
+        const elements = document.querySelectorAll('.blink-effect');
+        const visibleElement = Array.from(elements).find(el => el.offsetParent !== null);
+        if (visibleElement) {
+          visibleElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        // Reset processed ref to allow highlighting the same item again if navigated back
+        processedHighlight.current = null;
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [activeHighlight, todoTasks, inProgressData, completedTaskData]);
+
+  const validateTaskForm = (values) => {
+    let newErrors = {};
+    if (!values.title || !values.title.trim()) {
+      newErrors.title = "Title is required.";
+    } else if (values.title.length < 3) {
+      newErrors.title = "Title must be at least 3 characters.";
+    }
+
+    if (!values.description || !values.description.trim()) {
+      newErrors.description = "Description is required.";
+    }
+
+    if (!values.due_date) {
+      newErrors.due_date = "Due date is required.";
+    }
+
+    return newErrors;
+  };
+
   const handleAdd = async (e) => {
     e.preventDefault();
+    const validationErrors = validateTaskForm(addTask);
+    setErrors(validationErrors);
+
+    if (Object.keys(validationErrors).length > 0) {
+      toast.error("Please fix form errors!");
+      return;
+    }
+
     try {
       await api.post('/tasks/add', { ...addTask, assigned_to: addTask.assigned_to || null })
       setAddTask({ title: "", description: "", status: "TO_DO", priority: "LOW", due_date: "", assigned_to: "" });
+      setErrors({});
       toast.success('Task Added Successfully!')
       setModal(false)
       fetchAllData();
@@ -114,9 +190,20 @@ const Tasks = () => {
   const handleEdit = async (e) => {
     e.preventDefault();
     if (!editTask) return;
+
+    const validationErrors = validateTaskForm(editTask);
+    setErrors(validationErrors);
+
+    if (Object.keys(validationErrors).length > 0) {
+      toast.error("Please fix form errors!");
+      return;
+    }
+
     try {
       await api.put(`/tasks/edit/${editTask.id}`, { ...editTask, assigned_to: editTask.assigned_to || null })
       setEditModal(false)
+      setEditTask(null);
+      setErrors({});
       fetchAllData();
       toast.success('Status Updated Successfully!')
     } catch (err) {
@@ -126,7 +213,9 @@ const Tasks = () => {
   }
 
   const handleChange = (e) => {
-    setAddTask({ ...addTask, [e.target.name]: e.target.value })
+    const newAddTask = { ...addTask, [e.target.name]: e.target.value };
+    setAddTask(newAddTask);
+    setErrors(validateTaskForm(newAddTask));
   }
 
   const formatDate = (dateString) => {
@@ -154,7 +243,7 @@ const Tasks = () => {
   );
 
   const TaskCard = ({ item }) => (
-    <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-100 hover:shadow-lg hover:-translate-y-1 transition-all duration-300 group relative overflow-hidden">
+    <div className={`bg-white p-5 rounded-xl shadow-sm border border-slate-100 hover:shadow-lg hover:-translate-y-1 transition-all duration-300 group relative overflow-hidden ${activeHighlight == item.id ? 'blink-effect' : ''}`}>
       <div className={`absolute top-0 left-0 w-1 h-full ${item.priority === "URGENT" ? "bg-red-500" :
         item.priority === "HIGH" ? "bg-orange-500" :
           item.priority === "MEDIUM" ? "bg-yellow-500" : "bg-blue-500"
@@ -162,7 +251,7 @@ const Tasks = () => {
 
       <div className="flex justify-between items-start mb-2 pl-3">
         <h4 className="font-bold text-slate-800 line-clamp-1 text-lg">{item.title}</h4>
-        <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="flex gap-2 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
           <button onClick={() => openEditModal(item)} className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg">
             <FiEdit size={16} />
           </button>
@@ -216,7 +305,7 @@ const Tasks = () => {
           </p>
         </div>
         <button
-          onClick={() => setModal(true)}
+          onClick={handleOpenAddModal}
           className="w-full md:w-auto px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl shadow-md shadow-slate-900/20 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2 font-bold"
         >
           <FiPlus size={20} /> New Task
@@ -291,17 +380,27 @@ const Tasks = () => {
               <div className="space-y-1">
                 <label className="text-xs font-bold text-slate-500 uppercase">Title</label>
                 <input type="text" name="title" value={editModal ? editTask.title : addTask.title}
-                  onChange={editModal ? (e) => setEditTask({ ...editTask, title: e.target.value }) : handleChange}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none"
-                  placeholder="Task title..." required />
+                  onChange={editModal ? (e) => {
+                    const updated = { ...editTask, title: e.target.value };
+                    setEditTask(updated);
+                    setErrors(validateTaskForm(updated));
+                  } : handleChange}
+                  className={`w-full px-4 py-2.5 rounded-xl bg-slate-50 border ${errors.title ? 'border-rose-500' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none`}
+                  placeholder="Task title..." />
+                {errors.title && <p className="text-rose-500 text-[10px] font-bold mt-1 ml-1 uppercase">{errors.title}</p>}
               </div>
 
               <div className="space-y-1">
                 <label className="text-xs font-bold text-slate-500 uppercase">Description</label>
                 <textarea name="description" rows="3" value={editModal ? editTask.description : addTask.description}
-                  onChange={editModal ? (e) => setEditTask({ ...editTask, description: e.target.value }) : handleChange}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none resize-none"
+                  onChange={editModal ? (e) => {
+                    const updated = { ...editTask, description: e.target.value };
+                    setEditTask(updated);
+                    setErrors(validateTaskForm(updated));
+                  } : handleChange}
+                  className={`w-full px-4 py-2.5 rounded-xl bg-slate-50 border ${errors.description ? 'border-rose-500' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none resize-none`}
                   placeholder="Task details..." />
+                {errors.description && <p className="text-rose-500 text-[10px] font-bold mt-1 ml-1 uppercase">{errors.description}</p>}
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -332,8 +431,13 @@ const Tasks = () => {
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-500 uppercase">Due Date</label>
                   <input type="date" name="due_date" value={editModal ? editTask.due_date : addTask.due_date}
-                    onChange={editModal ? (e) => setEditTask({ ...editTask, due_date: e.target.value }) : handleChange}
-                    className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none" />
+                    onChange={editModal ? (e) => {
+                      const updated = { ...editTask, due_date: e.target.value };
+                      setEditTask(updated);
+                      setErrors(validateTaskForm(updated));
+                    } : handleChange}
+                    className={`w-full px-4 py-2.5 rounded-xl bg-slate-50 border ${errors.due_date ? 'border-rose-500' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none`} />
+                  {errors.due_date && <p className="text-rose-500 text-[10px] font-bold mt-1 ml-1 uppercase">{errors.due_date}</p>}
                 </div>
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-500 uppercase">Assign To</label>
@@ -349,10 +453,10 @@ const Tasks = () => {
               </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
-                <button type="button" onClick={() => { setModal(false); setEditModal(false); }} className="px-5 py-2 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors">
+                <button type="button" onClick={() => { setModal(false); setEditModal(false); setEditTask(null); }} className="px-5 py-2 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors">
                   Cancel
                 </button>
-                <button type="submit" className="px-6 py-2 rounded-xl bg-slate-900 text-white font-bold shadow-lg hover:bg-slate-800 hover:scale-105 active:scale-95 transition-all">
+                <button type="submit" className="px-6 py-2 rounded-xl bg-blue-600 text-white font-bold shadow-lg hover:bg-blue-800 hover:scale-105 active:scale-95 transition-all">
                   {editModal ? "Save Changes" : "Create Task"}
                 </button>
               </div>

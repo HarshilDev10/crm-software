@@ -24,11 +24,24 @@ const DayCell = ({ date, dayEvents, isTodayProp, isCurrentMonth }) => {
 
   const handleEventClick = (event) => {
     const type = (event.event_type || "").toLowerCase();
-    if (type === "task") {
-      navigate(`/tasks/${event.id}`);
-    } else if (type === "meeting") {
-      navigate(`/meetings/${event.id}`);
+    const rolePath = user?.role === "admin" ? "admin" : "user";
+    let path = "";
+
+    if (type === "task") path = `/${rolePath}/tasks`;
+    else if (type === "meeting") path = `/${rolePath}/meetings`;
+    else if (type === "followup" || type === "follow-up") {
+      path = user?.role === "admin" ? "/admin/leads" : "/user/leads";
     }
+
+    if (path) {
+      navigate(path, { state: { highlightId: event.id } });
+    }
+  };
+
+  const handleDayClick = (e) => {
+    e.stopPropagation();
+    const rolePath = user?.role === "admin" ? "admin" : "user";
+    navigate(`/${rolePath}/tasks`);
   };
 
   const getEventStyles = (type) => {
@@ -65,8 +78,9 @@ const DayCell = ({ date, dayEvents, isTodayProp, isCurrentMonth }) => {
       {/* DATE NUMBER */}
       <div className="flex justify-between items-center mb-0 sm:mb-1">
         <span
+          onClick={handleDayClick}
           className={`
-            text-[10px] sm:text-sm font-bold w-5 h-5 sm:w-7 sm:h-7 flex items-center justify-center rounded-md sm:rounded-lg transition-colors
+            text-[10px] sm:text-sm font-bold w-5 h-5 sm:w-7 sm:h-7 flex items-center justify-center rounded-md sm:rounded-lg transition-colors cursor-pointer hover:bg-blue-100/50
             ${dateIsToday ? "bg-blue-600 text-white shadow-md sm:shadow-lg shadow-blue-200 scale-105 sm:scale-110" : "text-slate-700"}
             ${!dateIsCurrentMonth ? "opacity-30" : ""}
           `}

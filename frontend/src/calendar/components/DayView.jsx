@@ -1,11 +1,44 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { isSameDay, getEventDate } from "../../utils/dateUtils";
+import api from "../../utils/RoutingApi";
 import { FiClock, FiCheckCircle, FiVideo, FiLayers, FiBell, FiZap } from "react-icons/fi";
 
 const DayView = ({ selectedDate, events, isAdmin = false }) => {
+  const navigate = useNavigate();
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    const fetchUser = async () => {
+      try {
+        const res = await api.get("/me", { withCredentials: true });
+        setUser(res.data);
+      } catch (err) {
+        console.error("Not authenticated", err);
+      }
+    };
+    fetchUser();
+  }, []);
+
   const dayEvents = events.filter(event =>
     isSameDay(getEventDate(event), selectedDate)
   );
+
+  const handleEventClick = (event) => {
+    const type = (event.event_type || "").toLowerCase();
+    const rolePath = user?.role === "admin" ? "admin" : "user";
+    let path = "";
+
+    if (type === "task") path = `/${rolePath}/tasks`;
+    else if (type === "meeting") path = `/${rolePath}/meetings`;
+    else if (type === "followup" || type === "follow-up") {
+      path = user?.role === "admin" ? "/admin/leads" : "/user/leads";
+    }
+
+    if (path) {
+      navigate(`${path}?highlight=${event.id}`);
+    }
+  };
 
   const getEventColors = (type) => {
     const lowerType = (type || "").toLowerCase();
@@ -75,7 +108,8 @@ const DayView = ({ selectedDate, events, isAdmin = false }) => {
           return (
             <div
               key={event.id}
-              className="flex items-stretch gap-4 p-4 rounded-2xl border border-slate-100 bg-white shadow-sm hover:shadow-md transition-all group animate-fadeInUp"
+              onClick={() => handleEventClick(event)}
+              className="flex items-stretch gap-4 p-4 rounded-2xl border border-slate-100 bg-white shadow-sm hover:shadow-md transition-all group animate-fadeInUp cursor-pointer hover:border-blue-200 active:scale-[0.98]"
               style={{ animationDelay: `${index * 0.05}s` }}
             >
               {/* TIME INDICATOR */}

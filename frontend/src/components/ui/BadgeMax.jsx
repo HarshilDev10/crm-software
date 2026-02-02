@@ -12,7 +12,7 @@ const BadgeMax = () => {
 
   const fetchNotifications = async () => {
     try {
-      const res = await axios.get("http://localhost:5000/notifications", { withCredentials: true });
+      const res = await axios.get("/notifications", { withCredentials: true });
       setNotifications(res.data);
     } catch (err) {
       console.log(err);
@@ -21,7 +21,7 @@ const BadgeMax = () => {
 
   const fetchMailCount = async () => {
     try {
-      const res = await axios.get("http://localhost:5000/mails", { withCredentials: true });
+      const res = await axios.get("/mails", { withCredentials: true });
       setMailCount(res.data.total);
     } catch (err) {
       console.log(err);
@@ -30,24 +30,26 @@ const BadgeMax = () => {
 
   const handleReadStatus = async () => {
     try {
-      await axios.put("http://localhost:5000/notifications/read-all", {}, { withCredentials: true });
+      await axios.put("/notifications/read-all", {}, { withCredentials: true });
       fetchMailCount();
       fetchNotifications();
-      toast.success("All caught up!");
+      toast.success("Marked As Read!");
     } catch (err) {
       toast.error("Failed to update status");
+      console.log(err)
     }
   };
 
   const handleClearAll = async () => {
     try {
-      await axios.delete("http://localhost:5000/notifications/clear", { withCredentials: true });
+      await axios.delete("/notifications/clear", { withCredentials: true });
       fetchMailCount();
       fetchNotifications();
       setModal(false);
       toast.success("Notifications cleared");
     } catch (err) {
       toast.error("Failed to clear notifications");
+      console.log(err) 
     }
   };
 

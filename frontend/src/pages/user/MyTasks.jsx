@@ -1,9 +1,29 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { FiEdit, FiEye, FiSearch, FiClock, FiCheckCircle, FiAlertCircle, FiFilter, FiX, FiLayers } from "react-icons/fi";
+import { FiEdit, FiEye, FiSearch, FiClock, FiCheckCircle, FiAlertCircle, FiFilter, FiX, FiLayers, FiTrash } from "react-icons/fi";
 import api from "../../utils/RoutingApi";
 
 const TasksTable = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const highlightId = location.state?.highlightId;
+  const [activeHighlight, setActiveHighlight] = useState(highlightId);
+  const processedHighlight = useRef(null);
+
+  useEffect(() => {
+    if (highlightId && processedHighlight.current !== highlightId) {
+      processedHighlight.current = highlightId;
+      setActiveHighlight(highlightId);
+      const timer = setTimeout(() => {
+        setActiveHighlight(null);
+        // Clear highlightId from location state
+        navigate(location.pathname, { replace: true, state: {} });
+      }, 8000);
+      return () => clearTimeout(timer);
+    }
+  }, [highlightId, location.pathname, navigate]);
+
   const [tasks, setTasks] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -27,6 +47,21 @@ const TasksTable = () => {
   useEffect(() => {
     fetchTasks();
   }, []);
+
+  useEffect(() => {
+    if (activeHighlight) {
+      const timer = setTimeout(() => {
+        const elements = document.querySelectorAll('.blink-effect');
+        const visibleElement = Array.from(elements).find(el => el.offsetParent !== null);
+        if (visibleElement) {
+          visibleElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        // Reset processed ref to allow highlighting the same item again if navigated back
+        processedHighlight.current = null;
+      }, 500); // reduced delay for better feel
+      return () => clearTimeout(timer);
+    }
+  }, [activeHighlight, tasks]);
 
   const updateTaskStatus = async () => {
     try {
@@ -159,7 +194,7 @@ const TasksTable = () => {
           <div className="glass-card p-10 text-center rounded-2xl border border-slate-100 italic text-slate-400">No tasks assigned.</div>
         ) : (
           filteredTasks.map((task, index) => (
-            <div key={task.id} className="glass-card p-5 rounded-xl border border-slate-100 animate-fadeInUp" style={{ animationDelay: `${index * 0.05}s` }}>
+            <div key={task.id} className={`glass-card p-5 rounded-xl border border-slate-100 animate-fadeInUp ${activeHighlight == task.id ? 'blink-effect' : ''}`} style={{ animationDelay: `${index * 0.05}s` }}>
               <div className="flex justify-between items-start mb-3">
                 <h3 className="font-bold text-slate-800 line-clamp-1">{task.title}</h3>
                 <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${getStatusStyles(task.status)}`}>{task.status}</span>
@@ -177,10 +212,9 @@ const TasksTable = () => {
                   </div>
                 </div>
                 <div className="flex gap-2">
-                  {task.status !== "COMPLETED" && (
-                    <button onClick={() => { setEditTask(task); setStatusValue(task.status); setUpdateTaskModal(true); }} className="p-2 bg-blue-50 text-blue-600 rounded-lg"><FiEdit size={16} /></button>
-                  )}
-                  <button onClick={() => handleView(task.id)} className="p-2 bg-slate-50 text-slate-600 rounded-lg"><FiEye size={16} /></button>
+                  <button onClick={() => { setEditTask(task); setStatusValue(task.status); setUpdateTaskModal(true); }} className="p-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-600 hover:text-white transition-all" title="Edit Status"><FiEdit size={16} /></button>
+                  <button onClick={() => handleView(task.id)} className="p-2 bg-slate-50 text-slate-600 rounded-lg hover:bg-slate-600 hover:text-white transition-all" title="View Details"><FiEye size={16} /></button>
+                  <button onClick={() => toast.error("Delete functionality coming soon")} className="p-2 bg-rose-50 text-rose-600 rounded-lg hover:bg-rose-600 hover:text-white transition-all" title="Delete Task"><FiTrash size={16} /></button>
                 </div>
               </div>
             </div>
@@ -205,7 +239,7 @@ const TasksTable = () => {
               <tr><td colSpan="5" className="p-10 text-center text-slate-400 italic">No tasks found.</td></tr>
             ) : (
               filteredTasks.map((task) => (
-                <tr key={task.id} className="hover:bg-blue-50/40 transition-colors">
+                <tr key={task.id} className={`hover:bg-blue-50/40 transition-colors ${activeHighlight == task.id ? 'blink-effect' : ''}`}>
                   <td className="p-4 max-w-sm">
                     <div className="font-bold text-slate-800">{task.title}</div>
                     <div className="text-xs text-slate-400 mt-0.5 line-clamp-1 italic">{task.description}</div>
@@ -309,9 +343,9 @@ const TasksTable = () => {
               <label className="text-xs font-bold text-slate-400 uppercase block mb-2">Target Phase</label>
               <select value={statusValue} onChange={(e) => setStatusValue(e.target.value)} className="w-full p-4 rounded-xl bg-slate-50 border border-slate-200 font-bold text-slate-600 outline-none focus:ring-2 focus:ring-blue-100">
                 <option value="">Select Phase...</option>
-                <option value="IN_PROGRESS">Transition to In Progress</option>
+                <option value="IN_PROGRESS">In Progress</option>
+                <option value="PENDING">Pending</option>
                 <option value="COMPLETED">Mark as Completed</option>
-                <option value="PENDING">Hold / Pending</option>
               </select>
             </div>
             <div className="p-6 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">

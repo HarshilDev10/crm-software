@@ -1,9 +1,30 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import api from "../../utils/RoutingApi";
 import toast from "react-hot-toast";
 import { FiEye, FiX, FiCalendar, FiClock, FiVideo, FiCheckCircle, FiExternalLink } from "react-icons/fi";
 
 const MyMeetings = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const highlightId = location.state?.highlightId;
+  const [activeHighlight, setActiveHighlight] = useState(highlightId);
+  const processedHighlight = useRef(null);
+
+  useEffect(() => {
+    if (highlightId && processedHighlight.current !== highlightId) {
+      processedHighlight.current = highlightId;
+      setActiveHighlight(highlightId);
+
+      const timer = setTimeout(() => {
+        setActiveHighlight(null);
+        // Clear highlightId from location state
+        navigate(location.pathname, { replace: true, state: {} });
+      }, 8000);
+      return () => clearTimeout(timer);
+    }
+  }, [highlightId, location.pathname, navigate]);
+
   const [meetings, setMeetings] = useState([]);
   const [viewModal, setViewModal] = useState(false);
   const [selectedMeeting, setSelectedMeeting] = useState(null);
@@ -18,21 +39,24 @@ const MyMeetings = () => {
     }
   };
 
-  const updateStatus = async (id, status) => {
-    try {
-      await api.put(`/meetings/status/${id}`, { status });
-      toast.success(`Meeting ${status.toLowerCase()}`);
-      fetchMyMeetings();
-      setViewModal(false);
-    } catch (err) {
-      console.log(err);
-      toast.error("Failed to update meeting");
-    }
-  };
-
   useEffect(() => {
     fetchMyMeetings();
   }, []);
+
+  useEffect(() => {
+    if (activeHighlight) {
+      const timer = setTimeout(() => {
+        const elements = document.querySelectorAll('.blink-effect');
+        const visibleElement = Array.from(elements).find(el => el.offsetParent !== null);
+        if (visibleElement) {
+          visibleElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        // Reset processed ref to allow highlighting the same item again if navigated back
+        processedHighlight.current = null;
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [activeHighlight, meetings]);
 
   const formatDate = (dateString) => {
     if (!dateString) return "—";
@@ -68,13 +92,13 @@ const MyMeetings = () => {
           <div className="glass-card p-10 text-center rounded-2xl border border-slate-100 italic text-slate-400">No scheduled sessions.</div>
         ) : (
           meetings.map((m, index) => (
-            <div key={m.id} className="glass-card p-5 rounded-xl border border-slate-100 shadow-lg animate-fadeInUp" style={{ animationDelay: `${index * 0.05}s` }}>
+            <div key={m.id} className={`glass-card p-5 rounded-xl border border-slate-100 shadow-lg animate-fadeInUp ${activeHighlight == m.id ? 'blink-effect' : ''}`} style={{ animationDelay: `${index * 0.05}s` }}>
               <div className="flex justify-between items-start mb-4">
                 <div className="p-2.5 bg-blue-50 text-blue-600 rounded-lg">
                   <FiCalendar size={20} />
                 </div>
                 <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-widest ${m.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-700' :
-                    m.status === 'CANCELLED' ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700'
+                  m.status === 'CANCELLED' ? 'bg-rose-100 text-rose-700' : m.status === 'CLOSED' ? 'bg-gray-100 text-gray-700' : 'bg-blue-100 text-blue-700'
                   }`}>
                   {m.status || "SCHEDULED"}
                 </span>
@@ -88,15 +112,13 @@ const MyMeetings = () => {
                   <FiCheckCircle size={14} className="text-slate-300" /> {m.duration || 30} Minute Session
                 </div>
               </div>
-              <div className="flex gap-2 pt-4 border-t border-slate-50 justify-between items-center">
-                {m.meet_link ? (
-                  <a href={m.meet_link} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-black uppercase tracking-widest shadow-md shadow-blue-200">
-                    <FiVideo /> Join Session
+              <div className="flex gap-2">
+                {m.meet_link && m.status !== "CANCELLED" && m.status !== "COMPLETED" && m.status !== "CLOSED" && (
+                  <a href={m.meet_link} target="_blank" rel="noopener noreferrer" className="p-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-600 hover:text-white transition-all" title="Join Meeting">
+                    <FiVideo size={18} />
                   </a>
-                ) : (
-                  <span className="text-[10px] font-bold text-slate-300 uppercase italic">Awaiting Link</span>
                 )}
-                <button onClick={() => { setSelectedMeeting(m); setViewModal(true); }} className="p-2 bg-slate-50 text-slate-600 rounded-lg">
+                <button onClick={() => { setSelectedMeeting(m); setViewModal(true); }} className="p-2 bg-slate-50 text-slate-600 rounded-lg" title="View Detail">
                   <FiEye size={18} />
                 </button>
               </div>
@@ -122,7 +144,7 @@ const MyMeetings = () => {
                 <tr><td colSpan="4" className="p-10 text-center text-slate-400 italic font-medium">No sessions currently scheduled.</td></tr>
               ) : (
                 meetings.map((m) => (
-                  <tr key={m.id} className="hover:bg-blue-50/40 transition-colors">
+                  <tr key={m.id} className={`hover:bg-blue-50/40 transition-colors ${activeHighlight == m.id ? 'blink-effect' : ''}`}>
                     <td className="p-4">
                       <div className="flex items-center gap-4">
                         <div className="p-2.5 bg-blue-50 text-blue-600 rounded-xl">
@@ -140,14 +162,14 @@ const MyMeetings = () => {
                     </td>
                     <td className="p-4 text-center">
                       <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${m.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-700' :
-                          m.status === 'CANCELLED' ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700'
+                        m.status === 'CANCELLED' ? 'bg-rose-100 text-rose-700' : m.status === 'CLOSED' ? 'bg-gray-100 text-gray-700' : 'bg-blue-100 text-blue-700'
                         }`}>
                         {m.status || "SCHEDULED"}
                       </span>
                     </td>
                     <td className="p-4">
                       <div className="flex items-center justify-center gap-3">
-                        {m.meet_link && (
+                        {m.meet_link && m.status !== "CANCELLED" && m.status !== "COMPLETED" && m.status !== "CLOSED" && (
                           <a href={m.meet_link} target="_blank" rel="noopener noreferrer" className="p-2.5 bg-blue-600 text-white rounded-xl shadow-lg shadow-blue-200 hover:scale-110 transition-all" title="Join Meet">
                             <FiVideo size={18} />
                           </a>
@@ -179,7 +201,7 @@ const MyMeetings = () => {
                   <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em]">{selectedMeeting.status || "SCHEDULED"}</p>
                 </div>
               </div>
-              <button onClick={() => setViewModal(false)} className="text-slate-400 hover:text-rose-500 transition-colors">
+              <button onClick={() => { setViewModal(false); setSelectedMeeting(null); }} className="text-slate-400 hover:text-rose-500 transition-colors">
                 <FiX size={24} />
               </button>
             </div>
@@ -208,18 +230,7 @@ const MyMeetings = () => {
                 </div>
               </div>
 
-              {selectedMeeting.status === "SCHEDULED" && (
-                <div className="grid grid-cols-2 gap-4 border-t border-slate-100 pt-8">
-                  <button onClick={() => updateStatus(selectedMeeting.id, "COMPLETED")} className="flex items-center justify-center gap-2 py-4 bg-emerald-50 text-emerald-700 font-black text-[10px] uppercase tracking-widest rounded-2xl border border-emerald-100 hover:bg-emerald-600 hover:text-white transition-all">
-                    <FiCheckCircle size={16} /> Mark Resolved
-                  </button>
-                  <button onClick={() => updateStatus(selectedMeeting.id, "CANCELLED")} className="flex items-center justify-center gap-2 py-4 bg-rose-50 text-rose-700 font-black text-[10px] uppercase tracking-widest rounded-2xl border border-rose-100 hover:bg-rose-600 hover:text-white transition-all">
-                    <FiX size={16} /> Terminate
-                  </button>
-                </div>
-              )}
-
-              {selectedMeeting.meet_link && (
+              {selectedMeeting.meet_link && selectedMeeting.status !== "CLOSED" && selectedMeeting.status !== "CANCELLED" && (
                 <a href={selectedMeeting.meet_link} target="_blank" rel="noopener noreferrer" className="w-full h-16 bg-blue-600 rounded-2xl flex items-center justify-center gap-3 text-white font-black uppercase tracking-[0.2em] shadow-xl shadow-blue-200 hover:scale-105 active:scale-95 transition-all">
                   <FiVideo /> Establish Connection <FiExternalLink />
                 </a>

@@ -22,6 +22,8 @@ import MyFollowUps from "./pages/user/MyFollowUps";
 import MyProjects from "./pages/user/MyProjects";
 import Projects from "./pages/admin/Projects";
 import Meetings from "./pages/admin/Meetings";
+import CallHistory from "./pages/admin/CallHistory";
+import SmsHistory from "./pages/admin/SmsHistory";
 import MyMeetings from "./pages/user/MyMeetings";
 import Calendar from "./pages/Calendar";
 import MyCallHistory from "./pages/user/MyCallHistory";
@@ -143,6 +145,24 @@ function App() {
   element={
     <AdminLayout>
       <Meetings />
+    </AdminLayout>
+  }
+/>
+
+<Route
+  path="/admin/callhistory"
+  element={
+    <AdminLayout>
+      <CallHistory />
+    </AdminLayout>
+  }
+/>
+
+<Route
+  path="/admin/smshistory"
+  element={
+    <AdminLayout>
+      <SmsHistory />
     </AdminLayout>
   }
 />

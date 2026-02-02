@@ -12,6 +12,9 @@ const Departments = () => {
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [editForm, setEditForm] = useState({ department_id: "", name: "", description: "", status: false })
+  const [errors, setErrors] = useState({});
+const [touched, setTouched] = useState({});
+
 
   const fetchDepartments = async () => {
     try { const response = await api.get('/admins/departments'); setDepartments(response.data); } catch (error) { console.log("Error Fetching Departments : ", error) }
@@ -23,19 +26,71 @@ const Departments = () => {
     return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", });
   };
 
-  const handleChange = ((e) => {
-    const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
-    setForm({ ...form, [e.target.name]: value });
-  })
+  const handleChange = (e) => {
+  const value =
+    e.target.type === "checkbox" ? e.target.checked : e.target.value;
+
+  const updatedForm = { ...form, [e.target.name]: value };
+
+  setForm(updatedForm);
+
+  setErrors(validateForm(updatedForm));
+};
+
+
+  const validateForm = (values) => {
+  let newErrors = {};
+
+  if (!values.name.trim()) {
+    newErrors.name = "Department name is required.";
+  } else if (values.name.length < 3) {
+    newErrors.name = "Minimum 3 characters required.";
+  }
+
+  if (!values.description.trim()) {
+    newErrors.description = "Description is required.";
+  } 
+  return newErrors;
+};
+
+const handleBlur = (e) => {
+  setTouched({ ...touched, [e.target.name]: true });
+};
+
+
 
   const handleSave = async (e) => {
-    e.preventDefault();
-    try {
-      await api.post('/admins/departments', { name: form.name, description: form.description, status: form.status ? "ACTIVE" : "INACTIVE" })
-      setForm({ name: "", description: "", status: false });
-      toast.success('Department Added Successfully!'); setIsModal(false); fetchDepartments();
-    } catch (err) { console.log(err); toast.error('Failed to add department!'); }
+  e.preventDefault();
+
+  const validationErrors = validateForm(form);
+  setErrors(validationErrors);
+  setTouched({ name: true, description: true });
+
+  // ✅ Stop if errors exist
+  if (Object.keys(validationErrors).length > 0) {
+    toast.error("Please fix form errors!");
+    return;
   }
+
+  try {
+    await api.post("/admins/departments", {
+      name: form.name,
+      description: form.description,
+      status: form.status ? "ACTIVE" : "INACTIVE",
+    });
+
+    setForm({ name: "", description: "", status: false });
+    setErrors({});
+    setTouched({});
+    toast.success("Department Added Successfully!");
+    setIsModal(false);
+    fetchDepartments();
+  } catch (err) {
+    console.log(err);
+    toast.error("Failed to add department!");
+  }
+};
+
 
   const openEditModal = (item) => {
     setEditForm({ department_id: item.department_id, name: item.name, description: item.description, status: item.status === "ACTIVE" })
@@ -72,6 +127,12 @@ const Departments = () => {
           <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">Departments</h1>
           <p className="text-slate-500 mt-1 font-medium">Create and manage organization departments.</p>
         </div>
+
+        {/* MOBILE EXPORT BUTTON */}
+      <div className="mb-2 mt-4 flex justify-end sm:hidden">
+        <ExportToExcel apiUrl="/admins/departments/export" filename="Departments_Report" buttonText="Export" />
+      </div>
+
         {/* SEARCH & ACTIONS */}
         <div className="flex flex-col sm:flex-row gap-4 mt-4 md:mt-0 w-full md:w-auto">
           <div className="relative w-full sm:w-64">
@@ -84,6 +145,8 @@ const Departments = () => {
               className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 shadow-sm focus:ring-2 focus:ring-blue-100 outline-none"
             />
           </div>
+
+          
           <div className="flex gap-2">
             <select
               value={statusFilter}
@@ -104,10 +167,7 @@ const Departments = () => {
         </div>
       </div>
 
-      {/* MOBILE EXPORT BUTTON */}
-      <div className="mb-4 flex justify-end sm:hidden">
-        <ExportToExcel apiUrl="/admins/departments/export" filename="Departments_Report" buttonText="Export" />
-      </div>
+      
 
 
       {/* ================= MOBILE VIEW (CARDS) ================= */}
@@ -214,11 +274,45 @@ const Departments = () => {
             <form onSubmit={handleSave} className="p-6 space-y-4">
               <div>
                 <label className="text-xs font-bold text-slate-500 uppercase">Department Name</label>
-                <input name="name" placeholder="E.g. Engineering" className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none" onChange={handleChange} required />
+<input
+  name="name"
+  value={form.name}
+  placeholder="E.g. Engineering"
+  onChange={handleChange}
+  onBlur={handleBlur}
+  className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border 
+  ${
+    touched.name && errors.name
+      ? "border-red-500"
+      : "border-slate-200"
+  }
+  focus:ring-2 focus:ring-blue-100 outline-none`}
+/>
+
+{touched.name && errors.name && (
+  <p className="text-red-500 text-sm mt-1">{errors.name}</p>
+)}
               </div>
               <div>
                 <label className="text-xs font-bold text-slate-500 uppercase">Description</label>
-                <input name="description" placeholder="Short description..." className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none" onChange={handleChange} />
+<input
+  name="description"
+  value={form.description}
+  placeholder="Short description..."
+  onChange={handleChange}
+  onBlur={handleBlur}
+  className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border 
+  ${
+    touched.description && errors.description
+      ? "border-red-500"
+      : "border-slate-200"
+  }
+  focus:ring-2 focus:ring-blue-100 outline-none`}
+/>
+
+{touched.description && errors.description && (
+  <p className="text-red-500 text-sm mt-1">{errors.description}</p>
+)}
               </div>
               <div>
                 <label className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-100 transition-colors">

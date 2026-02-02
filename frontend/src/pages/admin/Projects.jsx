@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import api from '../../utils/RoutingApi';
-import { FiEdit, FiEye, FiSearch, FiBriefcase, FiCalendar, FiUser, FiX, FiCheckCircle } from 'react-icons/fi';
+import { FiEdit, FiEye, FiSearch, FiBriefcase, FiCalendar, FiUser, FiX, FiCheckCircle, FiDelete, FiTrash } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 
 const Projects = () => {
@@ -11,6 +11,31 @@ const Projects = () => {
   const [users, setUsers] = useState([]);
   const [assignedUser, setAssignedUser] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
+  const [editModal, setEditModal] = useState(false);
+  const [addModal, setAddModal] = useState(false);
+  const [editForm, setEditForm] = useState({
+    project_name: "",
+    company_name: "",
+    due_date: "",
+    email: "",
+    phone: "",
+    description: ""
+  });
+
+  const [addForm, setAddForm] = useState({
+    project_name: "",
+    company_name: "",
+    due_date: "",
+    email: "",
+    phone: "",
+    description: "",
+    source: "",
+    assigned_to: null
+  });
+
+  const [addErrors, setAddErrors] = useState({});
+  const [editErrors, setEditErrors] = useState({});
+
 
   const fetchUsers = async () => {
     try { const res = await api.get('/admin/users'); setUsers(res.data); } catch (err) { console.log(err); toast.error('Failed to load users!'); }
@@ -34,6 +59,182 @@ const Projects = () => {
       toast.success('Project Assigned Successfully!'); setAssignModal(false); setAssignedUser(""); fetchProjects();
     } catch (err) { console.error("Assign error:", err); toast.error("Failed to assign user!"); }
   }
+
+  const validateAddForm = () => {
+    const errors = {};
+
+    if (!addForm.project_name.trim()) {
+      errors.project_name = "Project name is required";
+    }
+
+    if (!addForm.company_name.trim()) {
+      errors.company_name = "Company name is required";
+    }
+
+    if (!addForm.due_date) {
+      errors.due_date = "Due date is required";
+    }
+
+    if (!addForm.email.trim()) {
+      errors.email = "Email is required";
+    } else if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(addForm.email)) {
+      errors.email = "Please enter a valid email address";
+    }
+
+    if (!addForm.phone.trim()) {
+      errors.phone = "Contact number is required";
+    } else if (!/^[0-9]{10}$/.test(addForm.phone.replace(/\s/g, ''))) {
+      errors.phone = "Phone number must be exactly 10 digits";
+    }
+
+    if (!addForm.description.trim()) {
+      errors.description = "Description is required";
+    }
+
+    setAddErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleAddProject = async (e) => {
+    e.preventDefault();
+
+    if (!validateAddForm()) {
+      toast.error("Please fix the validation errors");
+      return;
+    }
+
+    try {
+      // Prepend +91 to phone number before sending to backend
+      const dataToSubmit = {
+        ...addForm,
+        phone: `+91${addForm.phone.replace(/\s/g, '')}`
+      };
+
+      await api.post("/admin/projects/add", dataToSubmit);
+
+      toast.success("Project Added Successfully!");
+
+      setAddModal(false);
+      setAddErrors({});
+
+      // Reset form
+      setAddForm({
+        project_name: "",
+        company_name: "",
+        due_date: "",
+        email: "",
+        phone: "",
+        description: ""
+      });
+
+      fetchProjects();
+    } catch (err) {
+      console.log("ADD PROJECT ERROR:", err.response?.data || err.message);
+      toast.error(err.response?.data?.error || "Failed to add project!");
+    }
+  };
+
+
+
+  const validateEditForm = () => {
+    const errors = {};
+
+    if (!editForm.project_name.trim()) {
+      errors.project_name = "Project name is required";
+    }
+
+    if (!editForm.company_name.trim()) {
+      errors.company_name = "Company name is required";
+    }
+
+    if (!editForm.due_date) {
+      errors.due_date = "Due date is required";
+    }
+
+    if (!editForm.email.trim()) {
+      errors.email = "Email is required";
+    } else if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(editForm.email)) {
+      errors.email = "Please enter a valid email address";
+    }
+
+    if (!editForm.phone.trim()) {
+      errors.phone = "Contact number is required";
+    } else if (!/^[0-9]{10}$/.test(editForm.phone.replace(/\s/g, ''))) {
+      errors.phone = "Phone number must be exactly 10 digits";
+    }
+
+    if (!editForm.description.trim()) {
+      errors.description = "Description is required";
+    }
+
+    setEditErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleUpdateProject = async (e) => {
+    e.preventDefault();
+
+    if (!validateEditForm()) {
+      toast.error("Please fix the validation errors");
+      return;
+    }
+
+    try {
+      const formattedDate = editForm.due_date.split('T')[0];
+
+      // Prepend +91 to phone number before sending to backend
+      const dataToSubmit = {
+        ...editForm,
+        due_date: formattedDate,
+        phone: `+91${editForm.phone.replace(/\s/g, '')}`
+      };
+
+      await api.put(`/admin/projects/edit/${selectedProject.project_id}`, dataToSubmit);
+      toast.success('Project Updated Successfully!');
+      setEditModal(false);
+      setEditErrors({});
+      fetchProjects();
+    } catch (err) {
+      console.error("Update error:", err);
+      toast.error("Failed to update project!");
+    }
+  };
+
+  const handleDeleteProject = async (project) => {
+    const confirmDelete = window.confirm(
+      `Are you sure you want to delete the project "${project.project_name}"?\n\nThis action cannot be undone.`
+    );
+
+    if (!confirmDelete) return;
+
+    try {
+      await api.delete(`/admin/projects/${project.project_id}`);
+      toast.success('Project Deleted Successfully!');
+      fetchProjects();
+    } catch (err) {
+      console.error("Delete error:", err);
+      toast.error("Failed to delete project!");
+    }
+  };
+
+  const openEditModal = (project) => {
+    setSelectedProject(project);
+
+    // Strip +91 prefix when loading phone number for editing
+    const phoneWithoutPrefix = project.phone?.startsWith('+91')
+      ? project.phone.substring(3)
+      : project.phone || "";
+
+    setEditForm({
+      project_name: project.project_name || "",
+      company_name: project.company_name || "",
+      due_date: project.due_date?.split('T')[0] || "",
+      email: project.email || "",
+      phone: phoneWithoutPrefix,
+      description: project.description || ""
+    });
+    setEditModal(true);
+  };
 
   const filterProject = projects.filter((item) => {
     return String(item.project_id).includes(searchTerm) || item.project_name?.toLowerCase().includes(searchTerm.toLowerCase());
@@ -61,7 +262,12 @@ const Projects = () => {
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-11 pr-4 py-3 rounded-xl bg-white border border-slate-200 shadow-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-400 outline-none transition-all text-sm"
           />
+
         </div>
+      </div>
+
+      <div className='flex justify-end mb-6'>
+        <button onClick={() => setAddModal(true)} className='p-2 bg-gradient-to-r from-blue-600 to-indigo-600 shadow-md text-white rounded-lg'>+ Add Project</button>
       </div>
 
       {/* ================= MOBILE CARDS ================= */}
@@ -96,8 +302,14 @@ const Projects = () => {
             </div>
 
             <div className="mt-4 pt-4 border-t border-slate-50 flex gap-2">
-              <button onClick={() => { setSelectedProject(item); setViewModal(true); }} className="flex-1 py-2 rounded-lg bg-slate-50 text-slate-600 font-medium hover:bg-slate-100 transition-colors flex items-center justify-center gap-2">
-                <FiEye /> View Details
+              <button onClick={() => { setSelectedProject(item); setViewModal(true); }} className="flex-1 py-2 rounded-lg bg-slate-50 text-slate-600 font-medium hover:bg-slate-100 transition-colors flex items-center justify-center gap-2 text-xs">
+                <FiEye /> View
+              </button>
+              <button onClick={() => openEditModal(item)} className="flex-1 py-2 rounded-lg bg-emerald-50 text-emerald-600 font-medium hover:bg-emerald-100 transition-colors flex items-center justify-center gap-2 text-xs">
+                <FiEdit /> Edit
+              </button>
+              <button onClick={() => handleDeleteProject(item)} className="flex-1 py-2 rounded-lg bg-red-50 text-red-600 font-medium hover:bg-red-100 transition-colors flex items-center justify-center gap-2 text-xs">
+                <FiTrash /> Delete
               </button>
             </div>
           </div>
@@ -150,8 +362,11 @@ const Projects = () => {
                     <button onClick={() => { setSelectedProject(item); setViewModal(true); }} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors" title="View Details">
                       <FiEye size={18} />
                     </button>
-                    <button className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Edit">
+                    <button onClick={() => openEditModal(item)} className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Edit">
                       <FiEdit size={18} />
+                    </button>
+                    <button onClick={() => handleDeleteProject(item)} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Delete">
+                      <FiTrash size={18} />
                     </button>
                   </td>
                 </tr>
@@ -217,6 +432,206 @@ const Projects = () => {
                 Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= ADD MODAL ================== */}
+
+      {addModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn">
+          <div className="bg-white max-w-2xl w-full rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-4">
+            <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+              <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+                <FiEdit className="text-emerald-500" /> Add Project
+              </h2>
+              <button onClick={() => setAddModal(false)} className="text-slate-400 hover:text-rose-500 transition-colors">
+                <FiX size={24} />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddProject} className="p-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-4">
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Project Name <span className="text-red-500">*</span></label>
+                  <input
+                    type="text"
+                    value={addForm.project_name}
+                    onChange={(e) => setAddForm({ ...addForm, project_name: e.target.value })}
+                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none"
+                    placeholder="Enter project name"
+                  />
+                  {addErrors.project_name && <span className="text-red-500 text-xs mt-1 block">{addErrors.project_name}</span>}
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Company <span className="text-red-500">*</span></label>
+                  <input
+                    type="text"
+                    value={addForm.company_name}
+                    onChange={(e) => setAddForm({ ...addForm, company_name: e.target.value })}
+                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none"
+                    placeholder="Enter company name"
+                  />
+                  {addErrors.company_name && <span className="text-red-500 text-xs mt-1 block">{addErrors.company_name}</span>}
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Due Date <span className="text-red-500">*</span></label>
+                  <input
+                    type="date"
+                    value={addForm.due_date}
+                    onChange={(e) => setAddForm({ ...addForm, due_date: e.target.value })}
+                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none"
+                  />
+                  {addErrors.due_date && <span className="text-red-500 text-xs mt-1 block">{addErrors.due_date}</span>}
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Contact Email <span className="text-red-500">*</span></label>
+                  <input
+                    type="email"
+                    value={addForm.email}
+                    onChange={(e) => setAddForm({ ...addForm, email: e.target.value })}
+                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none"
+                    placeholder="Enter contact email"
+                  />
+                  {addErrors.email && <span className="text-red-500 text-xs mt-1 block">{addErrors.email}</span>}
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Contact Phone <span className="text-red-500">*</span></label>
+                  <input
+                    type="tel"
+                    value={addForm.phone}
+                    onChange={(e) => setAddForm({ ...addForm, phone: e.target.value })}
+                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none"
+                    placeholder="Enter 10 digit phone number"
+                  />
+                  {addErrors.phone && <span className="text-red-500 text-xs mt-1 block">{addErrors.phone}</span>}
+                </div>
+              </div>
+
+              <div className="col-span-1 md:col-span-2">
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Description <span className="text-red-500">*</span></label>
+                <textarea
+                  value={addForm.description}
+                  onChange={(e) => setAddForm({ ...addForm, description: e.target.value })}
+                  className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none resize-none"
+                  rows={4}
+                  placeholder="Enter project requirements, details, and functionalities"
+                />
+                {addErrors.description && <span className="text-red-500 text-xs mt-1 block">{addErrors.description}</span>}
+              </div>
+
+              <div className="col-span-1 md:col-span-2 flex justify-end gap-3 pt-4 border-t border-slate-100">
+                <button type="button" onClick={() => setAddModal(false)} className="px-6 py-2.5 rounded-xl text-slate-600 font-bold hover:bg-slate-100 transition-colors">
+                  Cancel
+                </button>
+                <button type="submit" className="px-8 py-2.5 bg-blue-600 text-white font-bold rounded-xl shadow-lg hover:bg-blue-700 hover:scale-105 active:scale-95 transition-all">
+                  Add Project
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+
+      {/* ================= EDIT MODAL ================= */}
+      {editModal && selectedProject && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn">
+          <div className="bg-white max-w-2xl w-full rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-4">
+            <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+              <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+                <FiEdit className="text-emerald-500" /> Edit Project
+              </h2>
+              <button onClick={() => setEditModal(false)} className="text-slate-400 hover:text-rose-500 transition-colors">
+                <FiX size={24} />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateProject} className="p-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-4">
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Project Name <span className="text-red-500">*</span></label>
+                  <input
+                    type="text"
+                    value={editForm.project_name}
+                    onChange={(e) => setEditForm({ ...editForm, project_name: e.target.value })}
+                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none"
+                    placeholder="Enter project name"
+                  />
+                  {editErrors.project_name && <span className="text-red-500 text-xs mt-1 block">{editErrors.project_name}</span>}
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Company <span className="text-red-500">*</span></label>
+                  <input
+                    type="text"
+                    value={editForm.company_name}
+                    onChange={(e) => setEditForm({ ...editForm, company_name: e.target.value })}
+                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none"
+                    placeholder="Enter company name"
+                  />
+                  {editErrors.company_name && <span className="text-red-500 text-xs mt-1 block">{editErrors.company_name}</span>}
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Due Date <span className="text-red-500">*</span></label>
+                  <input
+                    type="date"
+                    value={editForm.due_date}
+                    onChange={(e) => setEditForm({ ...editForm, due_date: e.target.value })}
+                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none"
+                  />
+                  {editErrors.due_date && <span className="text-red-500 text-xs mt-1 block">{editErrors.due_date}</span>}
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Contact Email <span className="text-red-500">*</span></label>
+                  <input
+                    type="email"
+                    value={editForm.email}
+                    onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none"
+                    placeholder="Enter contact email"
+                  />
+                  {editErrors.email && <span className="text-red-500 text-xs mt-1 block">{editErrors.email}</span>}
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Contact Phone <span className="text-red-500">*</span></label>
+                  <input
+                    type="tel"
+                    value={editForm.phone}
+                    onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none"
+                    placeholder="Enter 10 digit phone number"
+                  />
+                  {editErrors.phone && <span className="text-red-500 text-xs mt-1 block">{editErrors.phone}</span>}
+                </div>
+              </div>
+
+              <div className="col-span-1 md:col-span-2">
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Description <span className="text-red-500">*</span></label>
+                <textarea
+                  value={editForm.description}
+                  onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                  className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none resize-none"
+                  rows={4}
+                  placeholder="Enter project requirements, details, and functionalities"
+                />
+                {editErrors.description && <span className="text-red-500 text-xs mt-1 block">{editErrors.description}</span>}
+              </div>
+
+              <div className="col-span-1 md:col-span-2 flex justify-end gap-3 pt-4 border-t border-slate-100">
+                <button type="button" onClick={() => setEditModal(false)} className="px-6 py-2.5 rounded-xl text-slate-600 font-bold hover:bg-slate-100 transition-colors">
+                  Cancel
+                </button>
+                <button type="submit" className="px-8 py-2.5 bg-blue-600 text-white font-bold rounded-xl shadow-lg hover:bg-blue-700 hover:scale-105 active:scale-95 transition-all">
+                  Save Changes
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
