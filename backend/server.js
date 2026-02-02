@@ -37,16 +37,27 @@ console.log("TWILIO NUMBER:", process.env.TWILIO_NUMBER);
 
 const app = express();
 app.set("trust proxy", 1);
-
 app.use(
   cors({
     origin: [
-      "https://crm-software-alpha.vercel.app",
-      "http://localhost:5173"
+      process.env.FRONTEND_URL,
+      "https://crm-software-alpha.vercel.app", // ✅ VERCEL FRONTEND
+      "http://localhost:5173" // ✅ LOCAL TESTING
     ],
     credentials: true,
+    methods: ["GET", "POST", "PUT", "DELETE"],
   })
 );
+
+// app.use(
+//   cors({
+//     origin: [
+//       "https://crm-software-alpha.vercel.app",
+//       "http://localhost:5173"
+//     ],
+//     credentials: true,
+//   })
+// );
 
 
 app.use(express.json());
@@ -187,6 +198,17 @@ app.post("/register", upload.single("image"), async (req, res) => {
   }
 });
 
+//TEST ROUTE
+app.get("/db-test", (req, res) => {
+  db.query("SELECT 1", (err) => {
+    if (err) {
+      console.log("❌ DB ERROR:", err);
+      return res.status(500).json({ error: err.message });
+    }
+    res.json({ success: "✅ Database Connected Successfully!" });
+  });
+});
+
 
 
 // LOGIN USERS
@@ -225,11 +247,12 @@ app.post('/login', (req, res) => {
       { expiresIn: "1d" }
     );
 
-    res.cookie("token", token, {
-      httpOnly: true,
-      secure: true,        // ✅ MUST
-      sameSite: "none",    // ✅ MUST
-    });
+   res.cookie("token", token, {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+});
+
 
     app.set("trust proxy", 1);
 

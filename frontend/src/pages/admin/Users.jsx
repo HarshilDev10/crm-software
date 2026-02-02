@@ -212,8 +212,8 @@ const handleSubmit = async (e) => {
               <FiPlus size={18} /> Add User
             </button>
             <div className="hidden sm:block">
-              <ExportToExcel apiUrl="http://localhost:5000/users" filename="Users_Report" buttonText="Export" />
-            </div>
+              <ExportToExcel apiUrl={`${import.meta.env.VITE_BACKEND_URL}/users`} filename="Users_Report" buttonText="Export" />
+            </div> 
           </div>
         </div>
       </div>
