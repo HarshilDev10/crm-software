@@ -319,7 +319,7 @@ const Leads = () => {
             <ExportToExcel
               apiUrl="/export/leads"
               filename="Leads_Report"
-              buttonText="Export Data"
+              buttonText="Export"
             />
           </div>
         </div>
