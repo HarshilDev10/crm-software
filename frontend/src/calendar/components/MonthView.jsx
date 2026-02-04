@@ -143,6 +143,7 @@ const MonthView = () => {
                     dayEvents={dayEvents}
                     isTodayProp={dateIsToday}
                     isCurrentMonth={isCurrentMonth}
+                    isAdmin={true}
                   />
 
                   {isOverdueDay(date, dayEvents) && (

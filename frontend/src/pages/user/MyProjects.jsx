@@ -183,9 +183,9 @@ const MyProjects = () => {
 
       {/* VIEW MODAL */}
       {viewModal && selectedProject && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm px-4 animate-fadeIn">
-          <div className="bg-white w-full max-w-2xl rounded-[2rem] shadow-2xl p-0 relative overflow-hidden animate-scaleUp">
-            <div className="bg-slate-50 p-8 border-b border-slate-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm px-2 sm:px-4 animate-fadeIn">
+          <div className="bg-white w-full max-w-2xl rounded-2xl sm:rounded-[2rem] shadow-2xl p-0 relative overflow-hidden animate-scaleUp mx-auto">
+            <div className="bg-slate-50 p-6 sm:p-8 border-b border-slate-100">
               <div className="flex justify-between items-start mb-4">
                 <div className="px-4 py-1.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-black uppercase tracking-widest">Project Details</div>
                 <button onClick={closeViewModal} className="text-slate-400 hover:text-rose-500 transition-colors"><FiX size={24} /></button>
@@ -194,7 +194,7 @@ const MyProjects = () => {
               <p className="text-slate-500 font-bold mt-1">{selectedProject.company_name}</p>
             </div>
 
-            <div className="p-8">
+            <div className="p-4 sm:p-8 max-h-[70vh] overflow-y-auto custom-scrollbar">
               <div className="grid grid-cols-2 gap-8 mb-8">
                 <div>
                   <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] block mb-3">Assignment Info</label>
@@ -246,9 +246,9 @@ const MyProjects = () => {
 
       {/* ACTION MODAL */}
       {actionModal && selectedProject && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-4">
-          <div className="bg-white w-full max-w-lg rounded-[2rem] shadow-2xl overflow-hidden animate-scaleUp">
-            <div className={`p-8 border-b border-slate-100 ${actionType === 'START' ? 'bg-emerald-50' : 'bg-rose-50'}`}>
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-2 sm:px-4">
+          <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-[2rem] shadow-2xl overflow-hidden animate-scaleUp mx-auto">
+            <div className={`p-6 sm:p-8 border-b border-slate-100 ${actionType === 'START' ? 'bg-emerald-50' : 'bg-rose-50'}`}>
               <div className="flex justify-between items-center mb-4">
                 <h3 className={`text-xl font-bold italic tracking-tighter ${actionType === 'START' ? 'text-emerald-800' : 'text-rose-800'}`}>{actionType} PROJECT WORK</h3>
                 <button onClick={closeActionModal} className="text-slate-400 hover:text-rose-500"><FiX size={24} /></button>

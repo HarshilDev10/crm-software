@@ -275,13 +275,13 @@ const TasksTable = () => {
 
       {/* VIEW MODAL */}
       {taskViewModal && viewTasks && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-4">
-          <div className="bg-white w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden animate-scaleUp">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-2 sm:px-4">
+          <div className="bg-white w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-auto">
             <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
               <h2 className="text-xl font-bold text-slate-800">Task Detail</h2>
               <button onClick={() => setTaskViewModal(false)} className="text-slate-400 hover:text-rose-500 transition-colors"><FiX size={24} /></button>
             </div>
-            <div className="p-8 max-h-[80vh] overflow-y-auto">
+            <div className="p-4 sm:p-8 max-h-[80vh] overflow-y-auto custom-scrollbar">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
                 <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Task ID</label>
@@ -334,8 +334,8 @@ const TasksTable = () => {
 
       {/* UPDATE STATUS MODAL */}
       {updateTaskModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-[60] animate-fadeIn px-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden animate-scaleUp">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-[60] animate-fadeIn px-2 sm:px-4">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-auto">
             <div className="p-6 bg-slate-50 border-b border-slate-100">
               <h3 className="text-lg font-bold text-slate-800">Update Task Progress</h3>
             </div>

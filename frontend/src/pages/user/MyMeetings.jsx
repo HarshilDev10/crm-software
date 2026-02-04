@@ -189,9 +189,9 @@ const MyMeetings = () => {
 
       {/* VIEW MODAL */}
       {viewModal && selectedMeeting && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-4">
-          <div className="bg-white w-full max-w-lg rounded-[2rem] shadow-2xl overflow-hidden animate-scaleUp">
-            <div className="bg-slate-50 p-8 border-b border-slate-100 flex justify-between items-center">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-2 sm:px-4">
+          <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-[2rem] shadow-2xl overflow-hidden animate-scaleUp mx-auto">
+            <div className="bg-slate-50 p-6 sm:p-8 border-b border-slate-100 flex justify-between items-center">
               <div className="flex items-center gap-3">
                 <div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg shadow-blue-200">
                   <FiVideo size={24} />

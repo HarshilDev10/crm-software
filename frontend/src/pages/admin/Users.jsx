@@ -15,27 +15,27 @@ const Users = () => {
   const [editModal, setEditModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
 
-const [form, setForm] = useState({
-  name: "",
-  email: "",
-  password: "",
-  department_id: "",
-  designation_id: "",
-  gender: "",
-  image: null, 
-});
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    password: "",
+    department_id: "",
+    designation_id: "",
+    gender: "",
+    image: null,
+  });
   const [errors, setErrors] = useState({});
 
   const resetForm = () => {
-setForm({
-  name: "",
-  email: "",
-  password: "",
-  department_id: "",
-  designation_id: "",
-  gender: "",
-  image: null, 
-});
+    setForm({
+      name: "",
+      email: "",
+      password: "",
+      department_id: "",
+      designation_id: "",
+      gender: "",
+      image: null,
+    });
     setErrors({});
     setFilteredDesignations([]);
     setEditingId(null);
@@ -48,19 +48,19 @@ setForm({
   useEffect(() => { fetchUsers(); fetchDepartments(); fetchDesignations(); }, []);
 
   const handleChange = (e) => {
-  const { name, value, files } = e.target;
+    const { name, value, files } = e.target;
 
-  if (name === "image") {
-    setForm((prev) => ({ ...prev, image: files[0] }));
-    return;
-  }
+    if (name === "image") {
+      setForm((prev) => ({ ...prev, image: files[0] }));
+      return;
+    }
 
-  setForm((prev) => ({ ...prev, [name]: value }));
+    setForm((prev) => ({ ...prev, [name]: value }));
 
-  if (errors[name]) {
-    setErrors((prev) => ({ ...prev, [name]: "" }));
-  }
-};
+    if (errors[name]) {
+      setErrors((prev) => ({ ...prev, [name]: "" }));
+    }
+  };
 
 
   const validate = () => {
@@ -89,83 +89,83 @@ setForm({
 
   const openAddModal = () => { resetForm(); setAddModal(true); };
 
-const handleSubmit = async (e) => {
-  e.preventDefault();
-  if (!validate()) return;
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!validate()) return;
 
-  try {
-    const formData = new FormData();
+    try {
+      const formData = new FormData();
 
-    formData.append("name", form.name);
-    formData.append("email", form.email);
-    formData.append("password", form.password);
-    formData.append("department", form.department_id);
-    formData.append("designation", form.designation_id);
-    formData.append("gender", form.gender);
+      formData.append("name", form.name);
+      formData.append("email", form.email);
+      formData.append("password", form.password);
+      formData.append("department", form.department_id);
+      formData.append("designation", form.designation_id);
+      formData.append("gender", form.gender);
 
-    if (form.image) {
-      formData.append("image", form.image);
+      if (form.image) {
+        formData.append("image", form.image);
+      }
+
+      await api.post("/register", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+
+      toast.success("User added successfully!");
+      setAddModal(false);
+      resetForm();
+      fetchUsers();
+
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to add user");
     }
-
-    await api.post("/register", formData, {
-      headers: { "Content-Type": "multipart/form-data" },
-    });
-
-    toast.success("User added successfully!");
-    setAddModal(false);
-    resetForm();
-    fetchUsers();
-
-  } catch (err) {
-    toast.error(err.response?.data?.error || "Failed to add user");
-  }
-};
+  };
 
 
   const openEditModal = (user) => {
     setEditingId(user.id);
     setForm({
-  name: user.name,
-  email: user.email || "",
-  password: "",
-  department_id: user.department,
-  designation_id: user.designation,
-  gender: user.gender,
-  image: null, 
-});
+      name: user.name,
+      email: user.email || "",
+      password: "",
+      department_id: user.department,
+      designation_id: user.designation,
+      gender: user.gender,
+      image: null,
+    });
 
     setEditModal(true);
     setErrors({});
   };
 
   const handleUpdate = async (e) => {
-  e.preventDefault();
-  if (!validate()) return;
+    e.preventDefault();
+    if (!validate()) return;
 
-  try {
-    const formData = new FormData();
+    try {
+      const formData = new FormData();
 
-    formData.append("name", form.name);
-    formData.append("department", form.department_id);
-    formData.append("designation", form.designation_id);
-    formData.append("gender", form.gender);
+      formData.append("name", form.name);
+      formData.append("department", form.department_id);
+      formData.append("designation", form.designation_id);
+      formData.append("gender", form.gender);
 
-    if (form.image) {
-      formData.append("image", form.image);
+      if (form.image) {
+        formData.append("image", form.image);
+      }
+
+      await api.put(`/users/${editingId}`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+
+      toast.success("User updated successfully!");
+      setEditModal(false);
+      fetchUsers();
+
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to update user");
     }
-
-    await api.put(`/users/${editingId}`, formData, {
-      headers: { "Content-Type": "multipart/form-data" },
-    });
-
-    toast.success("User updated successfully!");
-    setEditModal(false);
-    fetchUsers();
-
-  } catch (err) {
-    toast.error(err.response?.data?.error || "Failed to update user");
-  }
-};
+  };
 
 
   const handleDelete = async (id) => {
@@ -213,7 +213,7 @@ const handleSubmit = async (e) => {
             </button>
             <div className="hidden sm:block">
               <ExportToExcel apiUrl={`${import.meta.env.VITE_BACKEND_URL}/users`} filename="Users_Report" buttonText="Export" />
-            </div> 
+            </div>
           </div>
         </div>
       </div>
@@ -303,8 +303,8 @@ const handleSubmit = async (e) => {
 
       {/* MODALS */}
       {(addModal || editModal) && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn">
-          <div className="bg-white w-[450px] rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-4">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-2 sm:px-4">
+          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-auto">
             <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
               <h2 className="text-xl font-bold text-slate-800">{addModal ? "Add New User" : "Edit User"}</h2>
               <button onClick={() => { setAddModal(false); setEditModal(false); }} className="text-slate-400 hover:text-rose-500 transition-colors">
@@ -312,27 +312,27 @@ const handleSubmit = async (e) => {
               </button>
             </div>
 
-            <form onSubmit={addModal ? handleSubmit : handleUpdate} className="p-6 space-y-4">
+            <form onSubmit={addModal ? handleSubmit : handleUpdate} className="p-4 sm:p-6 space-y-4 max-h-[85vh] overflow-y-auto custom-scrollbar">
               <div>
-  <label className="text-xs font-bold text-slate-500 uppercase">
-    Profile Image
-  </label>
+                <label className="text-xs font-bold text-slate-500 uppercase">
+                  Profile Image
+                </label>
 
-  <input
-    type="file"
-    name="image"
-    accept="image/*"
-    onChange={handleChange}
-    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
-  />
+                <input
+                  type="file"
+                  name="image"
+                  accept="image/*"
+                  onChange={handleChange}
+                  className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                />
 
-  {/* Preview file name */}
-  {form.image && (
-    <p className="text-[10px] mt-1 text-green-600 font-bold">
-      Selected: {form.image.name}
-    </p>
-  )}
-</div>
+                {/* Preview file name */}
+                {form.image && (
+                  <p className="text-[10px] mt-1 text-green-600 font-bold">
+                    Selected: {form.image.name}
+                  </p>
+                )}
+              </div>
 
               <div>
                 <label className="text-xs font-bold text-slate-500 uppercase">Full Name</label>

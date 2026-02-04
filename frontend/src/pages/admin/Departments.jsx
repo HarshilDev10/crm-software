@@ -13,7 +13,7 @@ const Departments = () => {
   const [statusFilter, setStatusFilter] = useState("all")
   const [editForm, setEditForm] = useState({ department_id: "", name: "", description: "", status: false })
   const [errors, setErrors] = useState({});
-const [touched, setTouched] = useState({});
+  const [touched, setTouched] = useState({});
 
 
   const fetchDepartments = async () => {
@@ -27,69 +27,69 @@ const [touched, setTouched] = useState({});
   };
 
   const handleChange = (e) => {
-  const value =
-    e.target.type === "checkbox" ? e.target.checked : e.target.value;
+    const value =
+      e.target.type === "checkbox" ? e.target.checked : e.target.value;
 
-  const updatedForm = { ...form, [e.target.name]: value };
+    const updatedForm = { ...form, [e.target.name]: value };
 
-  setForm(updatedForm);
+    setForm(updatedForm);
 
-  setErrors(validateForm(updatedForm));
-};
+    setErrors(validateForm(updatedForm));
+  };
 
 
   const validateForm = (values) => {
-  let newErrors = {};
+    let newErrors = {};
 
-  if (!values.name.trim()) {
-    newErrors.name = "Department name is required.";
-  } else if (values.name.length < 3) {
-    newErrors.name = "Minimum 3 characters required.";
-  }
+    if (!values.name.trim()) {
+      newErrors.name = "Department name is required.";
+    } else if (values.name.length < 3) {
+      newErrors.name = "Minimum 3 characters required.";
+    }
 
-  if (!values.description.trim()) {
-    newErrors.description = "Description is required.";
-  } 
-  return newErrors;
-};
+    if (!values.description.trim()) {
+      newErrors.description = "Description is required.";
+    }
+    return newErrors;
+  };
 
-const handleBlur = (e) => {
-  setTouched({ ...touched, [e.target.name]: true });
-};
+  const handleBlur = (e) => {
+    setTouched({ ...touched, [e.target.name]: true });
+  };
 
 
 
   const handleSave = async (e) => {
-  e.preventDefault();
+    e.preventDefault();
 
-  const validationErrors = validateForm(form);
-  setErrors(validationErrors);
-  setTouched({ name: true, description: true });
+    const validationErrors = validateForm(form);
+    setErrors(validationErrors);
+    setTouched({ name: true, description: true });
 
-  // ✅ Stop if errors exist
-  if (Object.keys(validationErrors).length > 0) {
-    toast.error("Please fix form errors!");
-    return;
-  }
+    // ✅ Stop if errors exist
+    if (Object.keys(validationErrors).length > 0) {
+      toast.error("Please fix form errors!");
+      return;
+    }
 
-  try {
-    await api.post("/admins/departments", {
-      name: form.name,
-      description: form.description,
-      status: form.status ? "ACTIVE" : "INACTIVE",
-    });
+    try {
+      await api.post("/admins/departments", {
+        name: form.name,
+        description: form.description,
+        status: form.status ? "ACTIVE" : "INACTIVE",
+      });
 
-    setForm({ name: "", description: "", status: false });
-    setErrors({});
-    setTouched({});
-    toast.success("Department Added Successfully!");
-    setIsModal(false);
-    fetchDepartments();
-  } catch (err) {
-    console.log(err);
-    toast.error("Failed to add department!");
-  }
-};
+      setForm({ name: "", description: "", status: false });
+      setErrors({});
+      setTouched({});
+      toast.success("Department Added Successfully!");
+      setIsModal(false);
+      fetchDepartments();
+    } catch (err) {
+      console.log(err);
+      toast.error("Failed to add department!");
+    }
+  };
 
 
   const openEditModal = (item) => {
@@ -129,9 +129,9 @@ const handleBlur = (e) => {
         </div>
 
         {/* MOBILE EXPORT BUTTON */}
-      <div className="mb-2 mt-4 flex justify-end sm:hidden">
-        <ExportToExcel apiUrl="/admins/departments/export" filename="Departments_Report" buttonText="Export" />
-      </div>
+        <div className="mb-2 mt-4 flex justify-end sm:hidden">
+          <ExportToExcel apiUrl="/admins/departments/export" filename="Departments_Report" buttonText="Export" />
+        </div>
 
         {/* SEARCH & ACTIONS */}
         <div className="flex flex-col sm:flex-row gap-4 mt-4 md:mt-0 w-full md:w-auto">
@@ -146,7 +146,7 @@ const handleBlur = (e) => {
             />
           </div>
 
-          
+
           <div className="flex gap-2">
             <select
               value={statusFilter}
@@ -167,7 +167,7 @@ const handleBlur = (e) => {
         </div>
       </div>
 
-      
+
 
 
       {/* ================= MOBILE VIEW (CARDS) ================= */}
@@ -263,56 +263,54 @@ const handleBlur = (e) => {
 
       {/* ADD MODAL */}
       {isModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn">
-          <div className="bg-white p-0 rounded-2xl w-[420px] shadow-2xl overflow-hidden animate-scaleUp mx-4">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-2 sm:px-4">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-auto">
             <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
               <h2 className="text-xl font-bold text-slate-800">Add Department</h2>
               <button onClick={() => setIsModal(false)} className="text-slate-400 hover:text-rose-500 transition-colors">
                 <FiX size={24} />
               </button>
             </div>
-            <form onSubmit={handleSave} className="p-6 space-y-4">
+            <form onSubmit={handleSave} className="p-4 sm:p-6 space-y-4 max-h-[85vh] overflow-y-auto custom-scrollbar">
               <div>
                 <label className="text-xs font-bold text-slate-500 uppercase">Department Name</label>
-<input
-  name="name"
-  value={form.name}
-  placeholder="E.g. Engineering"
-  onChange={handleChange}
-  onBlur={handleBlur}
-  className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border 
-  ${
-    touched.name && errors.name
-      ? "border-red-500"
-      : "border-slate-200"
-  }
+                <input
+                  name="name"
+                  value={form.name}
+                  placeholder="E.g. Engineering"
+                  onChange={handleChange}
+                  onBlur={handleBlur}
+                  className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border 
+  ${touched.name && errors.name
+                      ? "border-red-500"
+                      : "border-slate-200"
+                    }
   focus:ring-2 focus:ring-blue-100 outline-none`}
-/>
+                />
 
-{touched.name && errors.name && (
-  <p className="text-red-500 text-sm mt-1">{errors.name}</p>
-)}
+                {touched.name && errors.name && (
+                  <p className="text-red-500 text-sm mt-1">{errors.name}</p>
+                )}
               </div>
               <div>
                 <label className="text-xs font-bold text-slate-500 uppercase">Description</label>
-<input
-  name="description"
-  value={form.description}
-  placeholder="Short description..."
-  onChange={handleChange}
-  onBlur={handleBlur}
-  className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border 
-  ${
-    touched.description && errors.description
-      ? "border-red-500"
-      : "border-slate-200"
-  }
+                <input
+                  name="description"
+                  value={form.description}
+                  placeholder="Short description..."
+                  onChange={handleChange}
+                  onBlur={handleBlur}
+                  className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border 
+  ${touched.description && errors.description
+                      ? "border-red-500"
+                      : "border-slate-200"
+                    }
   focus:ring-2 focus:ring-blue-100 outline-none`}
-/>
+                />
 
-{touched.description && errors.description && (
-  <p className="text-red-500 text-sm mt-1">{errors.description}</p>
-)}
+                {touched.description && errors.description && (
+                  <p className="text-red-500 text-sm mt-1">{errors.description}</p>
+                )}
               </div>
               <div>
                 <label className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-100 transition-colors">
@@ -331,15 +329,15 @@ const handleBlur = (e) => {
 
       {/* EDIT MODAL */}
       {EditModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn">
-          <div className="bg-white p-0 rounded-2xl w-[420px] shadow-2xl overflow-hidden animate-scaleUp mx-4">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-2 sm:px-4">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-auto">
             <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
               <h2 className="text-xl font-bold text-slate-800">Edit Department</h2>
               <button onClick={() => setEditModal(false)} className="text-slate-400 hover:text-rose-500 transition-colors">
                 <FiX size={24} />
               </button>
             </div>
-            <form onSubmit={handleEdit} className="p-6 space-y-4">
+            <form onSubmit={handleEdit} className="p-4 sm:p-6 space-y-4 max-h-[85vh] overflow-y-auto custom-scrollbar">
               <div>
                 <label className="text-xs font-bold text-slate-500 uppercase">Department ID</label>
                 <input disabled value={editForm.department_id} className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-500 font-mono" />

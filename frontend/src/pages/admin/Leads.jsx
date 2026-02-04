@@ -149,10 +149,30 @@ const Leads = () => {
   const validateForm = () => {
     const errors = {};
 
+    if (!form.name.trim()) {
+      errors.name = "Full name is required";
+    }
+
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+      errors.email = "Invalid email format";
+    }
+
     if (!form.phone.trim()) {
       errors.phone = "Contact number is required";
     } else if (!/^[0-9]{10}$/.test(form.phone.replace(/\s/g, ''))) {
       errors.phone = "Phone number must be exactly 10 digits";
+    }
+
+    if (!form.lead_source) {
+      errors.lead_source = "Lead source is required";
+    }
+
+    if (!form.lead_status) {
+      errors.lead_status = "Lead status is required";
+    }
+
+    if (!form.priority) {
+      errors.priority = "Priority is required";
     }
 
     setFormErrors(errors);
@@ -587,8 +607,8 @@ const Leads = () => {
 
       {/* ADD/EDIT LEADS MODAL */}
       {modalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm sm:mt-10 flex items-center justify-center z-50 animate-fadeIn">
-          <div className="bg-white w-[500px] rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-4">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-2 sm:px-4">
+          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-auto">
             <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
               <h2 className="text-xl font-bold text-slate-800">
                 {isEdit ? "Edit Lead" : "New Lead"}
@@ -605,12 +625,13 @@ const Leads = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto custom-scrollbar">
+            <form onSubmit={handleSave} className="p-4 sm:p-6 space-y-4 max-h-[80vh] overflow-y-auto custom-scrollbar">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase">Full Name</label>
+                  <label className="text-xs font-bold text-slate-500 uppercase">Full Name <span className="text-red-500">*</span></label>
                   <input type="text" name="name" value={form.name} onChange={handleChange} placeholder="John Doe"
-                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all" />
+                    className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${formErrors.name ? 'border-red-500 ring-1 ring-red-100' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none transition-all`} />
+                  {formErrors.name && <span className="text-red-500 text-[10px] mt-1 block">{formErrors.name}</span>}
                 </div>
                 <div>
                   <label className="text-xs font-bold text-slate-500 uppercase">Company</label>
@@ -623,21 +644,22 @@ const Leads = () => {
                 <div>
                   <label className="text-xs font-bold text-slate-500 uppercase">Email</label>
                   <input type="email" name="email" value={form.email} onChange={handleChange} placeholder="john@example.com"
-                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all" />
+                    className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${formErrors.email ? 'border-red-500 ring-1 ring-red-100' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none transition-all`} />
+                  {formErrors.email && <span className="text-red-500 text-[10px] mt-1 block">{formErrors.email}</span>}
                 </div>
                 <div>
                   <label className="text-xs font-bold text-slate-500 uppercase">Phone <span className="text-red-500">*</span></label>
                   <input type="text" name="phone" value={form.phone} onChange={handleChange} placeholder="Enter 10 digit phone number"
-                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all" />
-                  {formErrors.phone && <span className="text-red-500 text-xs mt-1 block">{formErrors.phone}</span>}
+                    className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${formErrors.phone ? 'border-red-500 ring-1 ring-red-100' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none transition-all`} />
+                  {formErrors.phone && <span className="text-red-500 text-[10px] mt-1 block">{formErrors.phone}</span>}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase">Source</label>
+                  <label className="text-xs font-bold text-slate-500 uppercase">Source <span className="text-red-500">*</span></label>
                   <select name="lead_source" value={form.lead_source} onChange={handleChange}
-                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all text-slate-700">
+                    className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${formErrors.lead_source ? 'border-red-500 ring-1 ring-red-100' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none transition-all text-slate-700`}>
                     <option value="">Select Source</option>
                     <option value="WEBSITE">Website</option>
                     <option value="SOCIAL_MEDIA">Social Media</option>
@@ -645,30 +667,33 @@ const Leads = () => {
                     <option value="CALL">Call</option>
                     <option value="WHATSAPP">Whatsapp</option>
                   </select>
+                  {formErrors.lead_source && <span className="text-red-500 text-[10px] mt-1 block">{formErrors.lead_source}</span>}
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase">Status</label>
+                  <label className="text-xs font-bold text-slate-500 uppercase">Status <span className="text-red-500">*</span></label>
                   <select name="lead_status" value={form.lead_status} onChange={handleChange}
-                    className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all text-slate-700">
+                    className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${formErrors.lead_status ? 'border-red-500 ring-1 ring-red-100' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none transition-all text-slate-700`}>
                     <option value="">Select Status</option>
                     <option>NEW</option>
                     <option>IN_PROGRESS</option>
                     <option>CONVERTED</option>
                     <option>LOST</option>
                   </select>
+                  {formErrors.lead_status && <span className="text-red-500 text-[10px] mt-1 block">{formErrors.lead_status}</span>}
                 </div>
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase">Priority</label>
+                <label className="text-xs font-bold text-slate-500 uppercase">Priority <span className="text-red-500">*</span></label>
                 <select name="priority" value={form.priority} onChange={handleChange}
-                  className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none transition-all text-slate-700">
+                  className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${formErrors.priority ? 'border-red-500 ring-1 ring-red-100' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none transition-all text-slate-700`}>
                   <option value="">Select Priority</option>
                   <option>LOW</option>
                   <option>MEDIUM</option>
                   <option>HIGH</option>
                   <option>URGENT</option>
                 </select>
+                {formErrors.priority && <span className="text-red-500 text-[10px] mt-1 block">{formErrors.priority}</span>}
               </div>
 
               <div>
@@ -693,8 +718,8 @@ const Leads = () => {
 
       {/* VIEW LEAD MODAL */}
       {viewModalOpen && viewLeadData && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn">
-          <div className="bg-white w-[600px] rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-4">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-2 sm:px-4">
+          <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-auto">
             <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center">
@@ -789,8 +814,8 @@ const Leads = () => {
       )}
 
       {assignModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn">
-          <div className="bg-white p-0 rounded-2xl w-[400px] shadow-2xl overflow-hidden animate-scaleUp mx-4">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-2 sm:px-4">
+          <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-auto">
             <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
               <h2 className="text-xl font-bold text-slate-800">Assign To Team</h2>
               <button onClick={() => setAssignModal(false)} className="text-slate-400 hover:text-rose-500 transition-colors">

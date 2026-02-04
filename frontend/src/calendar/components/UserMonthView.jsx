@@ -141,6 +141,7 @@ const UserMonthView = () => {
                     dayEvents={dayEvents}
                     isTodayProp={dateIsToday}
                     isCurrentMonth={isCurrentMonth}
+                    isAdmin={false}
                     isMobile={true} // Hint to DayCell to be compact
                   />
 

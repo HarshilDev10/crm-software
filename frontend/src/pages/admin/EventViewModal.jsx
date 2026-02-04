@@ -18,34 +18,36 @@ const EventViewModal = ({ event, closeModal, refreshEvents }) => {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-      <div className="bg-white w-[380px] rounded-xl p-5">
-        <h3 className="text-lg font-semibold mb-3">
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 px-4">
+      <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-6 animate-scaleUp">
+        <h3 className="text-xl font-bold text-slate-800 mb-4 tracking-tight">
           {event.title}
         </h3>
 
-        <p className="mb-2">
-          <b>Start:</b>{" "}
-          {event.start?.toLocaleString()}
-        </p>
-
-        {event.end && (
-          <p className="mb-2">
-            <b>End:</b>{" "}
-            {event.end?.toLocaleString()}
+        <div className="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-100">
+          <p className="text-sm text-slate-600">
+            <b className="text-slate-800 font-bold uppercase text-[10px] tracking-wider block mb-0.5">Start Time</b>
+            {event.start?.toLocaleString()}
           </p>
-        )}
 
-        <div className="flex justify-end gap-3 mt-5">
+          {event.end && (
+            <p className="text-sm text-slate-600 border-t border-slate-200 pt-3 mt-3">
+              <b className="text-slate-800 font-bold uppercase text-[10px] tracking-wider block mb-0.5">End Time</b>
+              {event.end?.toLocaleString()}
+            </p>
+          )}
+        </div>
+
+        <div className="flex justify-end gap-3 mt-6">
           <button
-            className="px-4 py-2 bg-gray-500 text-white rounded"
+            className="px-5 py-2.5 rounded-xl text-slate-600 font-bold hover:bg-slate-100 transition-colors"
             onClick={closeModal}
           >
             Close
           </button>
 
           <button
-            className="px-4 py-2 bg-red-600 text-white rounded"
+            className="px-6 py-2.5 bg-rose-600 text-white font-bold rounded-xl shadow-lg hover:bg-rose-700 hover:scale-105 active:scale-95 transition-all"
             onClick={handleDelete}
           >
             Delete

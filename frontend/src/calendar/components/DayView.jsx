@@ -4,21 +4,23 @@ import { isSameDay, getEventDate } from "../../utils/dateUtils";
 import api from "../../utils/RoutingApi";
 import { FiClock, FiCheckCircle, FiVideo, FiLayers, FiBell, FiZap } from "react-icons/fi";
 
-const DayView = ({ selectedDate, events, isAdmin = false }) => {
+const DayView = ({ selectedDate, events, isAdmin }) => {
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
 
   useEffect(() => {
-    const fetchUser = async () => {
-      try {
-        const res = await api.get("/me", { withCredentials: true });
-        setUser(res.data);
-      } catch (err) {
-        console.error("Not authenticated", err);
-      }
-    };
-    fetchUser();
-  }, []);
+    if (isAdmin === undefined) {
+      const fetchUser = async () => {
+        try {
+          const res = await api.get("/me", { withCredentials: true });
+          setUser(res.data);
+        } catch (err) {
+          console.error("Not authenticated", err);
+        }
+      };
+      fetchUser();
+    }
+  }, [isAdmin]);
 
   const dayEvents = events.filter(event =>
     isSameDay(getEventDate(event), selectedDate)
@@ -26,13 +28,15 @@ const DayView = ({ selectedDate, events, isAdmin = false }) => {
 
   const handleEventClick = (event) => {
     const type = (event.event_type || "").toLowerCase();
-    const rolePath = user?.role === "admin" ? "admin" : "user";
+    const effectiveIsAdmin = isAdmin !== undefined ? isAdmin : user?.role === "admin";
+    const rolePath = effectiveIsAdmin ? "admin" : "user";
     let path = "";
 
     if (type === "task") path = `/${rolePath}/tasks`;
     else if (type === "meeting") path = `/${rolePath}/meetings`;
+    else if (type === "project" || type === "projects") path = `/${rolePath}/projects`;
     else if (type === "followup" || type === "follow-up") {
-      path = user?.role === "admin" ? "/admin/leads" : "/user/leads";
+      path = effectiveIsAdmin ? "/admin/leads" : "/user/leads";
     }
 
     if (path) {

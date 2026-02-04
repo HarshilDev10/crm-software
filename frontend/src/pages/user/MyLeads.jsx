@@ -423,8 +423,8 @@ const MyLeads = () => {
 
       {/* VIEW MODAL */}
       {viewModal && selectedLead && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-4">
-          <div className="bg-white w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden animate-scaleUp">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-2 sm:px-4">
+          <div className="bg-white w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-auto">
             <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
               <h2 className="text-xl font-bold text-slate-800">Lead Detail</h2>
               <button onClick={() => setViewModal(false)} className="text-slate-400 hover:text-rose-500 transition-colors">
@@ -432,7 +432,7 @@ const MyLeads = () => {
               </button>
             </div>
 
-            <div className="p-8 max-h-[80vh] overflow-y-auto custom-scrollbar">
+            <div className="p-4 sm:p-8 max-h-[80vh] overflow-y-auto custom-scrollbar">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8">
                 <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 shadow-sm">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Lead ID</label>
@@ -506,8 +506,8 @@ const MyLeads = () => {
 
       {/* UPDATE STATUS MODAL */}
       {statusModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-[60] animate-fadeIn px-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden animate-scaleUp">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-[60] animate-fadeIn px-2 sm:px-4">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-auto">
             <div className="p-6 border-b border-slate-100 bg-slate-50">
               <h3 className="text-lg font-bold text-slate-800">Change Deployment Status</h3>
             </div>
@@ -536,8 +536,8 @@ const MyLeads = () => {
 
       {/* FOLLOW UP MODAL */}
       {followModal && selectedLead && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-4">
-          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden animate-scaleUp">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-2 sm:px-4">
+          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-auto">
             <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
               <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
                 <RiAlarmLine className="text-blue-600" /> Schedule Follow Up
@@ -547,7 +547,7 @@ const MyLeads = () => {
               </button>
             </div>
 
-            <form className="p-6 space-y-4" onSubmit={handleSaveFollowUp}>
+            <form className="p-4 sm:p-6 space-y-4 max-h-[80vh] overflow-y-auto custom-scrollbar" onSubmit={handleSaveFollowUp}>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Type</label>
@@ -596,8 +596,8 @@ const MyLeads = () => {
 
       {/* CALL LOG MODAL */}
       {showCallModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden animate-scaleUp">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-2 sm:px-4">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-auto">
             <div className="p-6 border-b border-slate-100 bg-emerald-50 text-emerald-800 flex justify-between items-center">
               <h3 className="font-bold flex items-center gap-2"> <RiPhoneLine size={20} /> Active Call Disposition</h3>
             </div>

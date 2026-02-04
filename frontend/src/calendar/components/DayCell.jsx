@@ -3,34 +3,39 @@ import api from "../../utils/RoutingApi";
 import { useNavigate } from "react-router-dom";
 import { isToday } from "../../utils/dateUtils";
 
-const DayCell = ({ date, dayEvents, isTodayProp, isCurrentMonth }) => {
+const DayCell = ({ date, dayEvents, isTodayProp, isCurrentMonth, isAdmin }) => {
   const [user, setUser] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
-    const fetchUser = async () => {
-      try {
-        const res = await api.get("/me", { withCredentials: true });
-        setUser(res.data);
-      } catch (err) {
-        console.error("Not authenticated", err);
-      }
-    };
-    fetchUser();
-  }, []);
+    // Only fetch if isAdmin prop is not provided
+    if (isAdmin === undefined) {
+      const fetchUser = async () => {
+        try {
+          const res = await api.get("/me", { withCredentials: true });
+          setUser(res.data);
+        } catch (err) {
+          console.error("Not authenticated", err);
+        }
+      };
+      fetchUser();
+    }
+  }, [isAdmin]);
 
   const dateIsToday = isTodayProp ?? isToday(date);
   const dateIsCurrentMonth = isCurrentMonth ?? true;
 
   const handleEventClick = (event) => {
     const type = (event.event_type || "").toLowerCase();
-    const rolePath = user?.role === "admin" ? "admin" : "user";
+    const effectiveIsAdmin = isAdmin !== undefined ? isAdmin : user?.role === "admin";
+    const rolePath = effectiveIsAdmin ? "admin" : "user";
     let path = "";
 
     if (type === "task") path = `/${rolePath}/tasks`;
     else if (type === "meeting") path = `/${rolePath}/meetings`;
+    else if (type === "project" || type === "projects") path = `/${rolePath}/projects`;
     else if (type === "followup" || type === "follow-up") {
-      path = user?.role === "admin" ? "/admin/leads" : "/user/leads";
+      path = effectiveIsAdmin ? "/admin/leads" : "/user/leads";
     }
 
     if (path) {
@@ -40,7 +45,8 @@ const DayCell = ({ date, dayEvents, isTodayProp, isCurrentMonth }) => {
 
   const handleDayClick = (e) => {
     e.stopPropagation();
-    const rolePath = user?.role === "admin" ? "admin" : "user";
+    const effectiveIsAdmin = isAdmin !== undefined ? isAdmin : user?.role === "admin";
+    const rolePath = effectiveIsAdmin ? "admin" : "user";
     navigate(`/${rolePath}/tasks`);
   };
 
@@ -73,6 +79,38 @@ const DayCell = ({ date, dayEvents, isTodayProp, isCurrentMonth }) => {
     }
   };
 
+  const renderEventChip = (event) => {
+    const effectiveIsAdminForDisplay = isAdmin !== undefined ? isAdmin : user?.role === "admin";
+
+    return (
+      <div
+        onClick={(e) => {
+          e.stopPropagation();
+          handleEventClick(event);
+        }}
+        key={event.id}
+        title={`${event.event_type}: ${event.title}`}
+        className={`
+          hidden sm:block
+          text-[9px] md:text-[11px]
+          px-1.5 py-0.5
+          rounded-md sm:rounded-lg
+          truncate
+          font-bold
+          cursor-pointer
+          transition-all
+          hover:scale-[1.02]
+          border
+          ${getEventStyles(event.event_type)}
+        `}
+      >
+        {effectiveIsAdminForDisplay && event.user_name
+          ? `${event.user_name}: ${event.title}`
+          : event.title}
+      </div>
+    );
+  };
+
   return (
     <div className="relative h-full overflow-hidden flex flex-col">
       {/* DATE NUMBER */}
@@ -102,33 +140,7 @@ const DayCell = ({ date, dayEvents, isTodayProp, isCurrentMonth }) => {
         </div>
 
         {/* TABLET/DESKTOP TEXT CHIPS */}
-        {dayEvents.slice(0, 2).map((event) => (
-          <div
-            onClick={(e) => {
-              e.stopPropagation();
-              handleEventClick(event);
-            }}
-            key={event.id}
-            title={`${event.event_type}: ${event.title}`}
-            className={`
-              hidden sm:block
-              text-[9px] md:text-[11px]
-              px-1.5 py-0.5
-              rounded-md sm:rounded-lg
-              truncate
-              font-bold
-              cursor-pointer
-              transition-all
-              hover:scale-[1.02]
-              border
-              ${getEventStyles(event.event_type)}
-            `}
-          >
-            {user?.role === "admin" && event.user_name
-              ? `${event.user_name}: ${event.title}`
-              : event.title}
-          </div>
-        ))}
+        {dayEvents.slice(0, 2).map((event) => renderEventChip(event))}
 
         {/* + MORE */}
         {dayEvents.length > 2 && (

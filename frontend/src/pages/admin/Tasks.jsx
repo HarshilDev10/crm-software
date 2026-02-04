@@ -414,8 +414,8 @@ const Tasks = () => {
 
       {/* MODALS */}
       {(modal || editModal) && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn">
-          <div className="bg-white w-[95%] sm:w-[500px] rounded-2xl shadow-2xl overflow-hidden animate-scaleUp">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-2 sm:px-4">
+          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-auto">
             <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
               <h2 className="text-xl font-bold text-slate-800">{editModal ? "Edit Task" : "Create New Task"}</h2>
               <button onClick={() => { setModal(false); setEditModal(false); setEditTask(null); setTaskFiles([]) }} className="text-slate-400 hover:text-rose-500 transition-colors">
@@ -423,7 +423,7 @@ const Tasks = () => {
               </button>
             </div>
 
-            <form onSubmit={editModal ? handleEdit : handleAdd} className="p-6 space-y-4">
+            <form onSubmit={editModal ? handleEdit : handleAdd} className="p-4 sm:p-6 space-y-4 max-h-[85vh] overflow-y-auto custom-scrollbar">
               <div className="space-y-1">
                 <label className="text-xs font-bold text-slate-500 uppercase">Title</label>
                 <input type="text" name="title" value={editModal ? editTask.title : addTask.title}
