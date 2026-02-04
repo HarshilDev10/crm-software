@@ -310,7 +310,7 @@ const Leads = () => {
         <div className="flex items-center justify-between gap-7 w-full md:w-auto">
           <button
             onClick={handleAddLead}
-            className="flex-1 md:flex-none px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl shadow-lg hover:shadow-blue-500/30 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2 font-bold"
+            className="flex-1 md:flex-none px-2 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl shadow-lg hover:shadow-blue-500/30 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2 font-bold"
           >
             <FiPlus size={18} />
             <span>Add Lead</span>
@@ -587,7 +587,7 @@ const Leads = () => {
 
       {/* ADD/EDIT LEADS MODAL */}
       {modalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm sm:mt-10 flex items-center justify-center z-50 animate-fadeIn">
           <div className="bg-white w-[500px] rounded-2xl shadow-2xl overflow-hidden animate-scaleUp mx-4">
             <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
               <h2 className="text-xl font-bold text-slate-800">
