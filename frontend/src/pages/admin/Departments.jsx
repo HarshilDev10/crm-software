@@ -271,7 +271,7 @@ const Departments = () => {
                 <FiX size={24} />
               </button>
             </div>
-            <form onSubmit={handleSave} className="p-4 sm:p-6 space-y-4 max-h-[85vh] overflow-y-auto custom-scrollbar">
+            <form onSubmit={handleSave} className="p-4 sm:p-6 space-y-4 max-h-[60vh] sm:max-h-[85vh] overflow-y-auto custom-scrollbar">
               <div>
                 <label className="text-xs font-bold text-slate-500 uppercase">Department Name</label>
                 <input

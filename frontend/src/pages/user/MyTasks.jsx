@@ -281,7 +281,7 @@ const TasksTable = () => {
               <h2 className="text-xl font-bold text-slate-800">Task Detail</h2>
               <button onClick={() => setTaskViewModal(false)} className="text-slate-400 hover:text-rose-500 transition-colors"><FiX size={24} /></button>
             </div>
-            <div className="p-4 sm:p-8 max-h-[80vh] overflow-y-auto custom-scrollbar">
+            <div className="p-4 sm:p-8 max-h-[60vh] sm:max-h-[80vh] overflow-y-auto custom-scrollbar">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
                 <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Task ID</label>

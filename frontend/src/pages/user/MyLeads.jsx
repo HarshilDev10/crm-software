@@ -432,7 +432,7 @@ const MyLeads = () => {
               </button>
             </div>
 
-            <div className="p-4 sm:p-8 max-h-[80vh] overflow-y-auto custom-scrollbar">
+            <div className="p-4 sm:p-8 max-h-[60vh] sm:max-h-[80vh] overflow-y-auto custom-scrollbar">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8">
                 <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 shadow-sm">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Lead ID</label>
@@ -547,7 +547,7 @@ const MyLeads = () => {
               </button>
             </div>
 
-            <form className="p-4 sm:p-6 space-y-4 max-h-[80vh] overflow-y-auto custom-scrollbar" onSubmit={handleSaveFollowUp}>
+            <form className="p-4 sm:p-6 space-y-4 max-h-[60vh] sm:max-h-[80vh] overflow-y-auto custom-scrollbar" onSubmit={handleSaveFollowUp}>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Type</label>

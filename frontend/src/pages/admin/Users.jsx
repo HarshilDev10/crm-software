@@ -312,7 +312,7 @@ const Users = () => {
               </button>
             </div>
 
-            <form onSubmit={addModal ? handleSubmit : handleUpdate} className="p-4 sm:p-6 space-y-4 max-h-[85vh] overflow-y-auto custom-scrollbar">
+            <form onSubmit={addModal ? handleSubmit : handleUpdate} className="p-4 sm:p-6 space-y-4 max-h-[60vh] sm:max-h-[85vh] overflow-y-auto custom-scrollbar">
               <div>
                 <label className="text-xs font-bold text-slate-500 uppercase">
                   Profile Image

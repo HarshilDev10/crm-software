@@ -194,7 +194,7 @@ const MyProjects = () => {
               <p className="text-slate-500 font-bold mt-1">{selectedProject.company_name}</p>
             </div>
 
-            <div className="p-4 sm:p-8 max-h-[70vh] overflow-y-auto custom-scrollbar">
+            <div className="p-4 sm:p-8 max-h-[60vh] sm:max-h-[70vh] overflow-y-auto custom-scrollbar">
               <div className="grid grid-cols-2 gap-8 mb-8">
                 <div>
                   <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] block mb-3">Assignment Info</label>

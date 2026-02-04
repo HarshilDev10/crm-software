@@ -259,7 +259,7 @@ const Designations = () => {
                 <FiX size={24} />
               </button>
             </div>
-            <form onSubmit={handleSave} className="p-4 sm:p-6 space-y-4 max-h-[85vh] overflow-y-auto custom-scrollbar">
+            <form onSubmit={handleSave} className="p-4 sm:p-6 space-y-4 max-h-[60vh] sm:max-h-[85vh] overflow-y-auto custom-scrollbar">
               <div>
                 <input type="text" name="name" placeholder="Designation Name" value={form.name} onChange={handleChange} className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${errors.name ? 'border-rose-500' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none`} />
                 {errors.name && <p className="text-rose-500 text-[10px] font-bold mt-1 ml-1 uppercase">{errors.name}</p>}
@@ -296,7 +296,7 @@ const Designations = () => {
                 <FiX size={24} />
               </button>
             </div>
-            <form onSubmit={handleEdit} className="p-4 sm:p-6 space-y-4 max-h-[85vh] overflow-y-auto custom-scrollbar">
+            <form onSubmit={handleEdit} className="p-4 sm:p-6 space-y-4 max-h-[60vh] sm:max-h-[85vh] overflow-y-auto custom-scrollbar">
               <div>
                 <label className="text-xs font-bold text-slate-500 uppercase">Designation ID</label>
                 <input disabled value={editForm.id} className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-500 font-mono" />

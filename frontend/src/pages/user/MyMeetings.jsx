@@ -206,7 +206,7 @@ const MyMeetings = () => {
               </button>
             </div>
 
-            <div className="p-8 space-y-8">
+            <div className="p-6 sm:p-8 space-y-8 max-h-[60vh] sm:max-h-[85vh] overflow-y-auto custom-scrollbar">
               <div>
                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Subject</label>
                 <h2 className="text-2xl font-black text-slate-800 leading-tight">{selectedMeeting.title}</h2>

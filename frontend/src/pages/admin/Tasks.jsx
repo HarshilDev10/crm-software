@@ -423,7 +423,7 @@ const Tasks = () => {
               </button>
             </div>
 
-            <form onSubmit={editModal ? handleEdit : handleAdd} className="p-4 sm:p-6 space-y-4 max-h-[85vh] overflow-y-auto custom-scrollbar">
+            <form onSubmit={editModal ? handleEdit : handleAdd} className="p-4 sm:p-6 space-y-4 max-h-[60vh] sm:max-h-[85vh] overflow-y-auto custom-scrollbar">
               <div className="space-y-1">
                 <label className="text-xs font-bold text-slate-500 uppercase">Title</label>
                 <input type="text" name="title" value={editModal ? editTask.title : addTask.title}

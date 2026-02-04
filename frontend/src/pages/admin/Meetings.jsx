@@ -406,7 +406,7 @@ const Meetings = () => {
               </button>
             </div>
 
-            <form className="p-4 sm:p-6 space-y-4 max-h-[85vh] overflow-y-auto custom-scrollbar" onSubmit={handleCreateMeeting}>
+            <form className="p-4 sm:p-6 space-y-4 max-h-[60vh] sm:max-h-[85vh] overflow-y-auto custom-scrollbar" onSubmit={handleCreateMeeting}>
               <div>
                 <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Meeting Title*</label>
                 <input

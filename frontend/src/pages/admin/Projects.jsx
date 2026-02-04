@@ -450,7 +450,7 @@ const Projects = () => {
               </button>
             </div>
 
-            <form onSubmit={handleAddProject} className="p-4 sm:p-8 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 max-h-[85vh] overflow-y-auto custom-scrollbar">
+            <form onSubmit={handleAddProject} className="p-4 sm:p-8 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 max-h-[60vh] sm:max-h-[85vh] overflow-y-auto custom-scrollbar">
               <div className="space-y-4">
                 <div>
                   <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Project Name <span className="text-red-500">*</span></label>
@@ -550,7 +550,7 @@ const Projects = () => {
               </button>
             </div>
 
-            <form onSubmit={handleUpdateProject} className="p-4 sm:p-8 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 max-h-[85vh] overflow-y-auto custom-scrollbar">
+            <form onSubmit={handleUpdateProject} className="p-4 sm:p-8 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 max-h-[60vh] sm:max-h-[85vh] overflow-y-auto custom-scrollbar">
               <div className="space-y-4">
                 <div>
                   <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Project Name <span className="text-red-500">*</span></label>
