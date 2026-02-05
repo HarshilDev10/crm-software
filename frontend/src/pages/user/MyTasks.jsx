@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { FiEdit, FiEye, FiSearch, FiClock, FiCheckCircle, FiAlertCircle, FiFilter, FiX, FiLayers, FiTrash } from "react-icons/fi";
+import { FiEdit, FiEye, FiSearch, FiClock, FiCheckCircle, FiAlertCircle, FiFilter, FiX, FiLayers, FiTrash, FiDownload } from "react-icons/fi";
 import api from "../../utils/RoutingApi";
 
 const TasksTable = () => {
@@ -76,6 +76,15 @@ const TasksTable = () => {
       console.log(err);
       toast.error("Failed to update status");
     }
+  };
+
+  const handleDownload = (fileUrl) => {
+    // fileUrl is something like "/uploads/tasks/123-file.png"
+    const filename = fileUrl.split("/").pop();
+    const downloadUrl = `${api.defaults.baseURL}/tasks/download/${filename}`;
+
+    // Open in new tab which will trigger download thanks to res.download()
+    window.open(downloadUrl, "_blank");
   };
 
   const handleView = async (id) => {
@@ -313,6 +322,30 @@ const TasksTable = () => {
                     {viewTasks.description || "No extensive documentation provided for this task."}
                   </div>
                 </div>
+
+                {/* ✅ Task Attachments */}
+                {viewTasks.attachments && JSON.parse(viewTasks.attachments).length > 0 && (
+                  <div>
+                    <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-3">Task Attachments</label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {JSON.parse(viewTasks.attachments).map((file, idx) => (
+                        <div key={idx} className="flex items-center justify-between p-3 bg-white border border-slate-100 rounded-xl shadow-sm hover:shadow-md transition-all group">
+                          <span className="text-xs font-bold text-slate-600 truncate max-w-[180px]">
+                            {file.split("/").pop().split("-").slice(1).join("-") || file.split("/").pop()}
+                          </span>
+                          <button
+                            onClick={() => handleDownload(file)}
+                            className="p-2 text-blue-500 hover:bg-blue-50 rounded-lg transition-colors flex items-center gap-1.5"
+                            title="Download File"
+                          >
+                            <FiDownload size={16} />
+                            <span className="text-[10px] font-bold">Download</span>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <div className="flex gap-8 border-t border-slate-100 pt-6">
                   <div>
                     <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Initiated</label>

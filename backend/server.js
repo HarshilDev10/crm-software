@@ -150,7 +150,11 @@ const projectStorage = multer.diskStorage({
     cb(null, projectDir);
   },
   filename: (req, file, cb) => {
-    cb(null, Date.now() + "-" + file.originalname);
+    // ✅ Prefix with project name from header for better organization
+    const projectName = req.headers['x-project-name']
+      ? req.headers['x-project-name'].replace(/[^a-z0-9]/gi, '_').toLowerCase()
+      : 'project';
+    cb(null, `${projectName}-${Date.now()}-${file.originalname}`);
   },
 });
 
@@ -1527,6 +1531,18 @@ app.get("/user/tasks", verifyToken, (req, res) => {
   });
 });
 
+// DOWNLOAD TASK FILE
+app.get("/tasks/download/:filename", verifyToken, (req, res) => {
+  const { filename } = req.params;
+  const filePath = path.join(__dirname, "uploads", "tasks", filename);
+
+  if (fs.existsSync(filePath)) {
+    res.download(filePath);
+  } else {
+    res.status(404).json({ error: "File not found" });
+  }
+});
+
 
 
 //ADD NEW TASK
@@ -2474,7 +2490,7 @@ app.delete("/admin/projects/:id", verifyToken, authorize("admin"), (req, res) =>
 // PROJECT REPORTS
 //------------------
 // START PROJECT
-app.post('/user/projects/start', verifyToken, (req, res) => {
+app.post('/user/projects/start', verifyToken, upload.none(), (req, res) => {
   const userId = req.user.id;
   const { project_id, description } = req.body;
 

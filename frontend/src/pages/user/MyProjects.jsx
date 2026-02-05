@@ -83,7 +83,10 @@ const MyProjects = () => {
 
       const url = actionType === "START" ? "/user/projects/start" : "/user/projects/close";
       await api.post(url, formData, {
-        headers: { "Content-Type": "multipart/form-data" }
+        headers: {
+          "Content-Type": "multipart/form-data",
+          "X-Project-Name": selectedProject.project_name
+        }
       });
       toast.success(`Project work ${actionType.toLowerCase()}ed`);
       closeActionModal();
@@ -120,7 +123,10 @@ const MyProjects = () => {
       formData.append('existingAttachments', JSON.stringify(existingFiles));
 
       await api.put(`/user/projects/complete/${selectedProject.project_id}`, formData, {
-        headers: { "Content-Type": "multipart/form-data" }
+        headers: {
+          "Content-Type": "multipart/form-data",
+          "X-Project-Name": selectedProject.project_name
+        }
       });
 
       toast.success("Project marked as completed!");
@@ -199,7 +205,7 @@ const MyProjects = () => {
                   )}
                   {project.status === "COMPLETED" && (
                     <span className="flex items-center gap-1.5 px-3 py-1 bg-blue-50 text-blue-600 rounded-full text-[10px] font-black uppercase tracking-widest border border-blue-100">
-                      <FiCheckSquare size={12} /> Completed
+                      <FiCheckSquare size={12} /> Final Submit
                     </span>
                   )}
                 </div>
