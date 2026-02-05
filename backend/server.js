@@ -139,10 +139,20 @@ const taskStorage = multer.diskStorage({
 
 const uploadTaskFiles = multer({ storage: taskStorage });
 
-/* ✅ PROJECT FILE STORAGE (D DRIVE) */
-const projectDir = "D:/project_uploads";
-if (!fs.existsSync(projectDir)) {
-  fs.mkdirSync(projectDir, { recursive: true });
+/* ✅ PROJECT FILE STORAGE (PLATFORM SAFE) */
+let projectDir = "D:/projects_upload";
+if (!fs.existsSync("D:/")) {
+  // Fallback for Render/Linux environments
+  projectDir = path.join(__dirname, "uploads", "projects");
+  console.log("No D drive found. Falling back to local storage:", projectDir);
+}
+
+try {
+  if (!fs.existsSync(projectDir)) {
+    fs.mkdirSync(projectDir, { recursive: true });
+  }
+} catch (dirErr) {
+  console.error("Error creating project directory:", dirErr);
 }
 
 const projectStorage = multer.diskStorage({
@@ -2513,7 +2523,13 @@ app.post('/user/projects/close', verifyToken, uploadProjectFiles.array("attachme
   const { project_id, description } = req.body;
   const attachments = req.files ? req.files.map(f => f.filename) : [];
 
+  console.log("--- PROJECT CLOSE REQUEST ---");
+  console.log("Project ID:", project_id);
+  console.log("Description:", description);
+  console.log("Attachments count:", attachments.length);
+
   if (!project_id) {
+    console.error("Project close failed: project_id is missing");
     return res.status(400).json({
       error: "project_id is required"
     });
@@ -2523,7 +2539,7 @@ app.post('/user/projects/close', verifyToken, uploadProjectFiles.array("attachme
 
   db.query(sql, [project_id, description || null], (err) => {
     if (err) {
-      console.error("Project close error:", err);
+      console.error("Database Error (sp_close_project):", err);
 
       // Stored procedure custom errors
       if (err.sqlState === "45000") {

@@ -15,6 +15,7 @@ const MyProjects = () => {
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [sessionFiles, setSessionFiles] = useState([]);
   const [existingFiles, setExistingFiles] = useState([]);
+  const [loading, setLoading] = useState(false);
 
   const openViewModal = (project) => {
     setSelectedProject(project);
@@ -70,6 +71,8 @@ const MyProjects = () => {
   };
 
   const submitProjectAction = async () => {
+    if (loading) return;
+    setLoading(true);
     try {
       const formData = new FormData();
       formData.append("project_id", selectedProject.project_id);
@@ -90,9 +93,8 @@ const MyProjects = () => {
       });
       toast.success(`Project work ${actionType.toLowerCase()}ed`);
       closeActionModal();
-    } catch (err) {
-      console.log(err);
-      toast.error("Action failed");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -110,6 +112,7 @@ const MyProjects = () => {
   };
 
   const handleComplete = async () => {
+    if (loading) return;
     if (selectedFiles.length === 0 && existingFiles.length === 0) {
       toast.error("Please upload at least one file to complete the project");
       return;
@@ -137,10 +140,14 @@ const MyProjects = () => {
     } catch (err) {
       console.log(err);
       toast.error("Failed to complete project");
+    } finally {
+      setLoading(false);
     }
   };
 
   const handleReopen = async (projectId) => {
+    if (loading) return;
+    setLoading(true);
     try {
       await api.put(`/user/projects/reopen/${projectId}`);
       toast.success("Project reopened!");
@@ -148,6 +155,8 @@ const MyProjects = () => {
     } catch (err) {
       console.log(err);
       toast.error("Failed to reopen project");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -237,10 +246,12 @@ const MyProjects = () => {
                         <FiCheckSquare /> STATUS: COMPLETED
                       </div>
                       <button
+                        disabled={loading}
                         onClick={() => handleReopen(project.project_id)}
-                        className="py-3 bg-orange-50 text-orange-600 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-orange-600 hover:text-white transition-all shadow-sm group"
+                        className={`py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-sm group ${loading ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-orange-50 text-orange-600 hover:bg-orange-600 hover:text-white'}`}
                       >
-                        <FiRotateCcw className="group-hover:rotate-180 transition-transform duration-500" /> REOPEN PROJECT
+                        <FiRotateCcw className={`transition-transform duration-500 ${loading ? 'animate-spin' : 'group-hover:rotate-180'}`} />
+                        {loading ? 'REOPENING...' : 'REOPEN PROJECT'}
                       </button>
                     </div>
                   ) : (
@@ -263,7 +274,7 @@ const MyProjects = () => {
                         onClick={() => handleOpenCompleteModal(project)}
                         className="col-span-2 py-3 mt-1 bg-blue-600 text-white rounded-xl font-black uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-blue-700 hover:scale-[1.02] active:scale-95 transition-all shadow-lg shadow-blue-200"
                       >
-                        <FiCheckSquare /> COMPLETED
+                        <FiCheckSquare /> FINAL SUBMIT
                       </button>
                     </>
                   )}
@@ -341,14 +352,20 @@ const MyProjects = () => {
               <div className="flex gap-2 w-full sm:w-auto">
                 {selectedProject.status === "COMPLETED" ? (
                   <button
-                    onClick={() => { handleReopen(selectedProject.project_id); closeViewModal(); }}
-                    className="px-6 py-3 bg-orange-600 text-white font-bold rounded-2xl hover:bg-orange-700 transition-all shadow-lg shadow-orange-200 flex items-center gap-2"
+                    disabled={loading}
+                    onClick={() => { handleReopen(selectedProject.project_id); setViewModal(false); }}
+                    className={`px-6 py-3 text-white font-bold rounded-2xl transition-all shadow-lg flex items-center gap-2 ${loading ? 'bg-slate-400 cursor-not-allowed' : 'bg-orange-600 hover:bg-orange-700 shadow-orange-200'}`}
                   >
-                    <FiRotateCcw /> Reopen Project
+                    <FiRotateCcw className={loading ? 'animate-spin' : ''} /> {loading ? 'Processing...' : 'Reopen Project'}
                   </button>
                 ) : (
                   <button
-                    onClick={() => { handleOpenCompleteModal(selectedProject); closeViewModal(); }}
+                    disabled={loading}
+                    onClick={() => {
+                      const p = selectedProject;
+                      setViewModal(false);
+                      setTimeout(() => handleOpenCompleteModal(p), 100);
+                    }}
                     className="px-6 py-3 bg-blue-600 text-white font-bold rounded-2xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-200 flex items-center gap-2"
                   >
                     <FiCheckSquare /> Complete Project
@@ -417,10 +434,12 @@ const MyProjects = () => {
               <div className="mt-8 flex gap-4">
                 <button onClick={closeActionModal} className="flex-1 py-4 font-bold text-slate-500 rounded-2xl hover:bg-slate-50 transition-all">Cancel</button>
                 <button
+                  disabled={loading}
                   onClick={submitProjectAction}
-                  className={`flex-[2] py-4 text-white font-black uppercase tracking-widest rounded-2xl shadow-xl transition-all hover:scale-[1.02] active:scale-95 ${actionType === 'START' ? 'bg-emerald-600 shadow-emerald-200 hover:bg-emerald-700' : 'bg-rose-600 shadow-rose-200 hover:bg-rose-700'}`}
+                  className={`flex-[2] py-4 text-white font-black uppercase tracking-widest rounded-2xl shadow-xl transition-all hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-2 ${loading ? 'bg-slate-400 cursor-not-allowed' : (actionType === 'START' ? 'bg-emerald-600 shadow-emerald-200 hover:bg-emerald-700' : 'bg-rose-600 shadow-rose-200 hover:bg-rose-700')}`}
                 >
-                  Confirm {actionType}
+                  {loading && <FiClock className="animate-spin" />}
+                  {loading ? 'Processing...' : `Confirm ${actionType}`}
                 </button>
               </div>
             </div>
@@ -492,10 +511,12 @@ const MyProjects = () => {
               <div className="mt-8 flex gap-4">
                 <button onClick={() => setCompleteModal(false)} className="flex-1 py-4 font-bold text-slate-500 rounded-2xl hover:bg-slate-50 transition-all">Cancel</button>
                 <button
+                  disabled={loading}
                   onClick={handleComplete}
-                  className="flex-[2] py-4 bg-blue-600 text-white font-black uppercase tracking-widest rounded-2xl shadow-xl shadow-blue-200 transition-all hover:scale-[1.02] active:scale-95"
+                  className={`flex-[2] py-4 text-white font-black uppercase tracking-widest rounded-2xl shadow-xl transition-all hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-2 ${loading ? 'bg-slate-400 cursor-not-allowed' : 'bg-blue-600 shadow-blue-200 hover:bg-blue-700'}`}
                 >
-                  Completed Project
+                  {loading && <FiClock className="animate-spin" />}
+                  {loading ? 'Finalizing...' : 'Completed Project'}
                 </button>
               </div>
             </div>
