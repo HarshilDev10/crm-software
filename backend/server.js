@@ -2304,7 +2304,16 @@ app.get('/user/projects', verifyToken, (req, res) => {
 
   const sql = `
     SELECT 
-      p.*,
+      p.project_id,
+      p.project_name,
+      p.company_name,
+      p.due_date,
+      p.email,
+      p.phone,
+      p.description,
+      p.source,
+      p.status,
+      p.attachments,
       u2.name AS assigned_by_name,
       d.name AS assigned_by_designation,
       pr.status AS running_status

@@ -212,48 +212,42 @@ const MyProjects = () => {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-4 gap-3">
-                <div className="flex gap-2">
-                  {project.status !== "COMPLETED" ? (
+              <div className="flex flex-col gap-3 pt-4">
+                <div className="grid grid-cols-2 gap-2">
+                  {project.status === "COMPLETED" ? (
+                    <button
+                      onClick={() => handleReopen(project.project_id)}
+                      className="col-span-2 py-3 bg-orange-50 text-orange-600 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-orange-600 hover:text-white transition-all shadow-sm group"
+                    >
+                      <FiRotateCcw className="group-hover:rotate-180 transition-transform duration-500" /> REOPEN PROJECT
+                    </button>
+                  ) : (
                     <>
                       <button
                         disabled={project.running_status === "STARTED"}
                         onClick={() => openActionModal(project, "START")}
-                        className={`p-2.5 rounded-xl transition-all shadow-sm ${project.running_status === "STARTED" ? "bg-slate-50 text-slate-300 cursor-not-allowed" : "bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white"}`}
-                        title="Start Working"
+                        className={`py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-sm ${project.running_status === "STARTED" ? "bg-slate-50 text-slate-300 cursor-not-allowed" : "bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white"}`}
                       >
-                        <FiPlay size={18} />
+                        <FiPlay /> START
                       </button>
                       <button
                         disabled={project.running_status !== "STARTED"}
                         onClick={() => openActionModal(project, "CLOSE")}
-                        className={`p-2.5 rounded-xl transition-all shadow-sm ${project.running_status !== "STARTED" ? "bg-slate-50 text-slate-300 cursor-not-allowed" : "bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white"}`}
-                        title="Stop Working"
+                        className={`py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-sm ${project.running_status !== "STARTED" ? "bg-slate-50 text-slate-300 cursor-not-allowed" : "bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white"}`}
                       >
-                        <FiSquare size={18} />
+                        <FiSquare /> STOP
                       </button>
-                      {project.status === 'IN_PROGRESS' && (
-                        <button
-                          onClick={() => handleOpenCompleteModal(project)}
-                          className="p-2.5 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition-all shadow-sm"
-                          title="Complete Project"
-                        >
-                          <FiCheckSquare size={18} />
-                        </button>
-                      )}
+                      <button
+                        onClick={() => handleOpenCompleteModal(project)}
+                        className="col-span-2 py-3 mt-1 bg-blue-600 text-white rounded-xl font-black uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-blue-700 hover:scale-[1.02] active:scale-95 transition-all shadow-lg shadow-blue-200"
+                      >
+                        <FiCheckSquare /> FINALIZE & COMPLETE
+                      </button>
                     </>
-                  ) : (
-                    <button
-                      onClick={() => handleReopen(project.project_id)}
-                      className="p-2.5 rounded-xl bg-orange-50 text-orange-600 hover:bg-orange-600 hover:text-white transition-all shadow-sm"
-                      title="Reopen Project"
-                    >
-                      <FiRotateCcw size={18} />
-                    </button>
                   )}
                 </div>
-                <button onClick={() => openViewModal(project)} className="flex items-center gap-2 px-6 py-2.5 bg-slate-50 text-slate-600 font-bold rounded-xl text-sm hover:bg-blue-600 hover:text-white transition-all shadow-sm">
-                  <FiEye /> View Details
+                <button onClick={() => openViewModal(project)} className="w-full py-3 bg-slate-50 text-slate-600 font-bold rounded-xl text-sm hover:bg-slate-100 transition-all flex items-center justify-center gap-2">
+                  <FiEye /> VIEW FULL DETAILS
                 </button>
               </div>
             </div>
@@ -321,7 +315,24 @@ const MyProjects = () => {
               </div>
             </div>
 
-            <div className="p-8 bg-slate-50 border-t border-slate-100 flex justify-end">
+            <div className="p-8 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row gap-3 justify-between">
+              <div className="flex gap-2 w-full sm:w-auto">
+                {selectedProject.status === "COMPLETED" ? (
+                  <button
+                    onClick={() => { handleReopen(selectedProject.project_id); closeViewModal(); }}
+                    className="px-6 py-3 bg-orange-600 text-white font-bold rounded-2xl hover:bg-orange-700 transition-all shadow-lg shadow-orange-200 flex items-center gap-2"
+                  >
+                    <FiRotateCcw /> Reopen Project
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => { handleOpenCompleteModal(selectedProject); closeViewModal(); }}
+                    className="px-6 py-3 bg-blue-600 text-white font-bold rounded-2xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-200 flex items-center gap-2"
+                  >
+                    <FiCheckSquare /> Complete Project
+                  </button>
+                )}
+              </div>
               <button onClick={closeViewModal} className="px-10 py-3 bg-white border border-slate-200 text-slate-800 font-bold rounded-2xl hover:bg-slate-50 transition-all shadow-sm">Close</button>
             </div>
           </div>
