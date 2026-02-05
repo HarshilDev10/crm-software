@@ -13,6 +13,7 @@ const MyProjects = () => {
   const [workFilter, setWorkFilter] = useState("all");
   const [completeModal, setCompleteModal] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState([]);
+  const [sessionFiles, setSessionFiles] = useState([]);
   const [existingFiles, setExistingFiles] = useState([]);
 
   const openViewModal = (project) => {
@@ -29,6 +30,7 @@ const MyProjects = () => {
     setSelectedProject(project);
     setActionType(type);
     setDescription("");
+    setSessionFiles([]);
     setActionModal(true);
   };
 
@@ -69,10 +71,19 @@ const MyProjects = () => {
 
   const submitProjectAction = async () => {
     try {
+      const formData = new FormData();
+      formData.append("project_id", selectedProject.project_id);
+      formData.append("description", description);
+
+      if (actionType === "CLOSE" && sessionFiles.length > 0) {
+        sessionFiles.forEach(file => {
+          formData.append("attachments", file);
+        });
+      }
+
       const url = actionType === "START" ? "/user/projects/start" : "/user/projects/close";
-      await api.post(url, {
-        project_id: selectedProject.project_id,
-        description,
+      await api.post(url, formData, {
+        headers: { "Content-Type": "multipart/form-data" }
       });
       toast.success(`Project work ${actionType.toLowerCase()}ed`);
       closeActionModal();
@@ -215,12 +226,17 @@ const MyProjects = () => {
               <div className="flex flex-col gap-3 pt-4">
                 <div className="grid grid-cols-2 gap-2">
                   {project.status === "COMPLETED" ? (
-                    <button
-                      onClick={() => handleReopen(project.project_id)}
-                      className="col-span-2 py-3 bg-orange-50 text-orange-600 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-orange-600 hover:text-white transition-all shadow-sm group"
-                    >
-                      <FiRotateCcw className="group-hover:rotate-180 transition-transform duration-500" /> REOPEN PROJECT
-                    </button>
+                    <div className="col-span-2 flex flex-col gap-2">
+                      <div className="flex items-center justify-center gap-2 py-2 bg-blue-50 text-blue-700 rounded-xl text-xs font-black uppercase tracking-widest border border-blue-100">
+                        <FiCheckSquare /> STATUS: COMPLETED
+                      </div>
+                      <button
+                        onClick={() => handleReopen(project.project_id)}
+                        className="py-3 bg-orange-50 text-orange-600 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-orange-600 hover:text-white transition-all shadow-sm group"
+                      >
+                        <FiRotateCcw className="group-hover:rotate-180 transition-transform duration-500" /> REOPEN PROJECT
+                      </button>
+                    </div>
                   ) : (
                     <>
                       <button
@@ -361,6 +377,37 @@ const MyProjects = () => {
                 placeholder={actionType === 'START' ? "Describe what you are starting..." : "Enter what you have finished..."}
               />
 
+              {actionType === "CLOSE" && (
+                <div className="mt-6">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1.5 ml-1">Upload Session Files (Optional)</label>
+                  <div className="relative group/session-upload">
+                    <input
+                      type="file"
+                      multiple
+                      onChange={(e) => setSessionFiles(Array.from(e.target.files))}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                    />
+                    <div className="p-6 border-2 border-dashed border-slate-200 rounded-[1.5rem] bg-slate-50 group-hover/session-upload:border-rose-400 group-hover/session-upload:bg-rose-50 transition-all flex flex-col items-center gap-2">
+                      <div className="p-3 bg-white rounded-xl text-slate-400 group-hover/session-upload:text-rose-500 shadow-sm transition-all">
+                        <FiUpload size={24} />
+                      </div>
+                      <p className="text-xs font-bold text-slate-600 italic">Click to add session files</p>
+                    </div>
+                  </div>
+
+                  {sessionFiles.length > 0 && (
+                    <div className="mt-4 space-y-1">
+                      {sessionFiles.map((file, idx) => (
+                        <div key={idx} className="flex items-center justify-between p-2 bg-slate-50 border border-slate-100 rounded-lg">
+                          <span className="text-[10px] font-bold text-slate-600 truncate max-w-[150px]">{file.name}</span>
+                          <button onClick={() => setSessionFiles(prev => prev.filter((_, i) => i !== idx))} className="text-rose-500"><FiX size={12} /></button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="mt-8 flex gap-4">
                 <button onClick={closeActionModal} className="flex-1 py-4 font-bold text-slate-500 rounded-2xl hover:bg-slate-50 transition-all">Cancel</button>
                 <button
@@ -442,7 +489,7 @@ const MyProjects = () => {
                   onClick={handleComplete}
                   className="flex-[2] py-4 bg-blue-600 text-white font-black uppercase tracking-widest rounded-2xl shadow-xl shadow-blue-200 transition-all hover:scale-[1.02] active:scale-95"
                 >
-                  Finalize Completion
+                  Completed Project
                 </button>
               </div>
             </div>

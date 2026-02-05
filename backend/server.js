@@ -140,7 +140,7 @@ const taskStorage = multer.diskStorage({
 const uploadTaskFiles = multer({ storage: taskStorage });
 
 /* ✅ PROJECT FILE STORAGE (D DRIVE) */
-const projectDir = "D:/CRM_Project_Files";
+const projectDir = "D:/project_uploads";
 if (!fs.existsSync(projectDir)) {
   fs.mkdirSync(projectDir, { recursive: true });
 }
@@ -2493,8 +2493,9 @@ app.post('/user/projects/start', verifyToken, (req, res) => {
 
 
 //CLOSE PROJECT
-app.post('/user/projects/close', verifyToken, (req, res) => {
+app.post('/user/projects/close', verifyToken, uploadProjectFiles.array("attachments", 5), (req, res) => {
   const { project_id, description } = req.body;
+  const attachments = req.files ? req.files.map(f => f.filename) : [];
 
   if (!project_id) {
     return res.status(400).json({
@@ -2517,6 +2518,22 @@ app.post('/user/projects/close', verifyToken, (req, res) => {
 
       return res.status(500).json({
         error: "Failed to close project"
+      });
+    }
+
+    // ✅ If attachments provided, update the closed report
+    if (attachments.length > 0) {
+      const updateSql = `
+        UPDATE project_reports 
+        SET attachments = ? 
+        WHERE project_id = ? 
+        AND user_id = ? 
+        AND end_time IS NOT NULL 
+        ORDER BY end_time DESC 
+        LIMIT 1
+      `;
+      db.query(updateSql, [JSON.stringify(attachments), project_id, req.user.id], (updErr) => {
+        if (updErr) console.error("Error updating session attachments:", updErr);
       });
     }
 
