@@ -241,7 +241,7 @@ const MyProjects = () => {
                         onClick={() => handleOpenCompleteModal(project)}
                         className="col-span-2 py-3 mt-1 bg-blue-600 text-white rounded-xl font-black uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-blue-700 hover:scale-[1.02] active:scale-95 transition-all shadow-lg shadow-blue-200"
                       >
-                        <FiCheckSquare /> FINALIZE & COMPLETE
+                        <FiCheckSquare /> COMPLETED
                       </button>
                     </>
                   )}
