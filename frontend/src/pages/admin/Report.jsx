@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { FiSearch, FiFileText, FiCalendar, FiClock, FiCheckCircle, FiXCircle, FiEye, FiMessageSquare, FiX } from "react-icons/fi";
+import { FiSearch, FiFileText, FiCalendar, FiClock, FiCheckCircle, FiXCircle, FiEye, FiMessageSquare, FiX, FiDownload } from "react-icons/fi";
 import api from "../../utils/RoutingApi";
 
 const Reports = () => {
@@ -120,6 +120,34 @@ const Reports = () => {
     }
   };
 
+  const handleDownload = async (report) => {
+    try {
+      const response = await api.get(`/admin/projects/download/${report.project_id}`, {
+        responseType: 'blob'
+      });
+
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+
+      const contentDisposition = response.headers['content-disposition'];
+      let fileName = `project_${report.project_id}_files`;
+      if (contentDisposition) {
+        const fileNameMatch = contentDisposition.match(/filename="(.+)"/);
+        if (fileNameMatch) fileName = fileNameMatch[1];
+      }
+
+      link.setAttribute('download', fileName);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("Download error:", err);
+      toast.error(err.response?.data?.error || "Files not found or project not completed");
+    }
+  };
+
   return (
     <div className="w-full h-full animate-fadeIn">
       {/* HEADER */}
@@ -180,7 +208,12 @@ const Reports = () => {
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-800 line-clamp-1">{item.project_name}</h3>
-                  <p className="text-xs text-slate-500 font-medium">#{item.project_id}</p>
+                  <div className="flex gap-1.5 mt-0.5">
+                    <p className="text-[10px] text-slate-500 font-bold uppercase">#{item.project_id}</p>
+                    {item.project_status === 'COMPLETED' && (
+                      <span className="text-[9px] font-black text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 uppercase tracking-tighter">Completed</span>
+                    )}
+                  </div>
                 </div>
               </div>
               <span
@@ -227,6 +260,14 @@ const Reports = () => {
                   <FiMessageSquare /> Request
                 </button>
               )}
+              {item.project_status === "COMPLETED" && (
+                <button
+                  onClick={() => handleDownload(item)}
+                  className="flex-1 py-2 rounded-lg bg-blue-50 text-blue-600 font-medium hover:bg-blue-600 hover:text-white transition-colors flex items-center justify-center gap-2"
+                >
+                  <FiDownload /> Files
+                </button>
+              )}
             </div>
           </div>
         ))}
@@ -256,7 +297,12 @@ const Reports = () => {
                         <FiFileText />
                       </div>
                       <div>
-                        <div className="font-bold text-slate-800">{item.project_name}</div>
+                        <div className="font-bold text-slate-800 flex items-center gap-2">
+                          {item.project_name}
+                          {item.project_status === 'COMPLETED' && (
+                            <span className="text-[10px] bg-blue-100 text-blue-700 px-2 py-0.5 rounded-md font-black uppercase tracking-tighter border border-blue-200">Completed</span>
+                          )}
+                        </div>
                         <div className="text-xs text-slate-500 font-mono">ID: {item.project_id}</div>
                       </div>
                     </div>
@@ -291,6 +337,15 @@ const Reports = () => {
                         title="Request Update"
                       >
                         <FiMessageSquare size={18} />
+                      </button>
+                    )}
+                    {item.project_status === "COMPLETED" && (
+                      <button
+                        onClick={() => handleDownload(item)}
+                        className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                        title="Download Project Files"
+                      >
+                        <FiDownload size={18} />
                       </button>
                     )}
                   </td>

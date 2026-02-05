@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import api from '../../utils/RoutingApi';
-import { FiEdit, FiEye, FiSearch, FiBriefcase, FiCalendar, FiUser, FiX, FiCheckCircle, FiDelete, FiTrash } from 'react-icons/fi';
+import { FiEdit, FiEye, FiSearch, FiBriefcase, FiCalendar, FiUser, FiX, FiCheckCircle, FiDelete, FiTrash, FiDownload } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 
 const Projects = () => {
@@ -217,6 +217,34 @@ const Projects = () => {
     }
   };
 
+  const handleDownload = async (project) => {
+    try {
+      const response = await api.get(`/admin/projects/download/${project.project_id}`, {
+        responseType: 'blob'
+      });
+
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+
+      const contentDisposition = response.headers['content-disposition'];
+      let fileName = `project_${project.project_id}_files`;
+      if (contentDisposition) {
+        const fileNameMatch = contentDisposition.match(/filename="(.+)"/);
+        if (fileNameMatch) fileName = fileNameMatch[1];
+      }
+
+      link.setAttribute('download', fileName);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("Download error:", err);
+      toast.error(err.response?.data?.error || "No files available for download");
+    }
+  };
+
   const openEditModal = (project) => {
     setSelectedProject(project);
 
@@ -327,6 +355,7 @@ const Projects = () => {
                 <th className="p-4 font-semibold text-sm">Company</th>
                 <th className="p-4 font-semibold text-sm">Assigned To</th>
                 <th className="p-4 font-semibold text-sm">Due Date</th>
+                <th className="p-4 font-semibold text-sm">Files</th>
                 <th className="p-4 font-semibold text-sm text-center">Actions</th>
               </tr>
             </thead>
@@ -358,6 +387,18 @@ const Projects = () => {
                     )}
                   </td>
                   <td className="p-4 text-slate-500 text-sm font-mono">{formatDate(item.due_date)}</td>
+                  <td className="p-4">
+                    {item.status === 'COMPLETED' ? (
+                      <button
+                        onClick={() => handleDownload(item)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg font-bold text-xs hover:bg-blue-600 hover:text-white transition-all shadow-sm"
+                      >
+                        <FiDownload size={14} /> Download
+                      </button>
+                    ) : (
+                      <span className="text-slate-300 text-xs italic">No Files</span>
+                    )}
+                  </td>
                   <td className="p-4 flex justify-center gap-2">
                     <button onClick={() => { setSelectedProject(item); setViewModal(true); }} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors" title="View Details">
                       <FiEye size={18} />

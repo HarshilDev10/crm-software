@@ -7,6 +7,7 @@ require("dotenv").config({
   path: require("path").resolve(__dirname, ".env")
 });
 const secretkey = process.env.JWT_SECRET;
+const fs = require("fs");
 
 // ================== IMPORTS ==================
 const express = require("express");
@@ -138,6 +139,23 @@ const taskStorage = multer.diskStorage({
 
 const uploadTaskFiles = multer({ storage: taskStorage });
 
+/* ✅ PROJECT FILE STORAGE (D DRIVE) */
+const projectDir = "D:/CRM_Project_Files";
+if (!fs.existsSync(projectDir)) {
+  fs.mkdirSync(projectDir, { recursive: true });
+}
+
+const projectStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, projectDir);
+  },
+  filename: (req, file, cb) => {
+    cb(null, Date.now() + "-" + file.originalname);
+  },
+});
+
+const uploadProjectFiles = multer({ storage: projectStorage });
+
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 //REGISTER USERS
@@ -247,11 +265,11 @@ app.post('/login', (req, res) => {
       { expiresIn: "1d" }
     );
 
-   res.cookie("token", token, {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-});
+    res.cookie("token", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    });
 
 
     app.set("trust proxy", 1);
@@ -1596,7 +1614,7 @@ app.put(
   authorize("admin"),
 
   // ✅ Multer Middleware
-  upload.array("attachments", 5),
+  uploadTaskFiles.array("attachments", 5),
 
   (req, res) => {
     const { id } = req.params;
@@ -1612,13 +1630,13 @@ app.put(
 
     // ✅ Uploaded Files
     const files = req.files;
+    const existingAttachments = JSON.parse(req.body.existingAttachments || "[]");
 
-    // ✅ If new files uploaded → store filenames
-    let newAttachments = null;
+    // ✅ Merge existing and new files
+    const newFilePaths = files ? files.map((f) => `/uploads/tasks/${f.filename}`) : [];
+    const finalAttachments = [...existingAttachments, ...newFilePaths];
 
-    if (files && files.length > 0) {
-      newAttachments = JSON.stringify(files.map((f) => f.filename));
-    }
+    const attachmentsJson = JSON.stringify(finalAttachments);
 
     /* ✅ SQL Update */
     let sql = `
@@ -1642,11 +1660,9 @@ app.put(
       assigned_to || null,
     ];
 
-    // ✅ Only update attachments if uploaded
-    if (newAttachments) {
-      sql += `, attachments = ?`;
-      values.push(newAttachments);
-    }
+    // ✅ Always update attachments with the final list
+    sql += `, attachments = ?`;
+    values.push(attachmentsJson);
 
     sql += ` WHERE id = ?`;
     values.push(id);
@@ -2067,6 +2083,7 @@ app.get(
         pr.report_id,
         pr.project_id,
         p.project_name,
+        p.status AS project_status,
 
         pr.user_id,
         u.name AS user_name,
@@ -2498,6 +2515,61 @@ app.post('/user/projects/close', verifyToken, (req, res) => {
       success: true,
       message: "Project closed successfully"
     });
+  });
+});
+
+// COMPLETE PROJECT (User)
+app.put("/user/projects/complete/:id", verifyToken, uploadProjectFiles.array("attachments", 5), (req, res) => {
+  const { id } = req.params;
+  const newFiles = req.files ? req.files.map(f => f.filename) : [];
+  const existingFiles = JSON.parse(req.body.existingAttachments || "[]");
+
+  const finalFiles = [...existingFiles, ...newFiles];
+
+  const sql = "UPDATE projects SET status = 'COMPLETED', attachments = ? WHERE project_id = ? AND assigned_to = ?";
+  db.query(sql, [JSON.stringify(finalFiles), id, req.user.id], (err, result) => {
+    if (err) {
+      console.error("Complete project error:", err);
+      return res.status(500).json({ error: "Failed to complete project" });
+    }
+    res.json({ success: true, message: "Project marked as completed" });
+  });
+});
+
+// REOPEN PROJECT (User)
+app.put("/user/projects/reopen/:id", verifyToken, (req, res) => {
+  const { id } = req.params;
+  const sql = "UPDATE projects SET status = 'IN_PROGRESS' WHERE project_id = ? AND assigned_to = ?";
+  db.query(sql, [id, req.user.id], (err, result) => {
+    if (err) {
+      console.error("Reopen project error:", err);
+      return res.status(500).json({ error: "Failed to reopen project" });
+    }
+    res.json({ success: true, message: "Project reopened successfully" });
+  });
+});
+
+// DOWNLOAD PROJECT FILES (Admin)
+app.get("/admin/projects/download/:id", verifyToken, authorize("admin"), (req, res) => {
+  const { id } = req.params;
+  db.query("SELECT attachments FROM projects WHERE project_id = ?", [id], (err, result) => {
+    if (err || result.length === 0) {
+      return res.status(404).json({ error: "Project not found" });
+    }
+    const attachments = JSON.parse(result[0].attachments || "[]");
+    if (attachments.length === 0) {
+      return res.status(404).json({ error: "No files found for this project" });
+    }
+
+    // Serve the first file for now, or we could zip them
+    const fileName = attachments[0];
+    const filePath = path.join("D:/CRM_Project_Files", fileName);
+
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: "File not found on server" });
+    }
+
+    res.download(filePath);
   });
 });
 

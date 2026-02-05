@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { FiEye, FiClock, FiPlay, FiSquare, FiLayers, FiBriefcase, FiUser, FiInfo, FiX } from "react-icons/fi";
+import { FiEye, FiClock, FiPlay, FiSquare, FiLayers, FiBriefcase, FiUser, FiInfo, FiX, FiCheckSquare, FiRotateCcw, FiUpload } from "react-icons/fi";
 import api from "../../utils/RoutingApi";
+import toast from "react-hot-toast";
 
 const MyProjects = () => {
   const [projects, setProjects] = useState([]);
@@ -10,6 +11,9 @@ const MyProjects = () => {
   const [actionType, setActionType] = useState(""); // START or CLOSE
   const [description, setDescription] = useState("");
   const [workFilter, setWorkFilter] = useState("all");
+  const [completeModal, setCompleteModal] = useState(false);
+  const [selectedFiles, setSelectedFiles] = useState([]);
+  const [existingFiles, setExistingFiles] = useState([]);
 
   const openViewModal = (project) => {
     setSelectedProject(project);
@@ -70,9 +74,63 @@ const MyProjects = () => {
         project_id: selectedProject.project_id,
         description,
       });
+      toast.success(`Project work ${actionType.toLowerCase()}ed`);
       closeActionModal();
     } catch (err) {
       console.log(err);
+      toast.error("Action failed");
+    }
+  };
+
+  const handleOpenCompleteModal = (project) => {
+    setSelectedProject(project);
+    try {
+      const attachments = typeof project.attachments === 'string'
+        ? JSON.parse(project.attachments || "[]")
+        : (project.attachments || []);
+      setExistingFiles(attachments);
+    } catch (e) {
+      setExistingFiles([]);
+    }
+    setCompleteModal(true);
+  };
+
+  const handleComplete = async () => {
+    if (selectedFiles.length === 0 && existingFiles.length === 0) {
+      toast.error("Please upload at least one file to complete the project");
+      return;
+    }
+
+    try {
+      const formData = new FormData();
+      selectedFiles.forEach(file => {
+        formData.append('attachments', file);
+      });
+      formData.append('existingAttachments', JSON.stringify(existingFiles));
+
+      await api.put(`/user/projects/complete/${selectedProject.project_id}`, formData, {
+        headers: { "Content-Type": "multipart/form-data" }
+      });
+
+      toast.success("Project marked as completed!");
+      setCompleteModal(false);
+      setSelectedFiles([]);
+      setExistingFiles([]);
+      fetchProjects();
+    } catch (err) {
+      console.log(err);
+      toast.error("Failed to complete project");
+    }
+  };
+
+  const handleReopen = async (projectId) => {
+    try {
+      await api.put(`/user/projects/reopen/${projectId}`);
+      toast.success("Project reopened!");
+      fetchProjects();
+    } catch (err) {
+      console.log(err);
+      toast.error("Failed to reopen project");
     }
   };
 
@@ -128,6 +186,11 @@ const MyProjects = () => {
                       <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full"></span> Working
                     </span>
                   )}
+                  {project.status === "COMPLETED" && (
+                    <span className="flex items-center gap-1.5 px-3 py-1 bg-blue-50 text-blue-600 rounded-full text-[10px] font-black uppercase tracking-widest border border-blue-100">
+                      <FiCheckSquare size={12} /> Completed
+                    </span>
+                  )}
                 </div>
 
                 <h2 className="text-xl font-bold text-slate-800 mb-1 leading-tight">{project.project_name}</h2>
@@ -151,22 +214,43 @@ const MyProjects = () => {
 
               <div className="flex items-center justify-between pt-4 gap-3">
                 <div className="flex gap-2">
-                  <button
-                    disabled={project.running_status === "STARTED"}
-                    onClick={() => openActionModal(project, "START")}
-                    className={`p-2.5 rounded-xl transition-all shadow-sm ${project.running_status === "STARTED" ? "bg-slate-50 text-slate-300 cursor-not-allowed" : "bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white"}`}
-                    title="Start Working"
-                  >
-                    <FiPlay size={18} />
-                  </button>
-                  <button
-                    disabled={project.running_status !== "STARTED"}
-                    onClick={() => openActionModal(project, "CLOSE")}
-                    className={`p-2.5 rounded-xl transition-all shadow-sm ${project.running_status !== "STARTED" ? "bg-slate-50 text-slate-300 cursor-not-allowed" : "bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white"}`}
-                    title="Stop Working"
-                  >
-                    <FiSquare size={18} />
-                  </button>
+                  {project.status !== "COMPLETED" ? (
+                    <>
+                      <button
+                        disabled={project.running_status === "STARTED"}
+                        onClick={() => openActionModal(project, "START")}
+                        className={`p-2.5 rounded-xl transition-all shadow-sm ${project.running_status === "STARTED" ? "bg-slate-50 text-slate-300 cursor-not-allowed" : "bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white"}`}
+                        title="Start Working"
+                      >
+                        <FiPlay size={18} />
+                      </button>
+                      <button
+                        disabled={project.running_status !== "STARTED"}
+                        onClick={() => openActionModal(project, "CLOSE")}
+                        className={`p-2.5 rounded-xl transition-all shadow-sm ${project.running_status !== "STARTED" ? "bg-slate-50 text-slate-300 cursor-not-allowed" : "bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white"}`}
+                        title="Stop Working"
+                      >
+                        <FiSquare size={18} />
+                      </button>
+                      {project.status === 'IN_PROGRESS' && (
+                        <button
+                          onClick={() => handleOpenCompleteModal(project)}
+                          className="p-2.5 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition-all shadow-sm"
+                          title="Complete Project"
+                        >
+                          <FiCheckSquare size={18} />
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <button
+                      onClick={() => handleReopen(project.project_id)}
+                      className="p-2.5 rounded-xl bg-orange-50 text-orange-600 hover:bg-orange-600 hover:text-white transition-all shadow-sm"
+                      title="Reopen Project"
+                    >
+                      <FiRotateCcw size={18} />
+                    </button>
+                  )}
                 </div>
                 <button onClick={() => openViewModal(project)} className="flex items-center gap-2 px-6 py-2.5 bg-slate-50 text-slate-600 font-bold rounded-xl text-sm hover:bg-blue-600 hover:text-white transition-all shadow-sm">
                   <FiEye /> View Details
@@ -273,6 +357,81 @@ const MyProjects = () => {
                   className={`flex-[2] py-4 text-white font-black uppercase tracking-widest rounded-2xl shadow-xl transition-all hover:scale-[1.02] active:scale-95 ${actionType === 'START' ? 'bg-emerald-600 shadow-emerald-200 hover:bg-emerald-700' : 'bg-rose-600 shadow-rose-200 hover:bg-rose-700'}`}
                 >
                   Confirm {actionType}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* COMPLETE MODAL */}
+      {completeModal && selectedProject && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn px-2 sm:px-4">
+          <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-[2rem] shadow-2xl overflow-hidden animate-scaleUp mx-auto">
+            <div className="p-6 sm:p-8 border-b border-slate-100 bg-blue-50">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-xl font-bold italic tracking-tighter text-blue-800 uppercase">Complete Project</h3>
+                <button onClick={() => setCompleteModal(false)} className="text-slate-400 hover:text-rose-500"><FiX size={24} /></button>
+              </div>
+              <p className="text-slate-600 text-sm font-bold">Project: {selectedProject.project_name}</p>
+            </div>
+
+            <div className="p-8">
+              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-4 ml-1">Upload Project Files</label>
+
+              <div className="relative group/upload">
+                <input
+                  type="file"
+                  multiple
+                  onChange={(e) => setSelectedFiles(Array.from(e.target.files))}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                />
+                <div className="p-10 border-2 border-dashed border-slate-200 rounded-3xl bg-slate-50 group-hover/upload:border-blue-400 group-hover/upload:bg-blue-50 transition-all flex flex-col items-center gap-3">
+                  <div className="p-4 bg-white rounded-2xl text-slate-400 group-hover/upload:text-blue-500 shadow-sm transition-all">
+                    <FiUpload size={32} />
+                  </div>
+                  <div className="text-center">
+                    <p className="text-sm font-bold text-slate-600">Click or drag to upload</p>
+                    <p className="text-[10px] font-bold text-slate-400 uppercase mt-1">Files will be stored securely</p>
+                  </div>
+                </div>
+              </div>
+
+              {selectedFiles.length > 0 && (
+                <div className="mt-6 space-y-2">
+                  <p className="text-[10px] font-black text-blue-500 uppercase tracking-widest ml-1">New Files ({selectedFiles.length})</p>
+                  <div className="max-h-32 overflow-y-auto custom-scrollbar space-y-2 pr-2">
+                    {selectedFiles.map((file, idx) => (
+                      <div key={idx} className="flex items-center justify-between p-3 bg-slate-50 border border-slate-100 rounded-xl">
+                        <span className="text-xs font-bold text-slate-600 truncate max-w-[200px]">{file.name}</span>
+                        <button onClick={() => setSelectedFiles(prev => prev.filter((_, i) => i !== idx))} className="text-rose-500 hover:rotate-90 transition-transform"><FiX size={14} /></button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {existingFiles.length > 0 && (
+                <div className="mt-6 space-y-2">
+                  <p className="text-[10px] font-black text-emerald-500 uppercase tracking-widest ml-1">Existing Files ({existingFiles.length})</p>
+                  <div className="max-h-32 overflow-y-auto custom-scrollbar space-y-2 pr-2">
+                    {existingFiles.map((file, idx) => (
+                      <div key={idx} className="flex items-center justify-between p-3 bg-emerald-50/30 border border-emerald-100 rounded-xl">
+                        <span className="text-xs font-bold text-slate-600 truncate max-w-[200px]">{file}</span>
+                        <button onClick={() => setExistingFiles(prev => prev.filter((_, i) => i !== idx))} className="text-rose-500 hover:rotate-90 transition-transform"><FiX size={14} /></button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-8 flex gap-4">
+                <button onClick={() => setCompleteModal(false)} className="flex-1 py-4 font-bold text-slate-500 rounded-2xl hover:bg-slate-50 transition-all">Cancel</button>
+                <button
+                  onClick={handleComplete}
+                  className="flex-[2] py-4 bg-blue-600 text-white font-black uppercase tracking-widest rounded-2xl shadow-xl shadow-blue-200 transition-all hover:scale-[1.02] active:scale-95"
+                >
+                  Finalize Completion
                 </button>
               </div>
             </div>

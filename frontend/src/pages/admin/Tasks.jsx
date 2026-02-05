@@ -61,6 +61,13 @@ const Tasks = () => {
     setTaskFiles(updatedFiles);
   };
 
+  const removeExistingAttachment = (index) => {
+    setEditTask(prev => ({
+      ...prev,
+      attachments: JSON.parse(prev.attachments || "[]").filter((_, i) => i !== index)
+    }));
+  };
+
 
 
   const [addTask, setAddTask] = useState({
@@ -82,7 +89,9 @@ const Tasks = () => {
   const openEditModal = (task) => {
     // Format date for HTML date input (YYYY-MM-DD)
     const formattedDate = task.due_date ? new Date(task.due_date).toISOString().split('T')[0] : "";
-    setEditTask({ ...task, due_date: formattedDate });
+    // Ensure attachments is handled as a string or array correctly
+    const attachments = typeof task.attachments === 'string' ? task.attachments : JSON.stringify(task.attachments || []);
+    setEditTask({ ...task, due_date: formattedDate, attachments });
     setEditModal(true);
     setErrors({});
   };
@@ -231,6 +240,7 @@ const Tasks = () => {
       formData.append("priority", editTask.priority);
       formData.append("due_date", editTask.due_date);
       formData.append("assigned_to", editTask.assigned_to);
+      formData.append("existingAttachments", typeof editTask.attachments === 'string' ? editTask.attachments : JSON.stringify(editTask.attachments || []));
 
       // ✅ Append New Files (if selected)
       taskFiles.forEach((file) => {
@@ -531,6 +541,34 @@ const Tasks = () => {
                           type="button"
                           onClick={() => removeFile(index)}
                           className="text-rose-500 hover:text-rose-700 font-bold"
+                        >
+                          ❌
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* ✅ SHOW EXISTING ATTACHMENTS (In Edit Mode) */}
+                {editModal && editTask.attachments && JSON.parse(typeof editTask.attachments === 'string' ? editTask.attachments : JSON.stringify(editTask.attachments)).length > 0 && (
+                  <div className="mt-4 space-y-2">
+                    <p className="text-xs font-bold text-slate-400 uppercase">
+                      Existing Attachments:
+                    </p>
+                    {JSON.parse(typeof editTask.attachments === 'string' ? editTask.attachments : JSON.stringify(editTask.attachments)).map((file, index) => (
+                      <div
+                        key={index}
+                        className="flex justify-between items-center bg-blue-50 px-3 py-2 rounded-lg border border-blue-100"
+                      >
+                        <p className="text-sm text-slate-700 truncate">
+                          {file.split('/').pop().split('-').slice(1).join('-') || file.split('/').pop()}
+                        </p>
+
+                        <button
+                          type="button"
+                          onClick={() => removeExistingAttachment(index)}
+                          className="text-rose-500 hover:text-rose-700 font-bold"
+                          title="Remove existing file"
                         >
                           ❌
                         </button>
