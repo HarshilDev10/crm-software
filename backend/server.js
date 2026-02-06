@@ -1542,7 +1542,7 @@ app.get("/user/tasks", verifyToken, (req, res) => {
 });
 
 // DOWNLOAD TASK FILE
-app.get("/tasks/download/:filename", verifyToken, (req, res) => {
+app.get("/tasks/download/:filename", (req, res) => {
   const { filename } = req.params;
   // Check D drive first
   let filePath = path.join("D:/project_uploads/tasks", filename);
@@ -1560,7 +1560,7 @@ app.get("/tasks/download/:filename", verifyToken, (req, res) => {
 });
 
 // DOWNLOAD ALL TASK FILES (ZIP)
-app.get("/tasks/download-all/:taskId", verifyToken, (req, res) => {
+app.get("/tasks/download-all/:taskId", (req, res) => {
   const { taskId } = req.params;
 
   const sql = "SELECT file_paths, attachments FROM tasks WHERE id = ?";
