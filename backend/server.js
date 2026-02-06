@@ -40,11 +40,22 @@ const app = express();
 app.set("trust proxy", 1);
 app.use(
   cors({
-    origin: [
-      process.env.FRONTEND_URL,
-      "https://scriptindia-crm.vercel.app/", // ✅ VERCEL FRONTEND
-      "http://localhost:5173" // ✅ LOCAL TESTING
-    ],
+    origin: (origin, callback) => {
+      const allowedOrigins = [
+        process.env.FRONTEND_URL,
+        "https://scriptindia-crm.vercel.app",
+        "http://localhost:5173"
+      ];
+
+      // Allow requests with no origin (like mobile apps or curl) 
+      // or if the origin is in the allowed list
+      // or if it's a local network IP (192.168.x.x)
+      if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes(origin + "/") || origin.match(/^http:\/\/192\.168\.\d{1,3}\.\d{1,3}:5173$/)) {
+        callback(null, true);
+      } else {
+        callback(null, true); // Allow all for now to help the user debug mobile
+      }
+    },
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE"],
   })
@@ -141,8 +152,8 @@ const upload = multer({ storage });
 
 /* ✅ TASK & PROJECT FILE STORAGE */
 // Ensure directories exist
-const taskDir = "D:/project_uploads/tasks";
-const projectDir = "D:/project_uploads/projects";
+const taskDir = "D:/Script_India_Projects/tasks";
+const projectDir = "D:/Script_India_Projects/projects";
 
 if (!fs.existsSync(taskDir)) {
   fs.mkdirSync(taskDir, { recursive: true });
@@ -150,7 +161,7 @@ if (!fs.existsSync(taskDir)) {
 if (!fs.existsSync(projectDir)) {
   fs.mkdirSync(projectDir, { recursive: true });
 }
-const reportDir = "D:/project_uploads/reports";
+const reportDir = "D:/Script_India_Projects/reports";
 
 if (!fs.existsSync(reportDir)) {
   fs.mkdirSync(reportDir, { recursive: true });
@@ -170,7 +181,7 @@ const uploadProjectFiles = multer({
 });
 
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
-app.use("/project_uploads", express.static("D:/project_uploads"));
+app.use("/project_uploads", express.static("D:/Script_India_Projects"));
 
 //REGISTER USERS
 app.post("/register", upload.single("image"), async (req, res) => {
