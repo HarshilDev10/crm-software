@@ -38,32 +38,16 @@ console.log("TWILIO NUMBER:", process.env.TWILIO_NUMBER);
 
 const app = express();
 app.set("trust proxy", 1);
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      const allowedOrigins = [
-        process.env.FRONTEND_URL,
-        "https://scriptindia-crm.vercel.app",
-        "https://scriptindia-crm.vercel.app/",
-        "http://localhost:5173",
-      ];
+app.use(cors({
+  origin: [
+    "https://crm-software-alpha.vercel.app",
+    "https://scriptindia-crm.vercel.app",
+    "http://localhost:5173"
+  ],
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "DELETE"]
+}));
 
-      // Allow requests with no origin (like mobile apps or curl) 
-      if (!origin) return callback(null, true);
-
-      const isLocalIP = origin.match(/^http:\/\/192\.168\.\d{1,3}\.\d{1,3}:5173$/);
-
-      if (allowedOrigins.includes(origin) || allowedOrigins.includes(origin + "/") || isLocalIP) {
-        callback(null, true);
-      } else {
-        // Fallback to allow any origin during development 
-        callback(null, true);
-      }
-    },
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "DELETE"],
-  })
-);
 
 // app.use(
 //   cors({
@@ -301,11 +285,11 @@ app.post('/login', (req, res) => {
       req.get("x-forwarded-proto") === "https";
 
     res.cookie("token", token, {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: isProduction ? "none" : "lax",
-      maxAge: 24 * 60 * 60 * 1000, // 1 day
-    });
+  httpOnly: true,
+  secure: true,        // ALWAYS true (HTTPS only)
+  sameSite: "none",    // REQUIRED for cross-site (Safari)
+  maxAge: 24 * 60 * 60 * 1000
+});
 
 
     console.log(token)
