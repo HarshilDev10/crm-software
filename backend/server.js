@@ -44,16 +44,20 @@ app.use(
       const allowedOrigins = [
         process.env.FRONTEND_URL,
         "https://scriptindia-crm.vercel.app",
-        "http://localhost:5173"
+        "https://scriptindia-crm.vercel.app/",
+        "http://localhost:5173",
       ];
 
       // Allow requests with no origin (like mobile apps or curl) 
-      // or if the origin is in the allowed list
-      // or if it's a local network IP (192.168.x.x)
-      if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes(origin + "/") || origin.match(/^http:\/\/192\.168\.\d{1,3}\.\d{1,3}:5173$/)) {
+      if (!origin) return callback(null, true);
+
+      const isLocalIP = origin.match(/^http:\/\/192\.168\.\d{1,3}\.\d{1,3}:5173$/);
+
+      if (allowedOrigins.includes(origin) || allowedOrigins.includes(origin + "/") || isLocalIP) {
         callback(null, true);
       } else {
-        callback(null, true); // Allow all for now to help the user debug mobile
+        // Fallback to allow any origin during development 
+        callback(null, true);
       }
     },
     credentials: true,
@@ -290,14 +294,14 @@ app.post('/login', (req, res) => {
       { expiresIn: "1d" }
     );
 
+    const isProduction = process.env.NODE_ENV === "production" || req.get("host").includes("render.com") || req.get("host").includes("railway.app");
+
     res.cookie("token", token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      secure: isProduction,
+      sameSite: isProduction ? "none" : "lax",
+      maxAge: 24 * 60 * 60 * 1000, // 1 day
     });
-
-
-    app.set("trust proxy", 1);
 
 
     console.log(token)
