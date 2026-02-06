@@ -50,6 +50,12 @@ const Projects = () => {
   }
 
   const handleDownloadFile = (filePath) => {
+    // If it's a Cloudinary URL (starts with http)
+    if (filePath.startsWith('http')) {
+      window.open(filePath, "_blank");
+      return;
+    }
+
     // filePath format: "projects/project_3_1738751234567_proposal.pdf"
     const filename = filePath.split("/").pop();
     const downloadUrl = `${api.defaults.baseURL}/admin/projects/download/${filename}`;

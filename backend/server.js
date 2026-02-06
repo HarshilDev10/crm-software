@@ -7,7 +7,6 @@ require("dotenv").config({
   path: require("path").resolve(__dirname, ".env")
 });
 const secretkey = process.env.JWT_SECRET;
-const fs = require("fs");
 
 // ================== IMPORTS ==================
 const express = require("express");
@@ -19,6 +18,8 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const cron = require("node-cron");
 const twilio = require("twilio");
+const uploadToCloudinary = require("./cloudinaryUpload");
+
 
 
 const client = twilio(
@@ -64,7 +65,6 @@ app.use(express.json());
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 app.use(cookieParser())
-app.use("/uploads", express.static("uploads"));
 
 
 
@@ -121,62 +121,65 @@ app.get("/test-cloudinary", async (req, res) => {
 });
 
 //REGISTER USERS
-app.post("/register", upload.single("image"), async (req, res) => {
-  const saltRounds = 10;
+app.post(
+  "/register",
+  uploadToCloudinary("profiles").single("image"),
+  async (req, res) => {
+    const saltRounds = 10;
 
-  console.log("REQ BODY:", req.body);
-  console.log("REQ FILE:", req.file);
+    console.log("REQ BODY:", req.body);
+    console.log("REQ FILE:", req.file);
 
-  const { name, email, password, department, designation, gender } = req.body;
+    const { name, email, password, department, designation, gender } = req.body;
 
-  if (!name || !email || !password) {
-    return res.status(400).json({ error: "Required fields missing" });
-  }
+    if (!name || !email || !password) {
+      return res.status(400).json({ error: "Required fields missing" });
+    }
 
-  try {
-    // ✅ Hash password
-    const hashedPassword = await bcrypt.hash(password, saltRounds);
+    try {
+      // ✅ Hash password
+      const hashedPassword = await bcrypt.hash(password, saltRounds);
 
-    // ✅ Image path saved in DB
-    const imagePath = req.file ? `/uploads/${req.file.filename}` : null;
+      // ✅ Image path saved in DB
+      const imagePath = req.file ? req.file.path : null;
 
-    // ✅ Insert user with image
-    const sql = `
+      // ✅ Insert user with image
+      const sql = `
       INSERT INTO users 
       (name, email, password, role, department, designation, gender, image)
       VALUES (?, ?, ?, 'user', ?, ?, ?, ?)
     `;
 
-    db.query(
-      sql,
-      [
-        name,
-        email,
-        hashedPassword,
-        department,
-        designation,
-        gender,
-        imagePath,
-      ],
-      (err, result) => {
-        if (err) {
-          console.log("MYSQL ERROR:", err);
-          return res.status(500).json({ error: "Failed to register!" });
-        }
+      db.query(
+        sql,
+        [
+          name,
+          email,
+          hashedPassword,
+          department,
+          designation,
+          gender,
+          imagePath,
+        ],
+        (err, result) => {
+          if (err) {
+            console.log("MYSQL ERROR:", err);
+            return res.status(500).json({ error: "Failed to register!" });
+          }
 
-        res.json({
-          success: true,
-          message: "Registered Successfully!",
-          userId: result.insertId,
-          image: imagePath,
-        });
-      }
-    );
-  } catch (err) {
-    console.log(err);
-    return res.status(500).json({ error: "Internal Server Error!" });
-  }
-});
+          res.json({
+            success: true,
+            message: "Registered Successfully!",
+            userId: result.insertId,
+            image: imagePath,
+          });
+        }
+      );
+    } catch (err) {
+      console.log(err);
+      return res.status(500).json({ error: "Internal Server Error!" });
+    }
+  });
 
 //TEST ROUTE
 app.get("/db-test", (req, res) => {
@@ -236,11 +239,11 @@ app.post('/login', (req, res) => {
       req.get("x-forwarded-proto") === "https";
 
     res.cookie("token", token, {
-  httpOnly: true,
-  secure: true,        // ALWAYS true (HTTPS only)
-  sameSite: "none",    // REQUIRED for cross-site (Safari)
-  maxAge: 24 * 60 * 60 * 1000
-});
+      httpOnly: true,
+      secure: true,        // ALWAYS true (HTTPS only)
+      sameSite: "none",    // REQUIRED for cross-site (Safari)
+      maxAge: 24 * 60 * 60 * 1000
+    });
 
 
     console.log(token)
@@ -452,14 +455,12 @@ app.get('/users/:id', (req, res) => {
 app.put("/users/:id",
   verifyToken,
   authorize("admin"),
-  upload.single("image"),
+  uploadToCloudinary("profiles").single("image"),
   (req, res) => {
 
     const { name, department, designation, gender } = req.body;
 
-    const imagePath = req.file
-      ? `/uploads/${req.file.filename}`
-      : null;
+    const imagePath = req.file ? req.file.path : null;
 
     let sql =
       "UPDATE users SET name=?, department=?, designation=?, gender=?";
@@ -1574,7 +1575,7 @@ app.post(
   "/tasks/add",
   verifyToken,
   authorize("admin"),
-  uploadTaskFiles.array("attachments", 5),
+  uploadToCloudinary("tasks").array("attachments", 5),
   (req, res) => {
     const userId = req.user.id;
 
@@ -1619,13 +1620,7 @@ app.post(
         // Save files with proper naming: task_<id>_<timestamp>_<filename>
         if (req.files && req.files.length > 0) {
           req.files.forEach((file) => {
-            const timestamp = Date.now();
-            const sanitizedName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
-            const filename = `task_${taskId}_${timestamp}_${sanitizedName}`;
-            const filepath = path.join(taskDir, filename);
-
-            fs.writeFileSync(filepath, file.buffer);
-            filePaths.push(`tasks/${filename}`);
+            filePaths.push(file.path);
           });
 
           // Update task with file paths
@@ -1666,7 +1661,7 @@ app.put(
   "/tasks/edit/:id",
   verifyToken,
   authorize("admin"),
-  uploadTaskFiles.array("attachments", 5),
+  uploadToCloudinary("tasks").array("attachments", 5),
   (req, res) => {
     const { id } = req.params;
 
@@ -1695,13 +1690,7 @@ app.put(
       // Save new files with proper naming: task_<id>_<timestamp>_<filename>
       if (req.files && req.files.length > 0) {
         req.files.forEach((file) => {
-          const timestamp = Date.now();
-          const sanitizedName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
-          const filename = `task_${id}_${timestamp}_${sanitizedName}`;
-          const filepath = path.join(taskDir, filename);
-
-          fs.writeFileSync(filepath, file.buffer);
-          newFilePaths.push(`tasks/${filename}`);
+          newFilePaths.push(file.path);
         });
       }
 
@@ -2107,7 +2096,7 @@ app.get("/tasks/view/:taskId", verifyToken, (req, res) => {
 });
 
 // UPDATE TASK STATUS
-app.put("/tasks/status/:taskId", verifyToken, uploadTaskFiles.array("attachments", 5), (req, res) => {
+app.put("/tasks/status/:taskId", verifyToken, uploadToCloudinary("tasks").array("attachments", 5), (req, res) => {
   const { taskId } = req.params;
   const { status } = req.body;
 
@@ -2132,13 +2121,7 @@ app.put("/tasks/status/:taskId", verifyToken, uploadTaskFiles.array("attachments
     // Save new files with proper naming
     if (req.files && req.files.length > 0) {
       req.files.forEach((file) => {
-        const timestamp = Date.now();
-        const sanitizedName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
-        const filename = `task_${taskId}_${timestamp}_${sanitizedName}`;
-        const filepath = path.join(taskDir, filename);
-
-        fs.writeFileSync(filepath, file.buffer);
-        newFilePaths.push(`tasks/${filename}`);
+        newFilePaths.push(file.path);
       });
     }
 
@@ -2432,7 +2415,7 @@ app.get('/user/projects', verifyToken, (req, res) => {
 });
 
 // Add New Project + Calendar Sync
-app.post("/admin/projects/add", verifyToken, authorize("admin"), uploadProjectFiles.array("attachments", 5), (req, res) => {
+app.post("/admin/projects/add", verifyToken, authorize("admin"), uploadToCloudinary("projects").array("attachments", 5), (req, res) => {
 
   const {
     project_name,
@@ -2474,13 +2457,7 @@ app.post("/admin/projects/add", verifyToken, authorize("admin"), uploadProjectFi
     // Save files with proper naming: project_<id>_<timestamp>_<filename>
     if (req.files && req.files.length > 0) {
       req.files.forEach((file) => {
-        const timestamp = Date.now();
-        const sanitizedName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
-        const filename = `project_${projectId}_${timestamp}_${sanitizedName}`;
-        const filepath = path.join(projectDir, filename);
-
-        fs.writeFileSync(filepath, file.buffer);
-        filePaths.push(`projects/${filename}`);
+        filePaths.push(file.path);
       });
 
       // Update project with file paths
@@ -2536,7 +2513,7 @@ app.put('/admin/projects/assign', verifyToken, authorize('admin'), (req, res) =>
 });
 
 // Update Project
-app.put("/admin/projects/edit/:id", verifyToken, authorize("admin"), uploadProjectFiles.array("attachments", 5), (req, res) => {
+app.put("/admin/projects/edit/:id", verifyToken, authorize("admin"), uploadToCloudinary("projects").array("attachments", 5), (req, res) => {
 
   const { id } = req.params;
   const { project_name, due_date } = req.body;
@@ -2553,13 +2530,7 @@ app.put("/admin/projects/edit/:id", verifyToken, authorize("admin"), uploadProje
     // Save new files with proper naming: project_<id>_<timestamp>_<filename>
     if (req.files && req.files.length > 0) {
       req.files.forEach((file) => {
-        const timestamp = Date.now();
-        const sanitizedName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
-        const filename = `project_${id}_${timestamp}_${sanitizedName}`;
-        const filepath = path.join(projectDir, filename);
-
-        fs.writeFileSync(filepath, file.buffer);
-        newFilePaths.push(`projects/${filename}`);
+        newFilePaths.push(file.path);
       });
     }
 
@@ -2638,7 +2609,7 @@ app.delete("/admin/projects/:id", verifyToken, authorize("admin"), (req, res) =>
 //------------------
 // START PROJECT
 // START PROJECT
-app.post('/user/projects/start', verifyToken, upload.none(), (req, res) => {
+app.post('/user/projects/start', verifyToken, (req, res) => {
   const userId = req.user.id;
   const { project_id, description } = req.body;
 
@@ -2682,79 +2653,57 @@ app.post('/user/projects/start', verifyToken, upload.none(), (req, res) => {
 app.post(
   "/user/projects/close",
   verifyToken,
-  uploadProjectFiles.array("attachments", 5),
+  uploadToCloudinary("reports").array("attachments", 5),
   (req, res) => {
+
     const { project_id, description } = req.body;
     const userId = req.user.id;
 
     if (!project_id) {
-      return res.status(400).json({ error: "project_id is required" });
+      return res.status(400).json({ error: "project_id required" });
     }
 
-    // 1. Update the active session to CLOSED
-    const sql = `
-      UPDATE project_reports 
-      SET end_time = NOW(), 
-          close_description = ?, 
-          status = 'CLOSED' 
-      WHERE project_id = ? 
-        AND user_id = ? 
-        AND status = 'STARTED' 
+    db.query(
+      `
+      UPDATE project_reports
+      SET end_time = NOW(),
+          close_description = ?,
+          status = 'CLOSED'
+      WHERE project_id = ?
+        AND user_id = ?
+        AND status = 'STARTED'
         AND end_time IS NULL
-    `;
+      `,
+      [description || null, project_id, userId],
+      (err, result) => {
 
-    db.query(sql, [description || null, project_id, userId], (err, result) => {
-      if (err) {
-        console.error("Close project error:", err);
-        return res.status(500).json({ error: "Failed to close project" });
-      }
+        if (err) return res.status(500).json({ error: "Close failed" });
+        if (result.affectedRows === 0)
+          return res.status(400).json({ error: "No active session" });
 
-      if (result.affectedRows === 0) {
-        return res.status(400).json({ error: "No active session found for this project." });
-      }
+        const filePaths = req.files?.map(f => f.path) || [];
 
-      const filePaths = [];
-      if (req.files && req.files.length > 0) {
-        req.files.forEach((file) => {
-          const timestamp = Date.now();
-          const sanitizedName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
-          const filename = `report_${project_id}_${timestamp}_${sanitizedName}`;
-          const filepath = path.join(reportDir, filename);
-
-          fs.writeFileSync(filepath, file.buffer);
-          filePaths.push(`reports/${filename}`);
-        });
-
-        // ✅ Update file_paths for the session we just closed
-        const updateSql = `
+        db.query(
+          `
           UPDATE project_reports
           SET file_paths = ?
           WHERE project_id = ?
             AND user_id = ?
-            AND status = 'CLOSED'
           ORDER BY end_time DESC
           LIMIT 1
-        `;
-
-        db.query(
-          updateSql,
-          [JSON.stringify(filePaths), project_id, userId],
-          (updErr) => {
-            if (updErr) {
-              console.error("File path update failed:", updErr);
-              // Non-fatal, session already closed
-            }
-          }
+          `,
+          [JSON.stringify(filePaths), project_id, userId]
         );
-      }
 
-      res.json({ success: true, message: "Project closed successfully" });
-    });
+        res.json({ success: true, files: filePaths });
+      }
+    );
   }
 );
 
+
 // COMPLETE PROJECT (User)
-app.put("/user/projects/complete/:id", verifyToken, uploadProjectFiles.array("attachments", 5), (req, res) => {
+app.put("/user/projects/complete/:id", verifyToken, uploadToCloudinary("projects").array("attachments", 5), (req, res) => {
   const { id } = req.params;
   const userId = req.user.id;
   const existingFiles = JSON.parse(req.body.existingAttachments || "[]");

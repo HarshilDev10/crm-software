@@ -156,6 +156,12 @@ const Tasks = () => {
   }
 
   const handleDownloadFile = (filePath) => {
+    // If it's a Cloudinary URL (starts with http)
+    if (filePath.startsWith('http')) {
+      window.open(filePath, "_blank");
+      return;
+    }
+
     // filePath format: "tasks/task_15_1738751234567_invoice.pdf"
     const filename = filePath.split("/").pop();
     const downloadUrl = `${api.defaults.baseURL}/tasks/download/${filename}`;

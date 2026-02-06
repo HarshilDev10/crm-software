@@ -224,8 +224,12 @@ const Users = () => {
           <div key={item.id} className="glass-card p-5 rounded-xl border border-slate-100 shadow-sm animate-fadeInUp" style={{ animationDelay: `${index * 0.05}s` }}>
             <div className="flex justify-between items-start mb-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 font-bold text-lg">
-                  {item.name.charAt(0)}
+                <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 font-bold text-lg overflow-hidden border border-slate-200">
+                  {item.image ? (
+                    <img src={item.image.startsWith('http') ? item.image : `${import.meta.env.VITE_BACKEND_URL}${item.image}`} alt={item.name} className="w-full h-full object-cover" />
+                  ) : (
+                    item.name.charAt(0)
+                  )}
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-800">{item.name}</h3>
@@ -270,8 +274,12 @@ const Users = () => {
               <tr key={item.id} className="hover:bg-blue-50/40 transition-colors">
                 <td className="p-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 font-bold border border-slate-200">
-                      {item.name.charAt(0)}
+                    <div className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 font-bold border border-slate-200 overflow-hidden">
+                      {item.image ? (
+                        <img src={item.image.startsWith('http') ? item.image : `${import.meta.env.VITE_BACKEND_URL}${item.image}`} alt={item.name} className="w-full h-full object-cover" />
+                      ) : (
+                        item.name.charAt(0)
+                      )}
                     </div>
                     <span className="font-medium text-slate-800">{item.name}</span>
                   </div>
