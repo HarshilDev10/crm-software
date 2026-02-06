@@ -42,7 +42,7 @@ app.use(
   cors({
     origin: [
       process.env.FRONTEND_URL,
-      "https://crm-software-alpha.vercel.app", // ✅ VERCEL FRONTEND
+      "https://scriptindia-crm.vercel.app/", // ✅ VERCEL FRONTEND
       "http://localhost:5173" // ✅ LOCAL TESTING
     ],
     credentials: true,
