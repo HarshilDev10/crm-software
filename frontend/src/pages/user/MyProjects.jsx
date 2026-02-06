@@ -15,7 +15,9 @@ const MyProjects = () => {
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [sessionFiles, setSessionFiles] = useState([]);
   const [existingFiles, setExistingFiles] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [completeLoading, setCompleteLoading] = useState(false);
+  const [reopenLoading, setReopenLoading] = useState(false);
 
   const openViewModal = (project) => {
     setSelectedProject(project);
@@ -69,41 +71,54 @@ const MyProjects = () => {
       year: "numeric",
     });
   };
-
   const submitProjectAction = async () => {
-    if (loading) return;
-    setLoading(true);
+    if (actionLoading) return;
+
+    if (!description.trim()) {
+      toast.error("Work update is required");
+      return;
+    }
+
+    setActionLoading(true);
+
     try {
       const formData = new FormData();
       formData.append("project_id", selectedProject.project_id);
       formData.append("description", description);
 
-      if (actionType === "CLOSE" && sessionFiles.length > 0) {
-        sessionFiles.forEach(file => {
-          formData.append("attachments", file);
-        });
+      if (actionType === "CLOSE") {
+        sessionFiles.forEach(file =>
+          formData.append("attachments", file)
+        );
       }
 
-      const url = actionType === "START" ? "/user/projects/start" : "/user/projects/close";
+      const url =
+        actionType === "START"
+          ? "/user/projects/start"
+          : "/user/projects/close";
+
       await api.post(url, formData, {
-        headers: {
-          "Content-Type": "multipart/form-data",
-          "X-Project-Name": selectedProject.project_name
-        }
+        headers: { "Content-Type": "multipart/form-data" },
       });
-      toast.success(`Project work ${actionType.toLowerCase()}ed`);
+
+      toast.success(`Project ${actionType === "START" ? "started" : "closed"} successfully`);
       closeActionModal();
+    } catch (err) {
+      console.error(err);
+      toast.error("Action failed");
     } finally {
-      setLoading(false);
+      setActionLoading(false);
     }
   };
 
   const handleOpenCompleteModal = (project) => {
     setSelectedProject(project);
     try {
-      const attachments = typeof project.attachments === 'string'
-        ? JSON.parse(project.attachments || "[]")
-        : (project.attachments || []);
+      const attachments = project.file_paths
+        ? JSON.parse(project.file_paths || "[]")
+        : (typeof project.attachments === 'string'
+          ? JSON.parse(project.attachments || "[]")
+          : (project.attachments || []));
       setExistingFiles(attachments);
     } catch (e) {
       setExistingFiles([]);
@@ -112,53 +127,60 @@ const MyProjects = () => {
   };
 
   const handleComplete = async () => {
-    if (loading) return;
+    if (completeLoading) return;
+
     if (selectedFiles.length === 0 && existingFiles.length === 0) {
-      toast.error("Please upload at least one file to complete the project");
+      toast.error("Upload at least one file");
       return;
     }
 
+    setCompleteLoading(true);
+
     try {
       const formData = new FormData();
-      selectedFiles.forEach(file => {
-        formData.append('attachments', file);
-      });
-      formData.append('existingAttachments', JSON.stringify(existingFiles));
 
-      await api.put(`/user/projects/complete/${selectedProject.project_id}`, formData, {
-        headers: {
-          "Content-Type": "multipart/form-data",
-          "X-Project-Name": selectedProject.project_name
-        }
-      });
+      selectedFiles.forEach(file =>
+        formData.append("attachments", file)
+      );
 
-      toast.success("Project marked as completed!");
+      formData.append(
+        "existingAttachments",
+        JSON.stringify(existingFiles)
+      );
+
+      await api.put(
+        `/user/projects/complete/${selectedProject.project_id}`,
+        formData,
+        { headers: { "Content-Type": "multipart/form-data" } }
+      );
+
+      toast.success("Project completed!");
       setCompleteModal(false);
-      setSelectedFiles([]);
-      setExistingFiles([]);
       fetchProjects();
     } catch (err) {
-      console.log(err);
-      toast.error("Failed to complete project");
+      console.error(err);
+      toast.error("Completion failed");
     } finally {
-      setLoading(false);
+      setCompleteLoading(false);
     }
   };
 
   const handleReopen = async (projectId) => {
-    if (loading) return;
-    setLoading(true);
+    if (reopenLoading) return;
+    setReopenLoading(true);
+
     try {
       await api.put(`/user/projects/reopen/${projectId}`);
-      toast.success("Project reopened!");
+      toast.success("Project reopened");
       fetchProjects();
     } catch (err) {
-      console.log(err);
-      toast.error("Failed to reopen project");
+      console.error(err);
+      toast.error("Reopen failed");
     } finally {
-      setLoading(false);
+      setReopenLoading(false);
     }
   };
+
 
   return (
     <div className="w-full h-full animate-fadeIn px-4 sm:px-6 lg:px-8 py-6 pb-24">
@@ -246,12 +268,12 @@ const MyProjects = () => {
                         <FiCheckSquare /> STATUS: COMPLETED
                       </div>
                       <button
-                        disabled={loading}
+                        disabled={reopenLoading}
                         onClick={() => handleReopen(project.project_id)}
-                        className={`py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-sm group ${loading ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-orange-50 text-orange-600 hover:bg-orange-600 hover:text-white'}`}
+                        className={`py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-sm group ${reopenLoading ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-orange-50 text-orange-600 hover:bg-orange-600 hover:text-white'}`}
                       >
-                        <FiRotateCcw className={`transition-transform duration-500 ${loading ? 'animate-spin' : 'group-hover:rotate-180'}`} />
-                        {loading ? 'REOPENING...' : 'REOPEN PROJECT'}
+                        <FiRotateCcw className={`transition-transform duration-500 ${reopenLoading ? 'animate-spin' : 'group-hover:rotate-180'}`} />
+                        {reopenLoading ? 'REOPENING...' : 'REOPEN PROJECT'}
                       </button>
                     </div>
                   ) : (
@@ -352,19 +374,20 @@ const MyProjects = () => {
               <div className="flex gap-2 w-full sm:w-auto">
                 {selectedProject.status === "COMPLETED" ? (
                   <button
-                    disabled={loading}
+                    disabled={reopenLoading}
                     onClick={() => { handleReopen(selectedProject.project_id); setViewModal(false); }}
-                    className={`px-6 py-3 text-white font-bold rounded-2xl transition-all shadow-lg flex items-center gap-2 ${loading ? 'bg-slate-400 cursor-not-allowed' : 'bg-orange-600 hover:bg-orange-700 shadow-orange-200'}`}
+                    className={`px-6 py-3 text-white font-bold rounded-2xl transition-all shadow-lg flex items-center gap-2 ${reopenLoading ? 'bg-slate-400 cursor-not-allowed' : 'bg-orange-600 hover:bg-orange-700 shadow-orange-200'}`}
                   >
-                    <FiRotateCcw className={loading ? 'animate-spin' : ''} /> {loading ? 'Processing...' : 'Reopen Project'}
+                    <FiRotateCcw className={reopenLoading ? 'animate-spin' : ''} /> {reopenLoading ? 'Processing...' : 'Reopen Project'}
                   </button>
                 ) : (
                   <button
-                    disabled={loading}
+                    disabled={actionLoading}
                     onClick={() => {
                       const p = selectedProject;
                       setViewModal(false);
-                      setTimeout(() => handleOpenCompleteModal(p), 100);
+                      setViewModal(false);
+                      requestAnimationFrame(() => handleOpenCompleteModal(p));
                     }}
                     className="px-6 py-3 bg-blue-600 text-white font-bold rounded-2xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-200 flex items-center gap-2"
                   >
@@ -434,12 +457,12 @@ const MyProjects = () => {
               <div className="mt-8 flex gap-4">
                 <button onClick={closeActionModal} className="flex-1 py-4 font-bold text-slate-500 rounded-2xl hover:bg-slate-50 transition-all">Cancel</button>
                 <button
-                  disabled={loading}
+                  disabled={actionLoading}
                   onClick={submitProjectAction}
-                  className={`flex-[2] py-4 text-white font-black uppercase tracking-widest rounded-2xl shadow-xl transition-all hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-2 ${loading ? 'bg-slate-400 cursor-not-allowed' : (actionType === 'START' ? 'bg-emerald-600 shadow-emerald-200 hover:bg-emerald-700' : 'bg-rose-600 shadow-rose-200 hover:bg-rose-700')}`}
+                  className={`flex-[2] py-4 text-white font-black uppercase tracking-widest rounded-2xl shadow-xl transition-all hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-2 ${actionLoading ? 'bg-slate-400 cursor-not-allowed' : (actionType === 'START' ? 'bg-emerald-600 shadow-emerald-200 hover:bg-emerald-700' : 'bg-rose-600 shadow-rose-200 hover:bg-rose-700')}`}
                 >
-                  {loading && <FiClock className="animate-spin" />}
-                  {loading ? 'Processing...' : `Confirm ${actionType}`}
+                  {actionLoading && <FiClock className="animate-spin" />}
+                  {actionLoading ? 'Processing...' : `Confirm ${actionType}`}
                 </button>
               </div>
             </div>
@@ -511,12 +534,12 @@ const MyProjects = () => {
               <div className="mt-8 flex gap-4">
                 <button onClick={() => setCompleteModal(false)} className="flex-1 py-4 font-bold text-slate-500 rounded-2xl hover:bg-slate-50 transition-all">Cancel</button>
                 <button
-                  disabled={loading}
+                  disabled={completeLoading}
                   onClick={handleComplete}
-                  className={`flex-[2] py-4 text-white font-black uppercase tracking-widest rounded-2xl shadow-xl transition-all hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-2 ${loading ? 'bg-slate-400 cursor-not-allowed' : 'bg-blue-600 shadow-blue-200 hover:bg-blue-700'}`}
+                  className={`flex-[2] py-4 text-white font-black uppercase tracking-widest rounded-2xl shadow-xl transition-all hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-2 ${completeLoading ? 'bg-slate-400 cursor-not-allowed' : 'bg-blue-600 shadow-blue-200 hover:bg-blue-700'}`}
                 >
-                  {loading && <FiClock className="animate-spin" />}
-                  {loading ? 'Finalizing...' : 'Completed Project'}
+                  {completeLoading && <FiClock className="animate-spin" />}
+                  {completeLoading ? 'Finalizing...' : 'Completed Project'}
                 </button>
               </div>
             </div>

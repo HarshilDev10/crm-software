@@ -10,7 +10,9 @@ import {
   FiTrash,
   FiPlus,
   FiCalendar,
-  FiUser
+  FiUser,
+  FiDownload,
+  FiPaperclip
 } from "react-icons/fi";
 import api from "../../utils/RoutingApi";
 
@@ -62,10 +64,11 @@ const Tasks = () => {
   };
 
   const removeExistingAttachment = (index) => {
-    setEditTask(prev => ({
-      ...prev,
-      attachments: JSON.parse(prev.attachments || "[]").filter((_, i) => i !== index)
-    }));
+    setEditTask(prev => {
+      const current = JSON.parse(prev.file_paths || "[]");
+      const updated = current.filter((_, i) => i !== index);
+      return { ...prev, file_paths: JSON.stringify(updated) };
+    });
   };
 
 
@@ -82,16 +85,25 @@ const Tasks = () => {
   const handleOpenAddModal = () => {
     setAddTask({ title: "", description: "", status: "TO_DO", priority: "LOW", due_date: "", assigned_to: "" });
     setEditTask(null);
+    setTaskFiles([]);
     setErrors({});
     setModal(true);
   };
 
   const openEditModal = (task) => {
     // Format date for HTML date input (YYYY-MM-DD)
-    const formattedDate = task.due_date ? new Date(task.due_date).toISOString().split('T')[0] : "";
-    // Ensure attachments is handled as a string or array correctly
-    const attachments = typeof task.attachments === 'string' ? task.attachments : JSON.stringify(task.attachments || []);
-    setEditTask({ ...task, due_date: formattedDate, attachments });
+    let formattedDate = "";
+    if (task.due_date) {
+      const dateObj = new Date(task.due_date);
+      if (!isNaN(dateObj)) {
+        formattedDate = dateObj.toISOString().split('T')[0];
+      }
+    }
+
+    // Ensure file_paths is handled as a string for the state
+    const file_paths = typeof task.file_paths === 'string' ? task.file_paths : JSON.stringify(task.file_paths || []);
+    setEditTask({ ...task, due_date: formattedDate, file_paths });
+    setTaskFiles([]); // Clear any files selected for a previous task
     setEditModal(true);
     setErrors({});
   };
@@ -142,6 +154,13 @@ const Tasks = () => {
       toast.error('Failed to delete task!');
     }
   }
+
+  const handleDownloadFile = (filePath) => {
+    // filePath format: "tasks/task_15_1738751234567_invoice.pdf"
+    const filename = filePath.split("/").pop();
+    const downloadUrl = `${api.defaults.baseURL}/tasks/download/${filename}`;
+    window.open(downloadUrl, "_blank");
+  };
 
   const fetchAllData = () => {
     fetchToDoTasks();
@@ -240,7 +259,7 @@ const Tasks = () => {
       formData.append("priority", editTask.priority);
       formData.append("due_date", editTask.due_date);
       formData.append("assigned_to", editTask.assigned_to);
-      formData.append("existingAttachments", typeof editTask.attachments === 'string' ? editTask.attachments : JSON.stringify(editTask.attachments || []));
+      formData.append("existingAttachments", typeof editTask.file_paths === 'string' ? editTask.file_paths : JSON.stringify(editTask.file_paths || []));
 
       // ✅ Append New Files (if selected)
       taskFiles.forEach((file) => {
@@ -346,6 +365,42 @@ const Tasks = () => {
           {item.assigned_user_name}
         </div>
       )}
+
+      {/* File Attachments */}
+      {(() => {
+        const files = item.file_paths
+          ? JSON.parse(item.file_paths || "[]")
+          : (typeof item.attachments === 'string' ? JSON.parse(item.attachments || "[]") : (item.attachments || []));
+
+        if (files.length === 0) return null;
+
+        return (
+          <div className="mt-3 pt-3 border-t border-slate-50 pl-3">
+            <div className="flex items-center gap-1 text-xs font-bold text-slate-400 uppercase mb-2">
+              <FiPaperclip size={12} />
+              <span>{files.length} File{files.length > 1 ? 's' : ''}</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {files.slice(0, 2).map((file, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => handleDownloadFile(file)}
+                  className="flex items-center gap-1.5 px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-600 text-xs font-medium rounded-lg transition-colors group"
+                  title={file.split('/').pop()}
+                >
+                  <FiDownload size={12} className="group-hover:scale-110 transition-transform" />
+                  <span className="truncate max-w-[100px]">{file.split('/').pop().substring(0, 15)}...</span>
+                </button>
+              ))}
+              {files.length > 2 && (
+                <span className="px-2 py-1 bg-slate-100 text-slate-500 text-xs font-medium rounded-lg">
+                  +{files.length - 2} more
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 
@@ -549,33 +604,43 @@ const Tasks = () => {
                   </div>
                 )}
 
-                {/* ✅ SHOW EXISTING ATTACHMENTS (In Edit Mode) */}
-                {editModal && editTask.attachments && JSON.parse(typeof editTask.attachments === 'string' ? editTask.attachments : JSON.stringify(editTask.attachments)).length > 0 && (
-                  <div className="mt-4 space-y-2">
-                    <p className="text-xs font-bold text-slate-400 uppercase">
-                      Existing Attachments:
-                    </p>
-                    {JSON.parse(typeof editTask.attachments === 'string' ? editTask.attachments : JSON.stringify(editTask.attachments)).map((file, index) => (
-                      <div
-                        key={index}
-                        className="flex justify-between items-center bg-blue-50 px-3 py-2 rounded-lg border border-blue-100"
-                      >
-                        <p className="text-sm text-slate-700 truncate">
-                          {file.split('/').pop().split('-').slice(1).join('-') || file.split('/').pop()}
-                        </p>
+                {/* ✅ SHOW EXISTING FILES (In Edit Mode) */}
+                {(() => {
+                  const files = editModal && (editTask.file_paths || editTask.attachments)
+                    ? (editTask.file_paths
+                      ? JSON.parse(typeof editTask.file_paths === 'string' ? editTask.file_paths : JSON.stringify(editTask.file_paths))
+                      : JSON.parse(typeof editTask.attachments === 'string' ? editTask.attachments : JSON.stringify(editTask.attachments || [])))
+                    : [];
 
-                        <button
-                          type="button"
-                          onClick={() => removeExistingAttachment(index)}
-                          className="text-rose-500 hover:text-rose-700 font-bold"
-                          title="Remove existing file"
+                  if (files.length === 0) return null;
+
+                  return (
+                    <div className="mt-4 space-y-2">
+                      <p className="text-xs font-bold text-slate-400 uppercase">
+                        Existing Files:
+                      </p>
+                      {files.map((file, index) => (
+                        <div
+                          key={index}
+                          className="flex justify-between items-center bg-blue-50 px-3 py-2 rounded-lg border border-blue-100"
                         >
-                          ❌
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                          <p className="text-sm text-slate-700 truncate">
+                            {file.split('/').pop()}
+                          </p>
+
+                          <button
+                            type="button"
+                            onClick={() => removeExistingAttachment(index)}
+                            className="text-rose-500 hover:text-rose-700 font-bold"
+                            title="Remove existing file"
+                          >
+                            ❌
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
 
 

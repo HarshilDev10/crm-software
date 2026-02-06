@@ -110,6 +110,19 @@ app.get("/monthly/stats", (req, res) => {
 //MULTER CONFIG
 const path = require("path");
 const multer = require("multer");
+const archiver = require("archiver");
+
+// File validation function
+const fileFilter = (req, file, cb) => {
+  const allowedTypes = ['.pdf', '.docx', '.xlsx', '.png', '.jpg', '.jpeg'];
+  const ext = path.extname(file.originalname).toLowerCase();
+
+  if (allowedTypes.includes(ext)) {
+    cb(null, true);
+  } else {
+    cb(new Error(`Invalid file type. Only ${allowedTypes.join(', ')} are allowed.`));
+  }
+};
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
@@ -126,51 +139,38 @@ const storage = multer.diskStorage({
 
 const upload = multer({ storage });
 
-/* ✅ TASK FILE STORAGE */
-const taskStorage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, path.join(__dirname, "uploads/tasks"));
-  },
+/* ✅ TASK & PROJECT FILE STORAGE */
+// Ensure directories exist
+const taskDir = "D:/project_uploads/tasks";
+const projectDir = "D:/project_uploads/projects";
 
-  filename: (req, file, cb) => {
-    cb(null, Date.now() + "-" + file.originalname);
-  },
-});
+if (!fs.existsSync(taskDir)) {
+  fs.mkdirSync(taskDir, { recursive: true });
+}
+if (!fs.existsSync(projectDir)) {
+  fs.mkdirSync(projectDir, { recursive: true });
+}
+const reportDir = "D:/project_uploads/reports";
 
-const uploadTaskFiles = multer({ storage: taskStorage });
-
-/* ✅ PROJECT FILE STORAGE (PLATFORM SAFE) */
-let projectDir = "D:/projects_upload";
-if (!fs.existsSync("D:/")) {
-  // Fallback for Render/Linux environments
-  projectDir = path.join(__dirname, "uploads", "projects");
-  console.log("No D drive found. Falling back to local storage:", projectDir);
+if (!fs.existsSync(reportDir)) {
+  fs.mkdirSync(reportDir, { recursive: true });
 }
 
-try {
-  if (!fs.existsSync(projectDir)) {
-    fs.mkdirSync(projectDir, { recursive: true });
-  }
-} catch (dirErr) {
-  console.error("Error creating project directory:", dirErr);
-}
-
-const projectStorage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, projectDir);
-  },
-  filename: (req, file, cb) => {
-    // ✅ Prefix with project name from header for better organization
-    const projectName = req.headers['x-project-name']
-      ? req.headers['x-project-name'].replace(/[^a-z0-9]/gi, '_').toLowerCase()
-      : 'project';
-    cb(null, `${projectName}-${Date.now()}-${file.originalname}`);
-  },
+// Use memory storage - we'll save files manually with proper naming after getting ID
+const uploadTaskFiles = multer({
+  storage: multer.memoryStorage(),
+  fileFilter: fileFilter,
+  limits: { fileSize: 10 * 1024 * 1024 } // 10MB max
 });
 
-const uploadProjectFiles = multer({ storage: projectStorage });
+const uploadProjectFiles = multer({
+  storage: multer.memoryStorage(),
+  fileFilter: fileFilter,
+  limits: { fileSize: 10 * 1024 * 1024 } // 10MB max
+});
 
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+app.use("/project_uploads", express.static("D:/project_uploads"));
 
 //REGISTER USERS
 app.post("/register", upload.single("image"), async (req, res) => {
@@ -1544,13 +1544,73 @@ app.get("/user/tasks", verifyToken, (req, res) => {
 // DOWNLOAD TASK FILE
 app.get("/tasks/download/:filename", verifyToken, (req, res) => {
   const { filename } = req.params;
-  const filePath = path.join(__dirname, "uploads", "tasks", filename);
+  // Check D drive first
+  let filePath = path.join("D:/project_uploads/tasks", filename);
+
+  if (!fs.existsSync(filePath)) {
+    // Fallback to old location
+    filePath = path.join(__dirname, "uploads", "tasks", filename);
+  }
 
   if (fs.existsSync(filePath)) {
     res.download(filePath);
   } else {
     res.status(404).json({ error: "File not found" });
   }
+});
+
+// DOWNLOAD ALL TASK FILES (ZIP)
+app.get("/tasks/download-all/:taskId", verifyToken, (req, res) => {
+  const { taskId } = req.params;
+
+  const sql = "SELECT file_paths, attachments FROM tasks WHERE id = ?";
+  db.query(sql, [taskId], (err, result) => {
+    if (err || result.length === 0) {
+      return res.status(404).json({ error: "Task not found" });
+    }
+
+    // Prioritize file_paths (new), fallback to attachments (old) for transition
+    const filePaths = result[0].file_paths
+      ? JSON.parse(result[0].file_paths || "[]")
+      : result[0].attachments
+        ? JSON.parse(result[0].attachments || "[]")
+        : [];
+
+    if (filePaths.length === 0) {
+      return res.status(404).json({ error: "No files found for this task" });
+    }
+
+    // Create zip
+    const archive = archiver("zip", {
+      zlib: { level: 9 }
+    });
+
+    res.attachment(`task_${taskId}_files.zip`);
+    archive.pipe(res);
+
+    filePaths.forEach(relativePath => {
+      // Handle both formats:
+      // New: "tasks/task_15_1738751234567_invoice.pdf"
+      // Old: "/uploads/tasks/1738751234567-invoice.pdf"
+      const filename = relativePath.split('/').pop();
+
+      // Try new location first (D:/project_uploads/tasks/filename)
+      let fullPath = path.join("D:/project_uploads/tasks", filename);
+
+      // If not found, try old location (./uploads/tasks/filename)
+      if (!fs.existsSync(fullPath)) {
+        fullPath = path.join(__dirname, "uploads", "tasks", filename);
+      }
+
+      if (fs.existsSync(fullPath)) {
+        archive.file(fullPath, { name: filename });
+      } else {
+        console.warn(`File not found: ${filename}`);
+      }
+    });
+
+    archive.finalize();
+  });
 });
 
 
@@ -1560,7 +1620,7 @@ app.post(
   "/tasks/add",
   verifyToken,
   authorize("admin"),
-  uploadTaskFiles.array("attachments", 5), // ✅ max 5 files
+  uploadTaskFiles.array("attachments", 5),
   (req, res) => {
     const userId = req.user.id;
 
@@ -1577,15 +1637,10 @@ app.post(
       return res.status(400).json({ error: "Title and due date required" });
     }
 
-    // ✅ Uploaded files
-    const attachments = req.files
-      ? req.files.map((file) => `/uploads/tasks/${file.filename}`)
-      : [];
-
     const sql = `
       INSERT INTO tasks
-      (title, description, status, priority, due_date, assigned_to, attachments)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      (title, description, status, priority, due_date, assigned_to)
+      VALUES (?, ?, ?, ?, ?, ?)
     `;
 
     db.query(
@@ -1595,9 +1650,8 @@ app.post(
         description,
         status,
         priority,
-        due_date,
-        assigned_to || null,
-        JSON.stringify(attachments), // ✅ store file list
+        due_date || null,
+        (assigned_to === '' || assigned_to === 'null' || !assigned_to) ? null : assigned_to,
       ],
       (err, result) => {
         if (err) {
@@ -1606,6 +1660,26 @@ app.post(
         }
 
         const taskId = result.insertId;
+        const filePaths = [];
+
+        // Save files with proper naming: task_<id>_<timestamp>_<filename>
+        if (req.files && req.files.length > 0) {
+          req.files.forEach((file) => {
+            const timestamp = Date.now();
+            const sanitizedName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+            const filename = `task_${taskId}_${timestamp}_${sanitizedName}`;
+            const filepath = path.join(taskDir, filename);
+
+            fs.writeFileSync(filepath, file.buffer);
+            filePaths.push(`tasks/${filename}`);
+          });
+
+          // Update task with file paths
+          db.query(
+            "UPDATE tasks SET file_paths = ? WHERE id = ?",
+            [JSON.stringify(filePaths), taskId]
+          );
+        }
 
         // ✅ Sync to Calendar
         syncCalendarEvent({
@@ -1623,7 +1697,7 @@ app.post(
           success: true,
           message: "Task added successfully",
           taskId,
-          attachments,
+          file_paths: filePaths,
         });
       }
     );
@@ -1638,10 +1712,7 @@ app.put(
   "/tasks/edit/:id",
   verifyToken,
   authorize("admin"),
-
-  // ✅ Multer Middleware
   uploadTaskFiles.array("attachments", 5),
-
   (req, res) => {
     const { id } = req.params;
 
@@ -1654,84 +1725,101 @@ app.put(
       assigned_to,
     } = req.body;
 
-    // ✅ Uploaded Files
-    const files = req.files;
-    const existingAttachments = JSON.parse(req.body.existingAttachments || "[]");
+    // First get existing file_paths
+    db.query("SELECT file_paths FROM tasks WHERE id = ?", [id], (err, result) => {
+      if (err || result.length === 0) {
+        return res.status(404).json({ error: "Task not found" });
+      }
 
-    // ✅ Merge existing and new files
-    const newFilePaths = files ? files.map((f) => `/uploads/tasks/${f.filename}`) : [];
-    const finalAttachments = [...existingAttachments, ...newFilePaths];
+      // Use existing files passed from frontend (allows deletion)
+      const existingPaths = req.body.existingAttachments
+        ? JSON.parse(req.body.existingAttachments)
+        : JSON.parse(result[0].file_paths || "[]");
 
-    const attachmentsJson = JSON.stringify(finalAttachments);
+      const newFilePaths = [];
 
-    /* ✅ SQL Update */
-    let sql = `
-      UPDATE tasks
-      SET 
-        title = ?,
-        description = ?,
-        status = ?,
-        priority = ?,
-        due_date = ?,
-        assigned_to = ?,
-        updated_at = NOW()
-    `;
+      // Save new files with proper naming: task_<id>_<timestamp>_<filename>
+      if (req.files && req.files.length > 0) {
+        req.files.forEach((file) => {
+          const timestamp = Date.now();
+          const sanitizedName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+          const filename = `task_${id}_${timestamp}_${sanitizedName}`;
+          const filepath = path.join(taskDir, filename);
 
-    const values = [
-      title,
-      description,
-      status,
-      priority,
-      due_date,
-      assigned_to || null,
-    ];
-
-    // ✅ Always update attachments with the final list
-    sql += `, attachments = ?`;
-    values.push(attachmentsJson);
-
-    sql += ` WHERE id = ?`;
-    values.push(id);
-
-    db.query(sql, values, (err, result) => {
-      if (err) {
-        console.error("Error updating task:", err);
-        return res.status(500).json({
-          error: "Failed to update task",
+          fs.writeFileSync(filepath, file.buffer);
+          newFilePaths.push(`tasks/${filename}`);
         });
       }
 
-      if (result.affectedRows === 0) {
-        return res.status(404).json({
-          error: "Task not found",
-        });
-      }
+      const finalPaths = [...existingPaths, ...newFilePaths];
 
-      /* ✅ UPDATE CALENDAR EVENT */
-      const updateCalendarSql = `
-        UPDATE calendar_events
+      /* ✅ SQL Update */
+      const sql = `
+        UPDATE tasks
         SET 
           title = ?,
-          start_datetime = ?,
-          end_datetime = ?,
+          description = ?,
+          status = ?,
           priority = ?,
-          user_id = ?
-        WHERE reference_type = 'tasks'
-          AND reference_id = ?
+          due_date = ?,
+          assigned_to = ?,
+          file_paths = ?,
+          updated_at = NOW()
+        WHERE id = ?
       `;
 
-      db.query(updateCalendarSql, [
-        `Task: ${title}`,
-        due_date,
-        due_date,
+      const values = [
+        title,
+        description,
+        status,
         priority,
-        assigned_to || req.user.id,
-        id,
-      ]);
+        due_date || null,
+        (assigned_to === '' || assigned_to === 'null' || !assigned_to) ? null : assigned_to,
+        JSON.stringify(finalPaths),
+        id
+      ];
 
-      res.json({
-        success: true,
-        message: "Task updated successfully!",
+      db.query(sql, values, (err, result) => {
+        if (err) {
+          console.error("Error updating task:", err);
+          return res.status(500).json({
+            error: "Failed to update task",
+          });
+        }
+
+        if (result.affectedRows === 0) {
+          return res.status(404).json({
+            error: "Task not found",
+          });
+        }
+
+        /* ✅ UPDATE CALENDAR EVENT */
+        const updateCalendarSql = `
+          UPDATE calendar_events
+          SET 
+            title = ?,
+            start_datetime = ?,
+            end_datetime = ?,
+            priority = ?,
+            user_id = ?
+          WHERE reference_type = 'tasks'
+            AND reference_id = ?
+        `;
+
+        db.query(updateCalendarSql, [
+          `Task: ${title}`,
+          due_date,
+          due_date,
+          priority,
+          assigned_to || req.user.id,
+          id,
+        ]);
+
+        res.json({
+          success: true,
+          message: "Task updated successfully!",
+          file_paths: finalPaths
+        });
       });
     });
   }
@@ -2065,7 +2153,7 @@ app.get("/tasks/view/:taskId", verifyToken, (req, res) => {
 });
 
 // UPDATE TASK STATUS
-app.put("/tasks/status/:taskId", verifyToken, (req, res) => {
+app.put("/tasks/status/:taskId", verifyToken, uploadTaskFiles.array("attachments", 5), (req, res) => {
   const { taskId } = req.params;
   const { status } = req.body;
 
@@ -2075,23 +2163,47 @@ app.put("/tasks/status/:taskId", verifyToken, (req, res) => {
     return res.status(400).json({ error: "Invalid status value" });
   }
 
-  const sql = `
-    UPDATE tasks
-    SET status = ?, updated_at = NOW()
-    WHERE id = ?
-  `;
-
-  db.query(sql, [status, taskId], (err, result) => {
-    if (err) {
-      console.log("Error updating task status:", err);
-      return res.status(500).json({ error: "Error updating status!" });
+  // Get existing file paths
+  db.query("SELECT file_paths FROM tasks WHERE id = ?", [taskId], (err, result) => {
+    if (err || result.length === 0) {
+      return res.status(404).json({ error: "Task not found" });
     }
 
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ error: "Task not found!" });
+    // Use existing file paths from frontend if provided (allows deletion)
+    const existingPaths = req.body.existingAttachments
+      ? JSON.parse(req.body.existingAttachments)
+      : JSON.parse(result[0].file_paths || "[]");
+    const newFilePaths = [];
+
+    // Save new files with proper naming
+    if (req.files && req.files.length > 0) {
+      req.files.forEach((file) => {
+        const timestamp = Date.now();
+        const sanitizedName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const filename = `task_${taskId}_${timestamp}_${sanitizedName}`;
+        const filepath = path.join(taskDir, filename);
+
+        fs.writeFileSync(filepath, file.buffer);
+        newFilePaths.push(`tasks/${filename}`);
+      });
     }
 
-    res.json({ success: true, message: "Task status updated" });
+    const finalPaths = [...existingPaths, ...newFilePaths];
+
+    const sql = `
+      UPDATE tasks
+      SET status = ?, file_paths = ?, updated_at = NOW()
+      WHERE id = ?
+    `;
+
+    db.query(sql, [status, JSON.stringify(finalPaths), taskId], (err, result) => {
+      if (err) {
+        console.log("Error updating task status:", err);
+        return res.status(500).json({ error: "Error updating status!" });
+      }
+
+      res.json({ success: true, message: "Task status and files updated", file_paths: finalPaths });
+    });
   });
 });
 
@@ -2119,6 +2231,8 @@ app.get(
 
         pr.start_description,
         pr.close_description,
+        pr.file_paths,
+        pr.attachments,
 
         CASE
           WHEN pr.end_time IS NULL THEN 'WORKING'
@@ -2339,6 +2453,7 @@ app.get('/user/projects', verifyToken, (req, res) => {
       p.description,
       p.source,
       p.status,
+      p.file_paths,
       p.attachments,
       u2.name AS assigned_by_name,
       d.name AS assigned_by_designation,
@@ -2348,11 +2463,12 @@ app.get('/user/projects', verifyToken, (req, res) => {
     LEFT JOIN designations d ON u2.designation = d.id
     LEFT JOIN project_reports pr
       ON p.project_id = pr.project_id
+      AND pr.user_id = ?
       AND pr.end_time IS NULL
     WHERE p.assigned_to = ?
   `;
 
-  db.query(sql, [userId], (err, result) => {
+  db.query(sql, [userId, userId], (err, result) => {
     if (err) {
       console.log(err);
       return res.status(500).json({ error: 'Error fetching projects!' });
@@ -2362,7 +2478,7 @@ app.get('/user/projects', verifyToken, (req, res) => {
 });
 
 // Add New Project + Calendar Sync
-app.post("/admin/projects/add", verifyToken, authorize("admin"), (req, res) => {
+app.post("/admin/projects/add", verifyToken, authorize("admin"), uploadProjectFiles.array("attachments", 5), (req, res) => {
 
   const {
     project_name,
@@ -2399,6 +2515,26 @@ app.post("/admin/projects/add", verifyToken, authorize("admin"), (req, res) => {
     if (err) return res.status(500).json({ error: err.message });
 
     const projectId = result.insertId;
+    const filePaths = [];
+
+    // Save files with proper naming: project_<id>_<timestamp>_<filename>
+    if (req.files && req.files.length > 0) {
+      req.files.forEach((file) => {
+        const timestamp = Date.now();
+        const sanitizedName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const filename = `project_${projectId}_${timestamp}_${sanitizedName}`;
+        const filepath = path.join(projectDir, filename);
+
+        fs.writeFileSync(filepath, file.buffer);
+        filePaths.push(`projects/${filename}`);
+      });
+
+      // Update project with file paths
+      db.query(
+        "UPDATE projects SET file_paths = ? WHERE project_id = ?",
+        [JSON.stringify(filePaths), projectId]
+      );
+    }
 
     // ✅ Calendar Sync
     syncCalendarEvent({
@@ -2415,7 +2551,8 @@ app.post("/admin/projects/add", verifyToken, authorize("admin"), (req, res) => {
     res.status(201).json({
       success: true,
       message: "Project + Calendar Event Created",
-      projectId
+      projectId,
+      file_paths: filePaths
     });
   });
 });
@@ -2445,36 +2582,82 @@ app.put('/admin/projects/assign', verifyToken, authorize('admin'), (req, res) =>
 });
 
 // Update Project
-app.put("/admin/projects/edit/:id", verifyToken, authorize("admin"), (req, res) => {
+app.put("/admin/projects/edit/:id", verifyToken, authorize("admin"), uploadProjectFiles.array("attachments", 5), (req, res) => {
 
   const { id } = req.params;
   const { project_name, due_date } = req.body;
 
-  const sql = `
-    UPDATE projects 
-    SET project_name=?, due_date=?
-    WHERE project_id=?
-  `;
+  // First get existing file_paths
+  db.query("SELECT file_paths FROM projects WHERE project_id = ?", [id], (err, result) => {
+    if (err || result.length === 0) {
+      return res.status(404).json({ error: "Project not found" });
+    }
 
-  db.query(sql, [project_name, due_date, id], (err) => {
+    const existingPaths = JSON.parse(result[0].file_paths || "[]");
+    const newFilePaths = [];
 
-    if (err) return res.status(500).json({ error: err.message });
+    // Save new files with proper naming: project_<id>_<timestamp>_<filename>
+    if (req.files && req.files.length > 0) {
+      req.files.forEach((file) => {
+        const timestamp = Date.now();
+        const sanitizedName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const filename = `project_${id}_${timestamp}_${sanitizedName}`;
+        const filepath = path.join(projectDir, filename);
 
-    // ✅ Update Calendar Event
-    db.query(`
-      UPDATE calendar_events
-      SET title=?, start_datetime=?, end_datetime=?
-      WHERE reference_type='projects'
-        AND reference_id=?
-    `, [
-      `Project Due: ${project_name}`,
-      due_date,
-      due_date,
-      id
-    ]);
+        fs.writeFileSync(filepath, file.buffer);
+        newFilePaths.push(`projects/${filename}`);
+      });
+    }
 
-    res.json({ success: true });
+    const finalPaths = [...existingPaths, ...newFilePaths];
+
+    const sql = `
+      UPDATE projects 
+      SET project_name=?, due_date=?, file_paths=?
+      WHERE project_id=?
+    `;
+
+    db.query(sql, [project_name, due_date, JSON.stringify(finalPaths), id], (err) => {
+
+      if (err) return res.status(500).json({ error: err.message });
+
+      // ✅ Update Calendar Event
+      db.query(`
+        UPDATE calendar_events
+        SET title=?, start_datetime=?, end_datetime=?
+        WHERE reference_type='projects'
+          AND reference_id=?
+      `, [
+        `Project Due: ${project_name}`,
+        due_date,
+        due_date,
+        id
+      ]);
+
+      res.json({
+        success: true,
+        file_paths: finalPaths
+      });
+    });
   });
+});
+
+// DOWNLOAD PROJECT FILE
+app.get("/admin/projects/download/:filename", verifyToken, authorize("admin"), (req, res) => {
+  const { filename } = req.params;
+  // Check new location first
+  let filePath = path.join("D:/project_uploads/projects", filename);
+
+  if (!fs.existsSync(filePath)) {
+    // Fallback to old location if exists
+    filePath = path.join(__dirname, "uploads", "projects", filename);
+  }
+
+  if (fs.existsSync(filePath)) {
+    res.download(filePath);
+  } else {
+    res.status(404).json({ error: "File not found" });
+  }
 });
 
 //DELETE PROJECT
@@ -2500,92 +2683,145 @@ app.delete("/admin/projects/:id", verifyToken, authorize("admin"), (req, res) =>
 // PROJECT REPORTS
 //------------------
 // START PROJECT
+// START PROJECT
 app.post('/user/projects/start', verifyToken, upload.none(), (req, res) => {
   const userId = req.user.id;
   const { project_id, description } = req.body;
 
+  if (!project_id) {
+    return res.status(400).json({ error: "Project ID is required" });
+  }
+
+  // 1. Check if user already has an active session
   db.query(
-    "CALL sp_start_project(?,?,?)",
-    [project_id, userId, description],
-    (err) => {
-      if (err) {
-        return res.status(400).json({ error: err.message });
+    "SELECT report_id FROM project_reports WHERE user_id = ? AND status = 'STARTED' AND end_time IS NULL",
+    [userId],
+    (checkErr, activeSessions) => {
+      if (checkErr) return res.status(500).json({ error: "Database error" });
+
+      if (activeSessions.length > 0) {
+        return res.status(400).json({ error: "You already have a project session running. Please stop it first." });
       }
-      res.json({ success: true });
+
+      // 2. Start new session
+      const sql = `
+        INSERT INTO project_reports 
+        (project_id, user_id, start_time, start_description, status) 
+        VALUES (?, ?, NOW(), ?, 'STARTED')
+      `;
+
+      db.query(sql, [project_id, userId, description || null], (err) => {
+        if (err) {
+          console.error("Start project error:", err);
+          return res.status(500).json({ error: "Failed to start project" });
+        }
+        res.json({ success: true });
+      });
     }
   );
 });
 
 
 
+
 //CLOSE PROJECT
-app.post('/user/projects/close', verifyToken, uploadProjectFiles.array("attachments", 5), (req, res) => {
-  const { project_id, description } = req.body;
-  const attachments = req.files ? req.files.map(f => f.filename) : [];
+app.post(
+  "/user/projects/close",
+  verifyToken,
+  uploadProjectFiles.array("attachments", 5),
+  (req, res) => {
+    const { project_id, description } = req.body;
+    const userId = req.user.id;
 
-  console.log("--- PROJECT CLOSE REQUEST ---");
-  console.log("Project ID:", project_id);
-  console.log("Description:", description);
-  console.log("Attachments count:", attachments.length);
+    if (!project_id) {
+      return res.status(400).json({ error: "project_id is required" });
+    }
 
-  if (!project_id) {
-    console.error("Project close failed: project_id is missing");
-    return res.status(400).json({
-      error: "project_id is required"
-    });
-  }
+    // 1. Update the active session to CLOSED
+    const sql = `
+      UPDATE project_reports 
+      SET end_time = NOW(), 
+          close_description = ?, 
+          status = 'CLOSED' 
+      WHERE project_id = ? 
+        AND user_id = ? 
+        AND status = 'STARTED' 
+        AND end_time IS NULL
+    `;
 
-  const sql = `CALL sp_close_project(?, ?)`;
-
-  db.query(sql, [project_id, description || null], (err) => {
-    if (err) {
-      console.error("Database Error (sp_close_project):", err);
-
-      // Stored procedure custom errors
-      if (err.sqlState === "45000") {
-        return res.status(400).json({
-          error: err.message
-        });
+    db.query(sql, [description || null, project_id, userId], (err, result) => {
+      if (err) {
+        console.error("Close project error:", err);
+        return res.status(500).json({ error: "Failed to close project" });
       }
 
-      return res.status(500).json({
-        error: "Failed to close project"
-      });
-    }
+      if (result.affectedRows === 0) {
+        return res.status(400).json({ error: "No active session found for this project." });
+      }
 
-    // ✅ If attachments provided, update the closed report
-    if (attachments.length > 0) {
-      const updateSql = `
-        UPDATE project_reports 
-        SET attachments = ? 
-        WHERE project_id = ? 
-        AND user_id = ? 
-        AND end_time IS NOT NULL 
-        ORDER BY end_time DESC 
-        LIMIT 1
-      `;
-      db.query(updateSql, [JSON.stringify(attachments), project_id, req.user.id], (updErr) => {
-        if (updErr) console.error("Error updating session attachments:", updErr);
-      });
-    }
+      const filePaths = [];
+      if (req.files && req.files.length > 0) {
+        req.files.forEach((file) => {
+          const timestamp = Date.now();
+          const sanitizedName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+          const filename = `report_${project_id}_${timestamp}_${sanitizedName}`;
+          const filepath = path.join(reportDir, filename);
 
-    res.json({
-      success: true,
-      message: "Project closed successfully"
+          fs.writeFileSync(filepath, file.buffer);
+          filePaths.push(`reports/${filename}`);
+        });
+
+        // ✅ Update file_paths for the session we just closed
+        const updateSql = `
+          UPDATE project_reports
+          SET file_paths = ?
+          WHERE project_id = ?
+            AND user_id = ?
+            AND status = 'CLOSED'
+          ORDER BY end_time DESC
+          LIMIT 1
+        `;
+
+        db.query(
+          updateSql,
+          [JSON.stringify(filePaths), project_id, userId],
+          (updErr) => {
+            if (updErr) {
+              console.error("File path update failed:", updErr);
+              // Non-fatal, session already closed
+            }
+          }
+        );
+      }
+
+      res.json({ success: true, message: "Project closed successfully" });
     });
-  });
-});
+  }
+);
 
 // COMPLETE PROJECT (User)
 app.put("/user/projects/complete/:id", verifyToken, uploadProjectFiles.array("attachments", 5), (req, res) => {
   const { id } = req.params;
-  const newFiles = req.files ? req.files.map(f => f.filename) : [];
+  const userId = req.user.id;
   const existingFiles = JSON.parse(req.body.existingAttachments || "[]");
+  const newFilePaths = [];
 
-  const finalFiles = [...existingFiles, ...newFiles];
+  if (req.files && req.files.length > 0) {
+    req.files.forEach((file) => {
+      const timestamp = Date.now();
+      const sanitizedName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const filename = `project_${id}_${timestamp}_${sanitizedName}`;
+      const filepath = path.join(projectDir, filename);
 
-  const sql = "UPDATE projects SET status = 'COMPLETED', attachments = ? WHERE project_id = ? AND assigned_to = ?";
-  db.query(sql, [JSON.stringify(finalFiles), id, req.user.id], (err, result) => {
+      fs.writeFileSync(filepath, file.buffer);
+      newFilePaths.push(`projects/${filename}`);
+    });
+  }
+
+  const finalFiles = [...existingFiles, ...newFilePaths];
+
+  const sql = "UPDATE projects SET status = 'COMPLETED', file_paths = ? WHERE project_id = ? AND assigned_to = ?";
+  db.query(sql, [JSON.stringify(finalFiles), id, userId], (err, result) => {
     if (err) {
       console.error("Complete project error:", err);
       return res.status(500).json({ error: "Failed to complete project" });
@@ -2607,28 +2843,16 @@ app.put("/user/projects/reopen/:id", verifyToken, (req, res) => {
   });
 });
 
-// DOWNLOAD PROJECT FILES (Admin)
-app.get("/admin/projects/download/:id", verifyToken, authorize("admin"), (req, res) => {
-  const { id } = req.params;
-  db.query("SELECT attachments FROM projects WHERE project_id = ?", [id], (err, result) => {
-    if (err || result.length === 0) {
-      return res.status(404).json({ error: "Project not found" });
-    }
-    const attachments = JSON.parse(result[0].attachments || "[]");
-    if (attachments.length === 0) {
-      return res.status(404).json({ error: "No files found for this project" });
-    }
+// DOWNLOAD REPORT FILE
+app.get("/admin/reports/download/:filename", verifyToken, authorize("admin"), (req, res) => {
+  const { filename } = req.params;
+  const filePath = path.join("D:/project_uploads/reports", filename);
 
-    // Serve the first file for now, or we could zip them
-    const fileName = attachments[0];
-    const filePath = path.join("D:/CRM_Project_Files", fileName);
-
-    if (!fs.existsSync(filePath)) {
-      return res.status(404).json({ error: "File not found on server" });
-    }
-
+  if (fs.existsSync(filePath)) {
     res.download(filePath);
-  });
+  } else {
+    res.status(404).json({ error: "File not found" });
+  }
 });
 
 

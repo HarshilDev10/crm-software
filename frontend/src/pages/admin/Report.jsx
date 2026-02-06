@@ -120,32 +120,16 @@ const Reports = () => {
     }
   };
 
-  const handleDownload = async (report) => {
-    try {
-      const response = await api.get(`/admin/projects/download/${report.project_id}`, {
-        responseType: 'blob'
-      });
+  const handleDownloadProjectFile = (filePath) => {
+    const filename = filePath.split("/").pop();
+    const downloadUrl = `${api.defaults.baseURL}/admin/projects/download/${filename}`;
+    window.open(downloadUrl, "_blank");
+  };
 
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement('a');
-      link.href = url;
-
-      const contentDisposition = response.headers['content-disposition'];
-      let fileName = `project_${report.project_id}_files`;
-      if (contentDisposition) {
-        const fileNameMatch = contentDisposition.match(/filename="(.+)"/);
-        if (fileNameMatch) fileName = fileNameMatch[1];
-      }
-
-      link.setAttribute('download', fileName);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
-    } catch (err) {
-      console.error("Download error:", err);
-      toast.error(err.response?.data?.error || "Files not found or project not completed");
-    }
+  const handleDownloadSessionFile = (filePath) => {
+    const filename = filePath.split("/").pop();
+    const downloadUrl = `${api.defaults.baseURL}/admin/reports/download/${filename}`;
+    window.open(downloadUrl, "_blank");
   };
 
   return (
@@ -260,14 +244,12 @@ const Reports = () => {
                   <FiMessageSquare /> Request
                 </button>
               )}
-              {item.project_status === "COMPLETED" && (
-                <button
-                  onClick={() => handleDownload(item)}
-                  className="flex-1 py-2 rounded-lg bg-blue-50 text-blue-600 font-medium hover:bg-blue-600 hover:text-white transition-colors flex items-center justify-center gap-2"
-                >
-                  <FiDownload /> Files
-                </button>
-              )}
+              <button
+                onClick={() => openViewModal(item)}
+                className="flex-1 py-2 rounded-lg bg-blue-50 text-blue-600 font-medium hover:bg-blue-600 hover:text-white transition-colors flex items-center justify-center gap-2"
+              >
+                <FiDownload /> View Files
+              </button>
             </div>
           </div>
         ))}
@@ -339,11 +321,11 @@ const Reports = () => {
                         <FiMessageSquare size={18} />
                       </button>
                     )}
-                    {item.project_status === "COMPLETED" && (
+                    {item.report_status === "CLOSED" && (
                       <button
-                        onClick={() => handleDownload(item)}
+                        onClick={() => openViewModal(item)}
                         className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                        title="Download Project Files"
+                        title="Download Session Files"
                       >
                         <FiDownload size={18} />
                       </button>
@@ -411,6 +393,41 @@ const Reports = () => {
                   {viewReport.report_status}
                 </span>
               </div>
+
+              {(() => {
+                const filePaths = viewReport.file_paths
+                  ? JSON.parse(viewReport.file_paths || "[]")
+                  : (typeof viewReport.attachments === 'string'
+                    ? JSON.parse(viewReport.attachments || "[]")
+                    : (viewReport.attachments || []));
+
+                if (filePaths.length === 0) return null;
+
+                return (
+                  <div className="space-y-3 pt-4 border-t border-slate-100">
+                    <label className="text-xs font-bold text-slate-400 uppercase">Session Attachments</label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {filePaths.map((path, idx) => (
+                        <button
+                          key={idx}
+                          onClick={() => handleDownloadSessionFile(path)}
+                          className="flex items-center justify-between p-3 bg-white border border-slate-200 rounded-xl hover:border-blue-400 hover:shadow-md transition-all group"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                              <FiDownload />
+                            </div>
+                            <div className="text-left">
+                              <p className="text-xs font-bold text-slate-700 truncate max-w-[120px]">{path.split('/').pop()}</p>
+                              <p className="text-[10px] text-slate-400">Download Session File</p>
+                            </div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="flex justify-end p-6 bg-slate-50 border-t border-slate-100">

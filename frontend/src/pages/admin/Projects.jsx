@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import api from '../../utils/RoutingApi';
-import { FiEdit, FiEye, FiSearch, FiBriefcase, FiCalendar, FiUser, FiX, FiCheckCircle, FiDelete, FiTrash, FiDownload } from 'react-icons/fi';
+import { FiEdit, FiEye, FiSearch, FiBriefcase, FiCalendar, FiUser, FiX, FiCheckCircle, FiDelete, FiTrash, FiDownload, FiPaperclip } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 
 const Projects = () => {
@@ -30,8 +30,10 @@ const Projects = () => {
     phone: "",
     description: "",
     source: "",
-    assigned_to: null
+    assigned_to: null,
   });
+
+  const [selectedFiles, setSelectedFiles] = useState([]);
 
   const [addErrors, setAddErrors] = useState({});
   const [editErrors, setEditErrors] = useState({});
@@ -46,6 +48,13 @@ const Projects = () => {
   const fetchProjects = async () => {
     try { const response = await api.get('/admin/projects'); setProjects(response.data); } catch (err) { console.log(err); }
   }
+
+  const handleDownloadFile = (filePath) => {
+    // filePath format: "projects/project_3_1738751234567_proposal.pdf"
+    const filename = filePath.split("/").pop();
+    const downloadUrl = `${api.defaults.baseURL}/admin/projects/download/${filename}`;
+    window.open(downloadUrl, "_blank");
+  };
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
@@ -105,12 +114,24 @@ const Projects = () => {
 
     try {
       // Prepend +91 to phone number before sending to backend
-      const dataToSubmit = {
-        ...addForm,
-        phone: `+91${addForm.phone.replace(/\s/g, '')}`
-      };
+      const formData = new FormData();
+      formData.append("project_name", addForm.project_name);
+      formData.append("company_name", addForm.company_name);
+      formData.append("due_date", addForm.due_date);
+      formData.append("email", addForm.email);
+      formData.append("phone", `+91${addForm.phone.replace(/\s/g, '')}`);
+      formData.append("description", addForm.description);
+      formData.append("source", addForm.source || "");
+      if (addForm.assigned_to) formData.append("assigned_to", addForm.assigned_to);
 
-      await api.post("/admin/projects/add", dataToSubmit);
+      // Append files
+      selectedFiles.forEach((file) => {
+        formData.append("attachments", file);
+      });
+
+      await api.post("/admin/projects/add", formData, {
+        headers: { "Content-Type": "multipart/form-data" }
+      });
 
       toast.success("Project Added Successfully!");
 
@@ -126,6 +147,7 @@ const Projects = () => {
         phone: "",
         description: ""
       });
+      setSelectedFiles([]); // Reset files
 
       fetchProjects();
     } catch (err) {
@@ -181,22 +203,32 @@ const Projects = () => {
 
     try {
       const formattedDate = editForm.due_date.split('T')[0];
+      const formData = new FormData();
+      formData.append("project_name", editForm.project_name);
+      formData.append("company_name", editForm.company_name);
+      formData.append("due_date", formattedDate);
+      formData.append("email", editForm.email);
+      formData.append("phone", `+91${editForm.phone.replace(/\s/g, '')}`);
+      formData.append("description", editForm.description);
+      formData.append("source", editForm.source || "");
 
-      // Prepend +91 to phone number before sending to backend
-      const dataToSubmit = {
-        ...editForm,
-        due_date: formattedDate,
-        phone: `+91${editForm.phone.replace(/\s/g, '')}`
-      };
+      // Append new files
+      selectedFiles.forEach((file) => {
+        formData.append("attachments", file);
+      });
 
-      await api.put(`/admin/projects/edit/${selectedProject.project_id}`, dataToSubmit);
+      await api.put(`/admin/projects/edit/${selectedProject.project_id}`, formData, {
+        headers: { "Content-Type": "multipart/form-data" }
+      });
+
       toast.success('Project Updated Successfully!');
       setEditModal(false);
       setEditErrors({});
+      setSelectedFiles([]);
       fetchProjects();
     } catch (err) {
       console.error("Update error:", err);
-      toast.error("Failed to update project!");
+      toast.error(err.response?.data?.error || "Failed to update project!");
     }
   };
 
@@ -217,33 +249,7 @@ const Projects = () => {
     }
   };
 
-  const handleDownload = async (project) => {
-    try {
-      const response = await api.get(`/admin/projects/download/${project.project_id}`, {
-        responseType: 'blob'
-      });
-
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement('a');
-      link.href = url;
-
-      const contentDisposition = response.headers['content-disposition'];
-      let fileName = `project_${project.project_id}_files`;
-      if (contentDisposition) {
-        const fileNameMatch = contentDisposition.match(/filename="(.+)"/);
-        if (fileNameMatch) fileName = fileNameMatch[1];
-      }
-
-      link.setAttribute('download', fileName);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
-    } catch (err) {
-      console.error("Download error:", err);
-      toast.error(err.response?.data?.error || "No files available for download");
-    }
-  };
+  // handleDownload removed - use handleDownloadFile instead
 
   const openEditModal = (project) => {
     setSelectedProject(project);
@@ -388,16 +394,30 @@ const Projects = () => {
                   </td>
                   <td className="p-4 text-slate-500 text-sm font-mono">{formatDate(item.due_date)}</td>
                   <td className="p-4">
-                    {item.status === 'COMPLETED' ? (
-                      <button
-                        onClick={() => handleDownload(item)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg font-bold text-xs hover:bg-blue-600 hover:text-white transition-all shadow-sm"
-                      >
-                        <FiDownload size={14} /> Download
-                      </button>
-                    ) : (
-                      <span className="text-slate-300 text-xs italic">No Files</span>
-                    )}
+                    {(() => {
+                      const filePaths = item.file_paths
+                        ? JSON.parse(item.file_paths || "[]")
+                        : (typeof item.attachments === 'string'
+                          ? JSON.parse(item.attachments || "[]")
+                          : (item.attachments || []));
+
+                      if (filePaths.length === 0) return <span className="text-slate-300 text-xs italic">No Files</span>;
+
+                      return (
+                        <div className="flex flex-wrap gap-1">
+                          {filePaths.map((path, idx) => (
+                            <button
+                              key={idx}
+                              onClick={() => handleDownloadFile(path)}
+                              className="flex items-center gap-1 px-2 py-1 bg-blue-50 text-blue-600 rounded-md font-bold text-[10px] hover:bg-blue-600 hover:text-white transition-all border border-blue-100"
+                              title={path.split('/').pop()}
+                            >
+                              <FiDownload size={10} /> Download
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })()}
                   </td>
                   <td className="p-4 flex justify-center gap-2">
                     <button onClick={() => { setSelectedProject(item); setViewModal(true); }} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors" title="View Details">
@@ -466,6 +486,42 @@ const Projects = () => {
                   {selectedProject.description}
                 </div>
               </div>
+
+              {(() => {
+                const filePaths = selectedProject.file_paths
+                  ? JSON.parse(selectedProject.file_paths || "[]")
+                  : (typeof selectedProject.attachments === 'string'
+                    ? JSON.parse(selectedProject.attachments || "[]")
+                    : (selectedProject.attachments || []));
+
+                if (filePaths.length === 0) return null;
+
+                return (
+                  <div className="col-span-1 md:col-span-2">
+                    <label className="text-xs font-bold text-slate-400 uppercase tracking-wide">Project Attachments</label>
+                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {filePaths.map((path, idx) => (
+                        <button
+                          key={idx}
+                          onClick={() => handleDownloadFile(path)}
+                          className="flex items-center justify-between p-3 bg-white border border-slate-200 rounded-xl hover:border-blue-400 hover:shadow-md transition-all group"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                              <FiDownload />
+                            </div>
+                            <div className="text-left">
+                              <p className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{path.split('/').pop()}</p>
+                              <p className="text-[10px] text-slate-400 uppercase">Click to download</p>
+                            </div>
+                          </div>
+                          <FiDownload className="text-slate-300 group-hover:text-blue-500" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="flex justify-end p-6 bg-slate-50 border-t border-slate-100">
@@ -562,6 +618,34 @@ const Projects = () => {
                   placeholder="Enter project requirements, details, and functionalities"
                 />
                 {addErrors.description && <span className="text-red-500 text-xs mt-1 block">{addErrors.description}</span>}
+              </div>
+
+              <div className="col-span-1 md:col-span-2">
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Attachments</label>
+                <div className="mt-1 p-4 bg-slate-50 border border-slate-200 border-dashed rounded-xl text-center cursor-pointer hover:bg-slate-100 transition-colors relative">
+                  <input
+                    type="file"
+                    multiple
+                    onChange={(e) => setSelectedFiles(Array.from(e.target.files))}
+                    className="absolute inset-0 opacity-0 cursor-pointer"
+                  />
+                  <div className="flex flex-col items-center justify-center gap-2">
+                    <span className="text-blue-500 font-bold text-sm">+ Upload Files</span>
+                    <span className="text-slate-400 text-xs">Drag & drop or click to upload</span>
+                  </div>
+                </div>
+                {selectedFiles.length > 0 && (
+                  <div className="mt-3 space-y-2">
+                    {selectedFiles.map((file, i) => (
+                      <div key={i} className="flex items-center justify-between p-2 bg-blue-50 rounded-lg text-xs text-blue-700 font-bold border border-blue-100">
+                        <span className="truncate max-w-[200px]">{file.name}</span>
+                        <button type="button" onClick={() => setSelectedFiles(selectedFiles.filter((_, idx) => idx !== i))} className="text-red-500 hover:text-red-700">
+                          <FiX />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="col-span-1 md:col-span-2 flex justify-end gap-3 pt-4 border-t border-slate-100">
@@ -662,6 +746,29 @@ const Projects = () => {
                   placeholder="Enter project requirements, details, and functionalities"
                 />
                 {editErrors.description && <span className="text-red-500 text-xs mt-1 block">{editErrors.description}</span>}
+              </div>
+
+              <div className="col-span-1 md:col-span-2">
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Add New Attachments</label>
+                <div className="mt-1 p-4 bg-slate-50 border border-slate-200 border-dashed rounded-xl text-center cursor-pointer hover:bg-slate-100 transition-colors relative">
+                  <input
+                    type="file"
+                    multiple
+                    onChange={(e) => setSelectedFiles(Array.from(e.target.files))}
+                    className="absolute inset-0 opacity-0 cursor-pointer"
+                  />
+                  <div className="flex flex-col items-center justify-center gap-2">
+                    <span className="text-blue-500 font-bold text-sm">+ Upload Files</span>
+                    <span className="text-slate-400 text-xs">These will be added to existing project files</span>
+                  </div>
+                </div>
+                {selectedFiles.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {selectedFiles.map((file, idx) => (
+                      <span key={idx} className="text-[10px] bg-blue-100 text-blue-700 px-2 py-1 rounded-md border border-blue-200">{file.name}</span>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="col-span-1 md:col-span-2 flex justify-end gap-3 pt-4 border-t border-slate-100">
