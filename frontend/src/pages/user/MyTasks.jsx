@@ -100,13 +100,23 @@ const TasksTable = () => {
     }
   };
 
-  const handleDownload = (filePath) => {
-    // filePath format: "tasks/task_15_1738751234567_invoice.pdf"
-    const filename = filePath.split("/").pop();
-    const downloadUrl = `${api.defaults.baseURL}/tasks/download/${filename}`;
+  const handleDownload = (fileData) => {
+    let url = "";
 
-    // Open in new tab which will trigger download thanks to res.download()
-    window.open(downloadUrl, "_blank");
+    if (typeof fileData === 'string') {
+      if (fileData.startsWith('http')) {
+        url = fileData;
+      } else {
+        const filename = fileData.split("/").pop();
+        url = `${api.defaults.baseURL}/tasks/download/${filename}`;
+      }
+    } else if (fileData && fileData.url) {
+      url = fileData.url;
+    }
+
+    if (url) {
+      window.open(url, "_blank");
+    }
   };
 
   const handleDownloadAll = (taskId) => {
@@ -247,9 +257,12 @@ const TasksTable = () => {
                     <div className="text-[10px] font-bold text-slate-700 flex items-center gap-1"><FiClock size={10} />{formatDate(task.due_date)}</div>
                   </div>
                   {(() => {
-                    const files = task.file_paths
-                      ? JSON.parse(task.file_paths || "[]")
-                      : (typeof task.attachments === 'string' ? JSON.parse(task.attachments || "[]") : (task.attachments || []));
+                    let files = [];
+                    try {
+                      files = typeof task.file_paths === 'string' ? JSON.parse(task.file_paths || "[]") : (task.file_paths || []);
+                    } catch (e) {
+                      files = [];
+                    }
 
                     if (files.length === 0) return null;
 
@@ -318,24 +331,30 @@ const TasksTable = () => {
                   </td>
                   <td className="p-4 text-center">
                     {(() => {
-                      const files = task.file_paths
-                        ? JSON.parse(task.file_paths || "[]")
-                        : (typeof task.attachments === 'string' ? JSON.parse(task.attachments || "[]") : (task.attachments || []));
+                      let files = [];
+                      try {
+                        files = typeof task.file_paths === 'string' ? JSON.parse(task.file_paths || "[]") : (task.file_paths || []);
+                      } catch (e) {
+                        files = [];
+                      }
 
                       if (files.length === 0) return <span className="text-slate-300 text-[10px]">-</span>;
 
                       return (
                         <div className="flex justify-center gap-1 flex-wrap">
-                          {files.map((file, idx) => (
-                            <button
-                              key={idx}
-                              onClick={() => handleDownload(file)}
-                              className="p-1.5 text-blue-500 hover:bg-blue-50 rounded-lg transition-colors border border-blue-100 bg-blue-50/30"
-                              title={`Download ${file.split('/').pop()}`}
-                            >
-                              <FiDownload size={14} />
-                            </button>
-                          ))}
+                          {files.map((file, idx) => {
+                            const fileName = typeof file === 'string' ? file.split('/').pop() : 'Attachment';
+                            return (
+                              <button
+                                key={idx}
+                                onClick={() => handleDownload(file)}
+                                className="p-1.5 text-blue-500 hover:bg-blue-50 rounded-lg transition-colors border border-blue-100 bg-blue-50/30"
+                                title={`Download ${fileName}`}
+                              >
+                                <FiDownload size={14} />
+                              </button>
+                            );
+                          })}
                         </div>
                       );
                     })()}
@@ -398,9 +417,12 @@ const TasksTable = () => {
 
                 {/* ✅ Task Attachments - Individual & Download All */}
                 {(() => {
-                  const files = viewTasks.file_paths
-                    ? JSON.parse(viewTasks.file_paths || "[]")
-                    : (typeof viewTasks.attachments === 'string' ? JSON.parse(viewTasks.attachments || "[]") : (viewTasks.attachments || []));
+                  let files = [];
+                  try {
+                    files = typeof viewTasks.file_paths === 'string' ? JSON.parse(viewTasks.file_paths || "[]") : (viewTasks.file_paths || []);
+                  } catch (e) {
+                    files = [];
+                  }
 
                   if (files.length === 0) return null;
 
@@ -417,24 +439,27 @@ const TasksTable = () => {
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {files.map((file, idx) => (
-                          <button
-                            key={idx}
-                            onClick={() => handleDownload(file)}
-                            className="flex items-center justify-between p-3 bg-white border border-slate-200 rounded-xl hover:border-blue-400 hover:shadow-md transition-all group"
-                          >
-                            <div className="flex items-center gap-3">
-                              <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                                <FiDownload />
+                        {files.map((file, idx) => {
+                          const fileName = typeof file === 'string' ? file.split('/').pop() : 'Attachment';
+                          return (
+                            <button
+                              key={idx}
+                              onClick={() => handleDownload(file)}
+                              className="flex items-center justify-between p-3 bg-white border border-slate-200 rounded-xl hover:border-blue-400 hover:shadow-md transition-all group"
+                            >
+                              <div className="flex items-center gap-3">
+                                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                                  <FiDownload />
+                                </div>
+                                <div className="text-left">
+                                  <p className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{fileName}</p>
+                                  <p className="text-[10px] text-slate-400 uppercase">Download File</p>
+                                </div>
                               </div>
-                              <div className="text-left">
-                                <p className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{file.split('/').pop()}</p>
-                                <p className="text-[10px] text-slate-400 uppercase">Download File</p>
-                              </div>
-                            </div>
-                            <FiDownload className="text-slate-300 group-hover:text-blue-500" />
-                          </button>
-                        ))}
+                              <FiDownload className="text-slate-300 group-hover:text-blue-500" />
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   );
@@ -499,32 +524,46 @@ const TasksTable = () => {
                   </div>
                 )}
 
-                {editTask && editTask.attachments && JSON.parse(typeof editTask.attachments === 'string' ? editTask.attachments : JSON.stringify(editTask.attachments)).length > 0 && (
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold text-slate-400 uppercase">Existing Files (Click X to remove)</label>
-                    <div className="space-y-1">
-                      {JSON.parse(typeof editTask.attachments === 'string' ? editTask.attachments : JSON.stringify(editTask.attachments)).map((file, idx) => (
-                        <div key={idx} className="flex items-center justify-between p-2 bg-slate-50 rounded-lg border border-slate-200 group">
-                          <span className="text-[10px] font-bold text-slate-600 truncate max-w-[200px]">
-                            {file.split('/').pop().split('-').slice(1).join('-') || file.split('/').pop()}
-                          </span>
-                          <div className="flex gap-2">
-                            <button onClick={() => handleDownload(file)} className="text-blue-500 hover:text-blue-700 opacity-0 group-hover:opacity-100 transition-opacity"><FiDownload size={14} /></button>
-                            <button
-                              onClick={() => {
-                                const remaining = JSON.parse(typeof editTask.attachments === 'string' ? editTask.attachments : JSON.stringify(editTask.attachments)).filter((_, i) => i !== idx);
-                                setEditTask({ ...editTask, attachments: JSON.stringify(remaining) });
-                              }}
-                              className="text-rose-400 hover:text-rose-600"
-                            >
-                              <FiX size={14} />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
+                {(() => {
+                  let files = [];
+                  try {
+                    files = typeof editTask.attachments === 'string' ? JSON.parse(editTask.attachments || "[]") : (editTask.attachments || []);
+                  } catch (e) {
+                    files = [];
+                  }
+
+                  if (files.length === 0) return null;
+
+                  return (
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-slate-400 uppercase">Existing Files (Click X to remove)</label>
+                      <div className="space-y-1">
+                        {files.map((file, idx) => {
+                          const fileName = typeof file === 'string' ? file.split('/').pop() : 'Attachment';
+                          return (
+                            <div key={idx} className="flex items-center justify-between p-2 bg-slate-50 rounded-lg border border-slate-200 group">
+                              <span className="text-[10px] font-bold text-slate-600 truncate max-w-[200px]">
+                                {fileName}
+                              </span>
+                              <div className="flex gap-2">
+                                <button onClick={() => handleDownload(file)} className="text-blue-500 hover:text-blue-700 opacity-0 group-hover:opacity-100 transition-opacity"><FiDownload size={14} /></button>
+                                <button
+                                  onClick={() => {
+                                    const remaining = files.filter((_, i) => i !== idx);
+                                    setEditTask({ ...editTask, attachments: JSON.stringify(remaining) });
+                                  }}
+                                  className="text-rose-400 hover:text-rose-600"
+                                >
+                                  <FiX size={14} />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
             </div>
             <div className="p-6 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">

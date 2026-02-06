@@ -49,17 +49,23 @@ const Projects = () => {
     try { const response = await api.get('/admin/projects'); setProjects(response.data); } catch (err) { console.log(err); }
   }
 
-  const handleDownloadFile = (filePath) => {
-    // If it's a Cloudinary URL (starts with http)
-    if (filePath.startsWith('http')) {
-      window.open(filePath, "_blank");
-      return;
+  const handleDownloadFile = (fileData) => {
+    let url = "";
+
+    if (typeof fileData === 'string') {
+      if (fileData.startsWith('http')) {
+        url = fileData;
+      } else {
+        const filename = fileData.split("/").pop();
+        url = `${api.defaults.baseURL}/admin/projects/download/${filename}`;
+      }
+    } else if (fileData && fileData.url) {
+      url = fileData.url;
     }
 
-    // filePath format: "projects/project_3_1738751234567_proposal.pdf"
-    const filename = filePath.split("/").pop();
-    const downloadUrl = `${api.defaults.baseURL}/admin/projects/download/${filename}`;
-    window.open(downloadUrl, "_blank");
+    if (url) {
+      window.open(url, "_blank");
+    }
   };
 
   const formatDate = (dateString) => {
@@ -222,6 +228,12 @@ const Projects = () => {
       selectedFiles.forEach((file) => {
         formData.append("attachments", file);
       });
+
+      // Pass existing attachments as JSON
+      const existingFiles = selectedProject.file_paths
+        ? (typeof selectedProject.file_paths === 'string' ? JSON.parse(selectedProject.file_paths) : selectedProject.file_paths)
+        : [];
+      formData.append("existingAttachments", JSON.stringify(existingFiles));
 
       await api.put(`/admin/projects/edit/${selectedProject.project_id}`, formData, {
         headers: { "Content-Type": "multipart/form-data" }
@@ -401,26 +413,30 @@ const Projects = () => {
                   <td className="p-4 text-slate-500 text-sm font-mono">{formatDate(item.due_date)}</td>
                   <td className="p-4">
                     {(() => {
-                      const filePaths = item.file_paths
-                        ? JSON.parse(item.file_paths || "[]")
-                        : (typeof item.attachments === 'string'
-                          ? JSON.parse(item.attachments || "[]")
-                          : (item.attachments || []));
+                      let filePaths = [];
+                      try {
+                        filePaths = typeof item.file_paths === 'string' ? JSON.parse(item.file_paths || "[]") : (item.file_paths || []);
+                      } catch (e) {
+                        filePaths = [];
+                      }
 
                       if (filePaths.length === 0) return <span className="text-slate-300 text-xs italic">No Files</span>;
 
                       return (
                         <div className="flex flex-wrap gap-1">
-                          {filePaths.map((path, idx) => (
-                            <button
-                              key={idx}
-                              onClick={() => handleDownloadFile(path)}
-                              className="flex items-center gap-1 px-2 py-1 bg-blue-50 text-blue-600 rounded-md font-bold text-[10px] hover:bg-blue-600 hover:text-white transition-all border border-blue-100"
-                              title={path.split('/').pop()}
-                            >
-                              <FiDownload size={10} /> Download
-                            </button>
-                          ))}
+                          {filePaths.map((file, idx) => {
+                            const fileName = typeof file === 'string' ? file.split('/').pop() : 'Attachment';
+                            return (
+                              <button
+                                key={idx}
+                                onClick={() => handleDownloadFile(file)}
+                                className="flex items-center gap-1 px-2 py-1 bg-blue-50 text-blue-600 rounded-md font-bold text-[10px] hover:bg-blue-600 hover:text-white transition-all border border-blue-100"
+                                title={fileName}
+                              >
+                                <FiDownload size={10} /> {fileName.length > 10 ? fileName.substring(0, 10) + '...' : fileName}
+                              </button>
+                            );
+                          })}
                         </div>
                       );
                     })()}
@@ -494,11 +510,12 @@ const Projects = () => {
               </div>
 
               {(() => {
-                const filePaths = selectedProject.file_paths
-                  ? JSON.parse(selectedProject.file_paths || "[]")
-                  : (typeof selectedProject.attachments === 'string'
-                    ? JSON.parse(selectedProject.attachments || "[]")
-                    : (selectedProject.attachments || []));
+                let filePaths = [];
+                try {
+                  filePaths = typeof selectedProject.file_paths === 'string' ? JSON.parse(selectedProject.file_paths || "[]") : (selectedProject.file_paths || []);
+                } catch (e) {
+                  filePaths = [];
+                }
 
                 if (filePaths.length === 0) return null;
 
@@ -506,24 +523,38 @@ const Projects = () => {
                   <div className="col-span-1 md:col-span-2">
                     <label className="text-xs font-bold text-slate-400 uppercase tracking-wide">Project Attachments</label>
                     <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {filePaths.map((path, idx) => (
-                        <button
-                          key={idx}
-                          onClick={() => handleDownloadFile(path)}
-                          className="flex items-center justify-between p-3 bg-white border border-slate-200 rounded-xl hover:border-blue-400 hover:shadow-md transition-all group"
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                              <FiDownload />
-                            </div>
-                            <div className="text-left">
-                              <p className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{path.split('/').pop()}</p>
-                              <p className="text-[10px] text-slate-400 uppercase">Click to download</p>
-                            </div>
+                      {filePaths.map((file, idx) => {
+                        const fileName = typeof file === 'string' ? file.split('/').pop() : 'Attachment';
+                        return (
+                          <div key={idx} className="flex flex-col gap-2">
+                            <button
+                              onClick={() => handleDownloadFile(file)}
+                              className="flex items-center justify-between p-3 bg-white border border-slate-200 rounded-xl hover:border-blue-400 hover:shadow-md transition-all group w-full"
+                            >
+                              <div className="flex items-center gap-3">
+                                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                                  <FiDownload />
+                                </div>
+                                <div className="text-left">
+                                  <p className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{fileName}</p>
+                                  <p className="text-[10px] text-slate-400 uppercase">Click to download</p>
+                                </div>
+                              </div>
+                              <FiDownload className="text-slate-300 group-hover:text-blue-500" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const newFiles = filePaths.filter((_, i) => i !== idx);
+                                setSelectedProject({ ...selectedProject, file_paths: newFiles });
+                              }}
+                              className="text-[10px] text-rose-500 hover:text-rose-700 flex items-center gap-1 self-end"
+                            >
+                              <FiTrash size={10} /> Remove Attachment
+                            </button>
                           </div>
-                          <FiDownload className="text-slate-300 group-hover:text-blue-500" />
-                        </button>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 );

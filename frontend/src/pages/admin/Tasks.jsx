@@ -155,17 +155,23 @@ const Tasks = () => {
     }
   }
 
-  const handleDownloadFile = (filePath) => {
-    // If it's a Cloudinary URL (starts with http)
-    if (filePath.startsWith('http')) {
-      window.open(filePath, "_blank");
-      return;
+  const handleDownloadFile = (fileData) => {
+    let url = "";
+
+    if (typeof fileData === 'string') {
+      if (fileData.startsWith('http')) {
+        url = fileData;
+      } else {
+        const filename = fileData.split("/").pop();
+        url = `${api.defaults.baseURL}/tasks/download/${filename}`;
+      }
+    } else if (fileData && fileData.url) {
+      url = fileData.url;
     }
 
-    // filePath format: "tasks/task_15_1738751234567_invoice.pdf"
-    const filename = filePath.split("/").pop();
-    const downloadUrl = `${api.defaults.baseURL}/tasks/download/${filename}`;
-    window.open(downloadUrl, "_blank");
+    if (url) {
+      window.open(url, "_blank");
+    }
   };
 
   const fetchAllData = () => {
@@ -374,9 +380,12 @@ const Tasks = () => {
 
       {/* File Attachments */}
       {(() => {
-        const files = item.file_paths
-          ? JSON.parse(item.file_paths || "[]")
-          : (typeof item.attachments === 'string' ? JSON.parse(item.attachments || "[]") : (item.attachments || []));
+        let files = [];
+        try {
+          files = typeof item.file_paths === 'string' ? JSON.parse(item.file_paths || "[]") : (item.file_paths || []);
+        } catch (e) {
+          files = [];
+        }
 
         if (files.length === 0) return null;
 
@@ -387,17 +396,20 @@ const Tasks = () => {
               <span>{files.length} File{files.length > 1 ? 's' : ''}</span>
             </div>
             <div className="flex flex-wrap gap-2">
-              {files.slice(0, 2).map((file, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => handleDownloadFile(file)}
-                  className="flex items-center gap-1.5 px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-600 text-xs font-medium rounded-lg transition-colors group"
-                  title={file.split('/').pop()}
-                >
-                  <FiDownload size={12} className="group-hover:scale-110 transition-transform" />
-                  <span className="truncate max-w-[100px]">{file.split('/').pop().substring(0, 15)}...</span>
-                </button>
-              ))}
+              {files.slice(0, 2).map((file, idx) => {
+                const fileName = typeof file === 'string' ? file.split('/').pop() : 'Attachment';
+                return (
+                  <button
+                    key={idx}
+                    onClick={() => handleDownloadFile(file)}
+                    className="flex items-center gap-1.5 px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-600 text-xs font-medium rounded-lg transition-colors group"
+                    title={fileName}
+                  >
+                    <FiDownload size={12} className="group-hover:scale-110 transition-transform" />
+                    <span className="truncate max-w-[100px]">{fileName.length > 10 ? fileName.substring(0, 10) + '...' : fileName}</span>
+                  </button>
+                );
+              })}
               {files.length > 2 && (
                 <span className="px-2 py-1 bg-slate-100 text-slate-500 text-xs font-medium rounded-lg">
                   +{files.length - 2} more

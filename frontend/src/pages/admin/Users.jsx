@@ -225,11 +225,17 @@ const Users = () => {
             <div className="flex justify-between items-start mb-3">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 font-bold text-lg overflow-hidden border border-slate-200">
-                  {item.image ? (
-                    <img src={item.image.startsWith('http') ? item.image : `${import.meta.env.VITE_BACKEND_URL}${item.image}`} alt={item.name} className="w-full h-full object-cover" />
-                  ) : (
-                    item.name.charAt(0)
-                  )}
+                  {(() => {
+                    if (!item.image) return item.name.charAt(0);
+                    let imageUrl = null;
+                    try {
+                      const parsed = JSON.parse(item.image);
+                      imageUrl = parsed.url;
+                    } catch (e) {
+                      imageUrl = item.image.startsWith('http') ? item.image : `${import.meta.env.VITE_BACKEND_URL}${item.image}`;
+                    }
+                    return <img src={imageUrl} alt={item.name} className="w-full h-full object-cover" />;
+                  })()}
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-800">{item.name}</h3>
@@ -275,11 +281,17 @@ const Users = () => {
                 <td className="p-4">
                   <div className="flex items-center gap-3">
                     <div className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 font-bold border border-slate-200 overflow-hidden">
-                      {item.image ? (
-                        <img src={item.image.startsWith('http') ? item.image : `${import.meta.env.VITE_BACKEND_URL}${item.image}`} alt={item.name} className="w-full h-full object-cover" />
-                      ) : (
-                        item.name.charAt(0)
-                      )}
+                      {(() => {
+                        if (!item.image) return item.name.charAt(0);
+                        let imageUrl = null;
+                        try {
+                          const parsed = JSON.parse(item.image);
+                          imageUrl = parsed.url;
+                        } catch (e) {
+                          imageUrl = item.image.startsWith('http') ? item.image : `${import.meta.env.VITE_BACKEND_URL}${item.image}`;
+                        }
+                        return <img src={imageUrl} alt={item.name} className="w-full h-full object-cover" />;
+                      })()}
                     </div>
                     <span className="font-medium text-slate-800">{item.name}</span>
                   </div>

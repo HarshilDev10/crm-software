@@ -18,7 +18,11 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const cron = require("node-cron");
 const twilio = require("twilio");
-const uploadToCloudinary = require("./cloudinaryUpload");
+const path = require("path");
+const fs = require("fs");
+const archiver = require("archiver");
+const https = require("https");
+const { upload, uploadStream, deleteFromCloudinary } = require("./cloudinaryUpload");
 
 
 
@@ -123,12 +127,9 @@ app.get("/test-cloudinary", async (req, res) => {
 //REGISTER USERS
 app.post(
   "/register",
-  uploadToCloudinary("profiles").single("image"),
+  upload.single("image"),
   async (req, res) => {
     const saltRounds = 10;
-
-    console.log("REQ BODY:", req.body);
-    console.log("REQ FILE:", req.file);
 
     const { name, email, password, department, designation, gender } = req.body;
 
@@ -140,10 +141,14 @@ app.post(
       // ✅ Hash password
       const hashedPassword = await bcrypt.hash(password, saltRounds);
 
-      // ✅ Image path saved in DB
-      const imagePath = req.file ? req.file.path : null;
+      // ✅ Upload to Cloudinary using stream if file exists
+      let imageData = null;
+      if (req.file) {
+        const uploadResult = await uploadStream(req.file.buffer, "profiles");
+        imageData = JSON.stringify(uploadResult); // Store {url, public_id}
+      }
 
-      // ✅ Insert user with image
+      // ✅ Insert user with image metadata
       const sql = `
       INSERT INTO users 
       (name, email, password, role, department, designation, gender, image)
@@ -159,7 +164,7 @@ app.post(
           department,
           designation,
           gender,
-          imagePath,
+          imageData,
         ],
         (err, result) => {
           if (err) {
@@ -171,12 +176,12 @@ app.post(
             success: true,
             message: "Registered Successfully!",
             userId: result.insertId,
-            image: imagePath,
+            image: imageData,
           });
         }
       );
     } catch (err) {
-      console.log(err);
+      console.log("Registration Error:", err);
       return res.status(500).json({ error: "Internal Server Error!" });
     }
   });
@@ -455,30 +460,54 @@ app.get('/users/:id', (req, res) => {
 app.put("/users/:id",
   verifyToken,
   authorize("admin"),
-  uploadToCloudinary("profiles").single("image"),
-  (req, res) => {
-
+  upload.single("image"),
+  async (req, res) => {
+    const { id } = req.params;
     const { name, department, designation, gender } = req.body;
 
-    const imagePath = req.file ? req.file.path : null;
+    try {
+      // 1. Get existing user image to potentially delete it
+      db.query("SELECT image FROM users WHERE id = ?", [id], async (err, result) => {
+        if (err || result.length === 0) {
+          return res.status(404).json({ error: "User not found" });
+        }
 
-    let sql =
-      "UPDATE users SET name=?, department=?, designation=?, gender=?";
+        const oldImageDataStr = result[0].image;
+        let imageData = oldImageDataStr;
 
-    let params = [name, department, designation, gender];
+        // 2. Upload new image if provided
+        if (req.file) {
+          // Upload new
+          const uploadResult = await uploadStream(req.file.buffer, "profiles");
+          imageData = JSON.stringify(uploadResult);
 
-    if (imagePath) {
-      sql += ", image=?";
-      params.push(imagePath);
+          // Delete old if it was a Cloudinary image
+          if (oldImageDataStr) {
+            try {
+              const oldData = JSON.parse(oldImageDataStr);
+              if (oldData.public_id) {
+                await deleteFromCloudinary(oldData.public_id);
+              }
+            } catch (e) {
+              console.log("Old image was not JSON or had no public_id, skipping deletion.");
+            }
+          }
+        }
+
+        // 3. Update database
+        const sql = "UPDATE users SET name=?, department=?, designation=?, gender=?, image=? WHERE id=?";
+        db.query(sql, [name, department, designation, gender, imageData, id], (err) => {
+          if (err) {
+            console.error("User Update Error:", err);
+            return res.status(500).json({ error: "Update failed" });
+          }
+          res.json({ success: true, image: imageData });
+        });
+      });
+    } catch (err) {
+      console.error("User Update Exception:", err);
+      res.status(500).json({ error: "Internal Server Error" });
     }
-
-    sql += " WHERE id=?";
-    params.push(req.params.id);
-
-    db.query(sql, params, (err) => {
-      if (err) return res.status(500).json({ error: "Update failed" });
-      res.json({ success: true });
-    });
   }
 );
 
@@ -1519,7 +1548,7 @@ app.get("/tasks/download-all/:taskId", (req, res) => {
   const { taskId } = req.params;
 
   const sql = "SELECT file_paths, attachments FROM tasks WHERE id = ?";
-  db.query(sql, [taskId], (err, result) => {
+  db.query(sql, [taskId], async (err, result) => {
     if (err || result.length === 0) {
       return res.status(404).json({ error: "Task not found" });
     }
@@ -1543,26 +1572,51 @@ app.get("/tasks/download-all/:taskId", (req, res) => {
     res.attachment(`task_${taskId}_files.zip`);
     archive.pipe(res);
 
-    filePaths.forEach(relativePath => {
-      // Handle both formats:
-      // New: "tasks/task_15_1738751234567_invoice.pdf"
-      // Old: "/uploads/tasks/1738751234567-invoice.pdf"
-      const filename = relativePath.split('/').pop();
+    // Helper to download from URL as a stream
+    const downloadFromUrl = (url) => {
+      return new Promise((resolve, reject) => {
+        https.get(url, (response) => {
+          if (response.statusCode === 200) {
+            resolve(response);
+          } else {
+            reject(new Error(`Failed to download: ${response.statusCode}`));
+          }
+        }).on('error', reject);
+      });
+    };
 
-      // Try new location first (D:/project_uploads/tasks/filename)
-      let fullPath = path.join("D:/project_uploads/tasks", filename);
+    for (const fileData of filePaths) {
+      try {
+        if (typeof fileData === 'object' && fileData.url) {
+          // Cloudinary object
+          const stream = await downloadFromUrl(fileData.url);
+          const filename = fileData.url.split('/').pop();
+          archive.append(stream, { name: filename });
+        } else if (typeof fileData === 'string') {
+          if (fileData.startsWith('http')) {
+            // Cloudinary direct URL
+            const stream = await downloadFromUrl(fileData);
+            const filename = fileData.split('/').pop();
+            archive.append(stream, { name: filename });
+          } else {
+            // Local file
+            const filename = fileData.split('/').pop();
+            let fullPath = path.join("D:/project_uploads/tasks", filename);
+            if (!fs.existsSync(fullPath)) {
+              fullPath = path.join(__dirname, "uploads", "tasks", filename);
+            }
 
-      // If not found, try old location (./uploads/tasks/filename)
-      if (!fs.existsSync(fullPath)) {
-        fullPath = path.join(__dirname, "uploads", "tasks", filename);
+            if (fs.existsSync(fullPath)) {
+              archive.file(fullPath, { name: filename });
+            } else {
+              console.warn(`File not found: ${filename}`);
+            }
+          }
+        }
+      } catch (err) {
+        console.error(`Error adding file to zip:`, err);
       }
-
-      if (fs.existsSync(fullPath)) {
-        archive.file(fullPath, { name: filename });
-      } else {
-        console.warn(`File not found: ${filename}`);
-      }
-    });
+    }
 
     archive.finalize();
   });
@@ -1575,8 +1629,8 @@ app.post(
   "/tasks/add",
   verifyToken,
   authorize("admin"),
-  uploadToCloudinary("tasks").array("attachments", 5),
-  (req, res) => {
+  upload.array("attachments", 5),
+  async (req, res) => {
     const userId = req.user.id;
 
     const {
@@ -1592,64 +1646,63 @@ app.post(
       return res.status(400).json({ error: "Title and due date required" });
     }
 
-    const sql = `
-      INSERT INTO tasks
-      (title, description, status, priority, due_date, assigned_to)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `;
+    try {
+      const uploadResults = [];
+      if (req.files && req.files.length > 0) {
+        const uploadPromises = req.files.map(file => uploadStream(file.buffer, "tasks"));
+        const uploadedFiles = await Promise.all(uploadPromises);
+        uploadResults.push(...uploadedFiles);
+      }
 
-    db.query(
-      sql,
-      [
-        title,
-        description,
-        status,
-        priority,
-        due_date || null,
-        (assigned_to === '' || assigned_to === 'null' || !assigned_to) ? null : assigned_to,
-      ],
-      (err, result) => {
-        if (err) {
-          console.log("Task Insert Error:", err);
-          return res.status(500).json({ error: "Failed to create task" });
-        }
+      const sql = `
+        INSERT INTO tasks
+        (title, description, status, priority, due_date, assigned_to, file_paths)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `;
 
-        const taskId = result.insertId;
-        const filePaths = [];
+      db.query(
+        sql,
+        [
+          title,
+          description,
+          status,
+          priority,
+          due_date || null,
+          (assigned_to === '' || assigned_to === 'null' || !assigned_to) ? null : assigned_to,
+          JSON.stringify(uploadResults)
+        ],
+        (err, result) => {
+          if (err) {
+            console.log("Task Insert Error:", err);
+            return res.status(500).json({ error: "Failed to create task" });
+          }
 
-        // Save files with proper naming: task_<id>_<timestamp>_<filename>
-        if (req.files && req.files.length > 0) {
-          req.files.forEach((file) => {
-            filePaths.push(file.path);
+          const taskId = result.insertId;
+
+          // ✅ Sync to Calendar
+          syncCalendarEvent({
+            title: `Task: ${title}`,
+            start_datetime: due_date,
+            end_datetime: due_date,
+            event_type: "task",
+            priority: priority,
+            user_id: assigned_to || userId,
+            reference_id: taskId,
+            reference_type: "tasks"
           });
 
-          // Update task with file paths
-          db.query(
-            "UPDATE tasks SET file_paths = ? WHERE id = ?",
-            [JSON.stringify(filePaths), taskId]
-          );
+          res.json({
+            success: true,
+            message: "Task added successfully",
+            taskId,
+            file_paths: uploadResults,
+          });
         }
-
-        // ✅ Sync to Calendar
-        syncCalendarEvent({
-          title: `Task: ${title}`,
-          start_datetime: due_date,
-          end_datetime: due_date,
-          event_type: "task",
-          priority: priority,
-          user_id: assigned_to || userId,
-          reference_id: taskId,
-          reference_type: "tasks"
-        });
-
-        res.json({
-          success: true,
-          message: "Task added successfully",
-          taskId,
-          file_paths: filePaths,
-        });
-      }
-    );
+      );
+    } catch (err) {
+      console.error("Task Add Error:", err);
+      res.status(500).json({ error: "Failed to add task" });
+    }
   }
 );
 
@@ -1661,8 +1714,8 @@ app.put(
   "/tasks/edit/:id",
   verifyToken,
   authorize("admin"),
-  uploadToCloudinary("tasks").array("attachments", 5),
-  (req, res) => {
+  upload.array("attachments", 5),
+  async (req, res) => {
     const { id } = req.params;
 
     const {
@@ -1674,97 +1727,97 @@ app.put(
       assigned_to,
     } = req.body;
 
-    // First get existing file_paths
-    db.query("SELECT file_paths FROM tasks WHERE id = ?", [id], (err, result) => {
-      if (err || result.length === 0) {
-        return res.status(404).json({ error: "Task not found" });
-      }
-
-      // Use existing files passed from frontend (allows deletion)
-      const existingPaths = req.body.existingAttachments
-        ? JSON.parse(req.body.existingAttachments)
-        : JSON.parse(result[0].file_paths || "[]");
-
-      const newFilePaths = [];
-
-      // Save new files with proper naming: task_<id>_<timestamp>_<filename>
-      if (req.files && req.files.length > 0) {
-        req.files.forEach((file) => {
-          newFilePaths.push(file.path);
-        });
-      }
-
-      const finalPaths = [...existingPaths, ...newFilePaths];
-
-      /* ✅ SQL Update */
-      const sql = `
-        UPDATE tasks
-        SET 
-          title = ?,
-          description = ?,
-          status = ?,
-          priority = ?,
-          due_date = ?,
-          assigned_to = ?,
-          file_paths = ?,
-          updated_at = NOW()
-        WHERE id = ?
-      `;
-
-      const values = [
-        title,
-        description,
-        status,
-        priority,
-        due_date || null,
-        (assigned_to === '' || assigned_to === 'null' || !assigned_to) ? null : assigned_to,
-        JSON.stringify(finalPaths),
-        id
-      ];
-
-      db.query(sql, values, (err, result) => {
-        if (err) {
-          console.error("Error updating task:", err);
-          return res.status(500).json({
-            error: "Failed to update task",
-          });
+    try {
+      // 1. Get existing file_paths for deletion handling
+      db.query("SELECT file_paths FROM tasks WHERE id = ?", [id], async (err, result) => {
+        if (err || result.length === 0) {
+          return res.status(404).json({ error: "Task not found" });
         }
 
-        if (result.affectedRows === 0) {
-          return res.status(404).json({
-            error: "Task not found",
-          });
+        let existingFiles = [];
+        try {
+          existingFiles = req.body.existingAttachments
+            ? JSON.parse(req.body.existingAttachments)
+            : JSON.parse(result[0].file_paths || "[]");
+        } catch (e) {
+          existingFiles = [];
         }
 
-        /* ✅ UPDATE CALENDAR EVENT */
-        const updateCalendarSql = `
-          UPDATE calendar_events
+        // Deletion logic
+        const dbFiles = JSON.parse(result[0].file_paths || "[]");
+        for (const file of dbFiles) {
+          if (file.public_id && !existingFiles.some(ef => ef.public_id === file.public_id)) {
+            await deleteFromCloudinary(file.public_id);
+          }
+        }
+
+        // 2. Upload new files
+        const newUploadResults = [];
+        if (req.files && req.files.length > 0) {
+          const uploadPromises = req.files.map(file => uploadStream(file.buffer, "tasks"));
+          const uploadedFiles = await Promise.all(uploadPromises);
+          newUploadResults.push(...uploadedFiles);
+        }
+
+        const finalPaths = [...existingFiles, ...newUploadResults];
+
+        /* ✅ SQL Update */
+        const sql = `
+          UPDATE tasks
           SET 
             title = ?,
-            start_datetime = ?,
-            end_datetime = ?,
+            description = ?,
+            status = ?,
             priority = ?,
-            user_id = ?
-          WHERE reference_type = 'tasks'
-            AND reference_id = ?
+            due_date = ?,
+            assigned_to = ?,
+            file_paths = ?,
+            updated_at = NOW()
+          WHERE id = ?
         `;
 
-        db.query(updateCalendarSql, [
-          `Task: ${title}`,
-          due_date,
-          due_date,
+        const values = [
+          title,
+          description,
+          status,
           priority,
-          assigned_to || req.user.id,
-          id,
-        ]);
+          due_date || null,
+          (assigned_to === '' || assigned_to === 'null' || !assigned_to) ? null : assigned_to,
+          JSON.stringify(finalPaths),
+          id
+        ];
 
-        res.json({
-          success: true,
-          message: "Task updated successfully!",
-          file_paths: finalPaths
+        db.query(sql, values, (err, result) => {
+          if (err) {
+            console.error("Error updating task:", err);
+            return res.status(500).json({ error: "Failed to update task" });
+          }
+
+          /* ✅ UPDATE CALENDAR EVENT */
+          db.query(`
+            UPDATE calendar_events
+            SET title = ?, start_datetime = ?, end_datetime = ?, priority = ?, user_id = ?
+            WHERE reference_type = 'tasks' AND reference_id = ?
+          `, [
+            `Task: ${title}`,
+            due_date,
+            due_date,
+            priority,
+            assigned_to || req.user.id,
+            id,
+          ]);
+
+          res.json({
+            success: true,
+            message: "Task updated successfully!",
+            file_paths: finalPaths
+          });
         });
       });
-    });
+    } catch (err) {
+      console.error("Task Edit Error:", err);
+      res.status(500).json({ error: "Failed to update task" });
+    }
   }
 );
 
@@ -2096,7 +2149,7 @@ app.get("/tasks/view/:taskId", verifyToken, (req, res) => {
 });
 
 // UPDATE TASK STATUS
-app.put("/tasks/status/:taskId", verifyToken, uploadToCloudinary("tasks").array("attachments", 5), (req, res) => {
+app.put("/tasks/status/:taskId", verifyToken, upload.array("attachments", 5), async (req, res) => {
   const { taskId } = req.params;
   const { status } = req.body;
 
@@ -2106,42 +2159,60 @@ app.put("/tasks/status/:taskId", verifyToken, uploadToCloudinary("tasks").array(
     return res.status(400).json({ error: "Invalid status value" });
   }
 
-  // Get existing file paths
-  db.query("SELECT file_paths FROM tasks WHERE id = ?", [taskId], (err, result) => {
-    if (err || result.length === 0) {
-      return res.status(404).json({ error: "Task not found" });
-    }
-
-    // Use existing file paths from frontend if provided (allows deletion)
-    const existingPaths = req.body.existingAttachments
-      ? JSON.parse(req.body.existingAttachments)
-      : JSON.parse(result[0].file_paths || "[]");
-    const newFilePaths = [];
-
-    // Save new files with proper naming
-    if (req.files && req.files.length > 0) {
-      req.files.forEach((file) => {
-        newFilePaths.push(file.path);
-      });
-    }
-
-    const finalPaths = [...existingPaths, ...newFilePaths];
-
-    const sql = `
-      UPDATE tasks
-      SET status = ?, file_paths = ?, updated_at = NOW()
-      WHERE id = ?
-    `;
-
-    db.query(sql, [status, JSON.stringify(finalPaths), taskId], (err, result) => {
-      if (err) {
-        console.log("Error updating task status:", err);
-        return res.status(500).json({ error: "Error updating status!" });
+  try {
+    // 1. Get existing file paths for deletion handling
+    db.query("SELECT file_paths FROM tasks WHERE id = ?", [taskId], async (err, result) => {
+      if (err || result.length === 0) {
+        return res.status(404).json({ error: "Task not found" });
       }
 
-      res.json({ success: true, message: "Task status and files updated", file_paths: finalPaths });
+      // Use existing file paths from frontend if provided (allows deletion)
+      let existingFiles = [];
+      try {
+        existingFiles = req.body.existingAttachments
+          ? JSON.parse(req.body.existingAttachments)
+          : JSON.parse(result[0].file_paths || "[]");
+      } catch (e) {
+        existingFiles = [];
+      }
+
+      // Deletion logic
+      const dbFiles = JSON.parse(result[0].file_paths || "[]");
+      for (const file of dbFiles) {
+        if (file.public_id && !existingFiles.some(ef => ef.public_id === file.public_id)) {
+          await deleteFromCloudinary(file.public_id);
+        }
+      }
+
+      // 2. Upload new files
+      const newUploadResults = [];
+      if (req.files && req.files.length > 0) {
+        const uploadPromises = req.files.map(file => uploadStream(file.buffer, "tasks"));
+        const uploadedFiles = await Promise.all(uploadPromises);
+        newUploadResults.push(...uploadedFiles);
+      }
+
+      const finalPaths = [...existingFiles, ...newUploadResults];
+
+      const sql = `
+        UPDATE tasks
+        SET status = ?, file_paths = ?, updated_at = NOW()
+        WHERE id = ?
+      `;
+
+      db.query(sql, [status, JSON.stringify(finalPaths), taskId], (err, result) => {
+        if (err) {
+          console.error("Error updating task status:", err);
+          return res.status(500).json({ error: "Error updating status!" });
+        }
+
+        res.json({ success: true, message: "Task status and files updated", file_paths: finalPaths });
+      });
     });
-  });
+  } catch (err) {
+    console.error("Task Status Update Error:", err);
+    res.status(500).json({ error: "Internal Server Error" });
+  }
 });
 
 //------------------------
@@ -2415,8 +2486,7 @@ app.get('/user/projects', verifyToken, (req, res) => {
 });
 
 // Add New Project + Calendar Sync
-app.post("/admin/projects/add", verifyToken, authorize("admin"), uploadToCloudinary("projects").array("attachments", 5), (req, res) => {
-
+app.post("/admin/projects/add", verifyToken, authorize("admin"), upload.array("attachments", 5), async (req, res) => {
   const {
     project_name,
     description,
@@ -2430,62 +2500,63 @@ app.post("/admin/projects/add", verifyToken, authorize("admin"), uploadToCloudin
 
   const assigned_by = req.user.id;
 
-  const sql = `
-    INSERT INTO projects 
-    (project_name, description, company_name, phone,
-     assigned_to, assigned_by, email, source, due_date)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `;
-
-  db.query(sql, [
-    project_name,
-    description,
-    company_name,
-    phone,
-    assigned_to || null,
-    assigned_by,
-    email,
-    source,
-    due_date
-  ], (err, result) => {
-
-    if (err) return res.status(500).json({ error: err.message });
-
-    const projectId = result.insertId;
-    const filePaths = [];
-
-    // Save files with proper naming: project_<id>_<timestamp>_<filename>
+  try {
+    const uploadResults = [];
     if (req.files && req.files.length > 0) {
-      req.files.forEach((file) => {
-        filePaths.push(file.path);
-      });
-
-      // Update project with file paths
-      db.query(
-        "UPDATE projects SET file_paths = ? WHERE project_id = ?",
-        [JSON.stringify(filePaths), projectId]
-      );
+      const uploadPromises = req.files.map(file => uploadStream(file.buffer, "projects"));
+      const uploadedFiles = await Promise.all(uploadPromises);
+      uploadResults.push(...uploadedFiles);
     }
 
-    // ✅ Calendar Sync
-    syncCalendarEvent({
-      title: `Project Due: ${project_name}`,
-      start_datetime: due_date,
-      end_datetime: due_date,
-      event_type: "PROJECT",
-      user_id: assigned_to || assigned_by,
-      reference_id: projectId,
-      reference_type: "projects",
-      status: "SCHEDULED"
-    });
+    const sql = `
+      INSERT INTO projects 
+      (project_name, description, company_name, phone,
+       assigned_to, assigned_by, email, source, due_date, file_paths)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `;
 
-    res.status(201).json({
-      success: true,
-      message: "Project + Calendar Event Created",
-      projectId,
-      file_paths: filePaths
+    db.query(sql, [
+      project_name,
+      description,
+      company_name,
+      phone,
+      assigned_to || null,
+      assigned_by,
+      email,
+      source,
+      due_date,
+      JSON.stringify(uploadResults)
+    ], (err, result) => {
+      if (err) {
+        console.error("DB Error in Project Add:", err);
+        return res.status(500).json({ error: err.message });
+      }
+
+      const projectId = result.insertId;
+
+      // ✅ Calendar Sync
+      syncCalendarEvent({
+        title: `Project Due: ${project_name}`,
+        start_datetime: due_date,
+        end_datetime: due_date,
+        event_type: "PROJECT",
+        user_id: assigned_to || assigned_by,
+        reference_id: projectId,
+        reference_type: "projects",
+        status: "SCHEDULED"
+      });
+
+      res.status(201).json({
+        success: true,
+        message: "Project + Calendar Event Created",
+        projectId,
+        file_paths: uploadResults
+      });
     });
-  });
+  } catch (err) {
+    console.error("Project Add Error:", err);
+    res.status(500).json({ error: "Failed to add project" });
+  }
 });
 
 
@@ -2513,58 +2584,78 @@ app.put('/admin/projects/assign', verifyToken, authorize('admin'), (req, res) =>
 });
 
 // Update Project
-app.put("/admin/projects/edit/:id", verifyToken, authorize("admin"), uploadToCloudinary("projects").array("attachments", 5), (req, res) => {
-
+app.put("/admin/projects/edit/:id", verifyToken, authorize("admin"), upload.array("attachments", 5), async (req, res) => {
   const { id } = req.params;
   const { project_name, due_date } = req.body;
 
-  // First get existing file_paths
-  db.query("SELECT file_paths FROM projects WHERE project_id = ?", [id], (err, result) => {
-    if (err || result.length === 0) {
-      return res.status(404).json({ error: "Project not found" });
-    }
+  try {
+    // 1. Get existing file_paths for deletion handling
+    db.query("SELECT file_paths FROM projects WHERE project_id = ?", [id], async (err, result) => {
+      if (err || result.length === 0) {
+        return res.status(404).json({ error: "Project not found" });
+      }
 
-    const existingPaths = JSON.parse(result[0].file_paths || "[]");
-    const newFilePaths = [];
+      // Use existing files passed from frontend (which might be a subset of old ones after deletion)
+      // Otherwise fallback to what's in DB
+      let existingFiles = [];
+      try {
+        existingFiles = req.body.existingAttachments
+          ? JSON.parse(req.body.existingAttachments)
+          : JSON.parse(result[0].file_paths || "[]");
+      } catch (e) {
+        existingFiles = [];
+      }
 
-    // Save new files with proper naming: project_<id>_<timestamp>_<filename>
-    if (req.files && req.files.length > 0) {
-      req.files.forEach((file) => {
-        newFilePaths.push(file.path);
-      });
-    }
+      // Deletion logic: If an original file is NOT in existingFiles, delete it from Cloudinary
+      const dbFiles = JSON.parse(result[0].file_paths || "[]");
+      for (const file of dbFiles) {
+        if (file.public_id && !existingFiles.some(ef => ef.public_id === file.public_id)) {
+          await deleteFromCloudinary(file.public_id);
+        }
+      }
 
-    const finalPaths = [...existingPaths, ...newFilePaths];
+      // 2. Upload new files
+      const newUploadResults = [];
+      if (req.files && req.files.length > 0) {
+        const uploadPromises = req.files.map(file => uploadStream(file.buffer, "projects"));
+        const uploadedFiles = await Promise.all(uploadPromises);
+        newUploadResults.push(...uploadedFiles);
+      }
 
-    const sql = `
-      UPDATE projects 
-      SET project_name=?, due_date=?, file_paths=?
-      WHERE project_id=?
-    `;
+      const finalPaths = [...existingFiles, ...newUploadResults];
 
-    db.query(sql, [project_name, due_date, JSON.stringify(finalPaths), id], (err) => {
+      const sql = `
+        UPDATE projects 
+        SET project_name=?, due_date=?, file_paths=?
+        WHERE project_id=?
+      `;
 
-      if (err) return res.status(500).json({ error: err.message });
+      db.query(sql, [project_name, due_date, JSON.stringify(finalPaths), id], (err) => {
+        if (err) return res.status(500).json({ error: err.message });
 
-      // ✅ Update Calendar Event
-      db.query(`
-        UPDATE calendar_events
-        SET title=?, start_datetime=?, end_datetime=?
-        WHERE reference_type='projects'
-          AND reference_id=?
-      `, [
-        `Project Due: ${project_name}`,
-        due_date,
-        due_date,
-        id
-      ]);
+        // ✅ Update Calendar Event
+        db.query(`
+          UPDATE calendar_events
+          SET title=?, start_datetime=?, end_datetime=?
+          WHERE reference_type='projects'
+            AND reference_id=?
+        `, [
+          `Project Due: ${project_name}`,
+          due_date,
+          due_date,
+          id
+        ]);
 
-      res.json({
-        success: true,
-        file_paths: finalPaths
+        res.json({
+          success: true,
+          file_paths: finalPaths
+        });
       });
     });
-  });
+  } catch (err) {
+    console.error("Project Edit Error:", err);
+    res.status(500).json({ error: "Failed to update project" });
+  }
 });
 
 // DOWNLOAD PROJECT FILE
@@ -2653,8 +2744,8 @@ app.post('/user/projects/start', verifyToken, (req, res) => {
 app.post(
   "/user/projects/close",
   verifyToken,
-  uploadToCloudinary("reports").array("attachments", 5),
-  (req, res) => {
+  upload.array("attachments", 5),
+  async (req, res) => {
 
     const { project_id, description } = req.body;
     const userId = req.user.id;
@@ -2703,34 +2794,46 @@ app.post(
 
 
 // COMPLETE PROJECT (User)
-app.put("/user/projects/complete/:id", verifyToken, uploadToCloudinary("projects").array("attachments", 5), (req, res) => {
+// COMPLETE PROJECT (User)
+app.put("/user/projects/complete/:id", verifyToken, upload.array("attachments", 5), async (req, res) => {
   const { id } = req.params;
   const userId = req.user.id;
-  const existingFiles = JSON.parse(req.body.existingAttachments || "[]");
-  const newFilePaths = [];
 
-  if (req.files && req.files.length > 0) {
-    req.files.forEach((file) => {
-      const timestamp = Date.now();
-      const sanitizedName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const filename = `project_${id}_${timestamp}_${sanitizedName}`;
-      const filepath = path.join(projectDir, filename);
-
-      fs.writeFileSync(filepath, file.buffer);
-      newFilePaths.push(`projects/${filename}`);
-    });
+  // Parse existing files (JSON array of objects or strings)
+  let existingFiles = [];
+  try {
+    existingFiles = JSON.parse(req.body.existingAttachments || "[]");
+  } catch (e) {
+    existingFiles = [];
   }
 
-  const finalFiles = [...existingFiles, ...newFilePaths];
-
-  const sql = "UPDATE projects SET status = 'COMPLETED', file_paths = ? WHERE project_id = ? AND assigned_to = ?";
-  db.query(sql, [JSON.stringify(finalFiles), id, userId], (err, result) => {
-    if (err) {
-      console.error("Complete project error:", err);
-      return res.status(500).json({ error: "Failed to complete project" });
+  try {
+    // 1. Upload new files
+    const newUploadResults = [];
+    if (req.files && req.files.length > 0) {
+      const uploadPromises = req.files.map((file) =>
+        uploadStream(file.buffer, "projects")
+      );
+      const results = await Promise.all(uploadPromises);
+      results.forEach((result) => newUploadResults.push(result));
     }
-    res.json({ success: true, message: "Project marked as completed" });
-  });
+
+    // 2. Combine files
+    const finalFiles = [...existingFiles, ...newUploadResults];
+
+    // 3. Update Database
+    const sql = "UPDATE projects SET status = 'COMPLETED', file_paths = ? WHERE project_id = ? AND assigned_to = ?";
+    db.query(sql, [JSON.stringify(finalFiles), id, userId], (err, result) => {
+      if (err) {
+        console.error("Complete project error:", err);
+        return res.status(500).json({ error: "Failed to complete project" });
+      }
+      res.json({ success: true, message: "Project marked as completed" });
+    });
+  } catch (error) {
+    console.error("Cloudinary Upload Error:", error);
+    res.status(500).json({ error: "Failed to upload files" });
+  }
 });
 
 // REOPEN PROJECT (User)

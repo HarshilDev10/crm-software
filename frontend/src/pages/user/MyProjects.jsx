@@ -114,11 +114,12 @@ const MyProjects = () => {
   const handleOpenCompleteModal = (project) => {
     setSelectedProject(project);
     try {
-      const attachments = project.file_paths
-        ? JSON.parse(project.file_paths || "[]")
-        : (typeof project.attachments === 'string'
-          ? JSON.parse(project.attachments || "[]")
-          : (project.attachments || []));
+      let attachments = [];
+      try {
+        attachments = typeof project.file_paths === 'string' ? JSON.parse(project.file_paths || "[]") : (project.file_paths || []);
+      } catch (e) {
+        attachments = [];
+      }
       setExistingFiles(attachments);
     } catch (e) {
       setExistingFiles([]);
@@ -521,12 +522,15 @@ const MyProjects = () => {
                 <div className="mt-6 space-y-2">
                   <p className="text-[10px] font-black text-emerald-500 uppercase tracking-widest ml-1">Existing Files ({existingFiles.length})</p>
                   <div className="max-h-32 overflow-y-auto custom-scrollbar space-y-2 pr-2">
-                    {existingFiles.map((file, idx) => (
-                      <div key={idx} className="flex items-center justify-between p-3 bg-emerald-50/30 border border-emerald-100 rounded-xl">
-                        <span className="text-xs font-bold text-slate-600 truncate max-w-[200px]">{file}</span>
-                        <button onClick={() => setExistingFiles(prev => prev.filter((_, i) => i !== idx))} className="text-rose-500 hover:rotate-90 transition-transform"><FiX size={14} /></button>
-                      </div>
-                    ))}
+                    {existingFiles.map((file, idx) => {
+                      const fileName = typeof file === 'string' ? file.split('/').pop() : 'Attachment';
+                      return (
+                        <div key={idx} className="flex items-center justify-between p-3 bg-emerald-50/30 border border-emerald-100 rounded-xl">
+                          <span className="text-xs font-bold text-slate-600 truncate max-w-[200px]">{fileName}</span>
+                          <button onClick={() => setExistingFiles(prev => prev.filter((_, i) => i !== idx))} className="text-rose-500 hover:rotate-90 transition-transform"><FiX size={14} /></button>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
