@@ -106,68 +106,19 @@ app.get("/monthly/stats", (req, res) => {
   });
 });
 
-//MULTER CONFIG
-const path = require("path");
-const multer = require("multer");
-const archiver = require("archiver");
+const cloudinary = require("./cloudinary");
 
-// File validation function
-const fileFilter = (req, file, cb) => {
-  const allowedTypes = ['.pdf', '.docx', '.xlsx', '.png', '.jpg', '.jpeg'];
-  const ext = path.extname(file.originalname).toLowerCase();
-
-  if (allowedTypes.includes(ext)) {
-    cb(null, true);
-  } else {
-    cb(new Error(`Invalid file type. Only ${allowedTypes.join(', ')} are allowed.`));
-  }
-};
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, path.join(__dirname, "uploads"));
-  },
-
-  filename: (req, file, cb) => {
-    const userName = req.body.name.replace(/\s+/g, "_");
-    const ext = path.extname(file.originalname);
-
-    cb(null, userName + ext);
-  },
-});
-
-const upload = multer({ storage });
-
-/* ✅ TASK & PROJECT FILE STORAGE */
-// Ensure directories exist
-const isWindows = process.platform === "win32";
-const baseDir = isWindows ? "D:/Script_India_Projects" : path.join(__dirname, "uploads_storage");
-
-const taskDir = path.join(baseDir, "tasks");
-const projectDir = path.join(baseDir, "projects");
-const reportDir = path.join(baseDir, "reports");
-
-[taskDir, projectDir, reportDir].forEach(dir => {
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
+app.get("/test-cloudinary", async (req, res) => {
+  try {
+    const result = await cloudinary.uploader.upload(
+      "https://res.cloudinary.com/demo/image/upload/sample.jpg",
+      { folder: "crm/test" }
+    );
+    res.json(result.secure_url);
+  } catch (err) {
+    res.status(500).json(err);
   }
 });
-
-// Use memory storage - we'll save files manually with proper naming after getting ID
-const uploadTaskFiles = multer({
-  storage: multer.memoryStorage(),
-  fileFilter: fileFilter,
-  limits: { fileSize: 10 * 1024 * 1024 } // 10MB max
-});
-
-const uploadProjectFiles = multer({
-  storage: multer.memoryStorage(),
-  fileFilter: fileFilter,
-  limits: { fileSize: 10 * 1024 * 1024 } // 10MB max
-});
-
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
-app.use("/project_uploads", express.static(baseDir));
 
 //REGISTER USERS
 app.post("/register", upload.single("image"), async (req, res) => {
