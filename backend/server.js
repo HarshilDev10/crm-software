@@ -156,20 +156,18 @@ const upload = multer({ storage });
 
 /* ✅ TASK & PROJECT FILE STORAGE */
 // Ensure directories exist
-const taskDir = "D:/Script_India_Projects/tasks";
-const projectDir = "D:/Script_India_Projects/projects";
+const isWindows = process.platform === "win32";
+const baseDir = isWindows ? "D:/Script_India_Projects" : path.join(__dirname, "uploads_storage");
 
-if (!fs.existsSync(taskDir)) {
-  fs.mkdirSync(taskDir, { recursive: true });
-}
-if (!fs.existsSync(projectDir)) {
-  fs.mkdirSync(projectDir, { recursive: true });
-}
-const reportDir = "D:/Script_India_Projects/reports";
+const taskDir = path.join(baseDir, "tasks");
+const projectDir = path.join(baseDir, "projects");
+const reportDir = path.join(baseDir, "reports");
 
-if (!fs.existsSync(reportDir)) {
-  fs.mkdirSync(reportDir, { recursive: true });
-}
+[taskDir, projectDir, reportDir].forEach(dir => {
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+});
 
 // Use memory storage - we'll save files manually with proper naming after getting ID
 const uploadTaskFiles = multer({
@@ -185,7 +183,7 @@ const uploadProjectFiles = multer({
 });
 
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
-app.use("/project_uploads", express.static("D:/Script_India_Projects"));
+app.use("/project_uploads", express.static(baseDir));
 
 //REGISTER USERS
 app.post("/register", upload.single("image"), async (req, res) => {
@@ -294,7 +292,13 @@ app.post('/login', (req, res) => {
       { expiresIn: "1d" }
     );
 
-    const isProduction = process.env.NODE_ENV === "production" || req.get("host").includes("render.com") || req.get("host").includes("railway.app");
+    // ROBUST PRODUCTION CHECK
+    const isProduction =
+      process.env.NODE_ENV === "production" ||
+      req.get("host").includes("render.com") ||
+      req.get("host").includes("railway.app") ||
+      req.secure ||
+      req.get("x-forwarded-proto") === "https";
 
     res.cookie("token", token, {
       httpOnly: true,
@@ -2861,7 +2865,7 @@ app.put("/user/projects/reopen/:id", verifyToken, (req, res) => {
 // DOWNLOAD REPORT FILE
 app.get("/admin/reports/download/:filename", verifyToken, authorize("admin"), (req, res) => {
   const { filename } = req.params;
-  const filePath = path.join("D:/project_uploads/reports", filename);
+  const filePath = path.join(reportDir, filename);
 
   if (fs.existsSync(filePath)) {
     res.download(filePath);

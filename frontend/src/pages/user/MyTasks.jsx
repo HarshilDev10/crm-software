@@ -528,8 +528,24 @@ const TasksTable = () => {
               </div>
             </div>
             <div className="p-6 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
-              <button onClick={() => setUpdateTaskModal(false)} className="px-6 py-2.5 font-bold text-slate-500 hover:bg-slate-100 transition-all">Cancel</button>
-              <button onClick={updateTaskStatus} className="px-8 py-2.5 bg-blue-600 text-white font-bold rounded-xl shadow-lg hover:shadow-blue-500/30 hover:scale-105 transition-all">Commit Update</button>
+              <button
+                onClick={() => setUpdateTaskModal(false)}
+                className="px-6 py-2.5 font-bold text-slate-500 hover:bg-slate-100 transition-all text-sm sm:text-base"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  if (!statusValue) {
+                    toast.error("Please select a status phase!");
+                    return;
+                  }
+                  updateTaskStatus();
+                }}
+                className="px-8 py-2.5 bg-blue-600 text-white font-bold rounded-xl shadow-lg hover:shadow-blue-500/30 hover:scale-105 transition-all text-sm sm:text-base"
+              >
+                Update Status
+              </button>
             </div>
           </div>
         </div>
