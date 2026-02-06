@@ -1547,18 +1547,17 @@ app.get("/tasks/download/:filename", (req, res) => {
 app.get("/tasks/download-all/:taskId", (req, res) => {
   const { taskId } = req.params;
 
-  const sql = "SELECT file_paths, attachments FROM tasks WHERE id = ?";
+  const sql = "SELECT attachments FROM tasks WHERE id = ?";
   db.query(sql, [taskId], async (err, result) => {
     if (err || result.length === 0) {
       return res.status(404).json({ error: "Task not found" });
     }
 
     // Prioritize file_paths (new), fallback to attachments (old) for transition
-    const filePaths = result[0].file_paths
-      ? JSON.parse(result[0].file_paths || "[]")
-      : result[0].attachments
-        ? JSON.parse(result[0].attachments || "[]")
-        : [];
+    // Use attachments for both legacy and new (JSON) data
+    const filePaths = result[0].attachments
+      ? JSON.parse(result[0].attachments || "[]")
+      : [];
 
     if (filePaths.length === 0) {
       return res.status(404).json({ error: "No files found for this task" });
@@ -1656,7 +1655,7 @@ app.post(
 
       const sql = `
         INSERT INTO tasks
-        (title, description, status, priority, due_date, assigned_to, file_paths)
+        (title, description, status, priority, due_date, assigned_to, attachments)
         VALUES (?, ?, ?, ?, ?, ?, ?)
       `;
 
@@ -1728,8 +1727,8 @@ app.put(
     } = req.body;
 
     try {
-      // 1. Get existing file_paths for deletion handling
-      db.query("SELECT file_paths FROM tasks WHERE id = ?", [id], async (err, result) => {
+      // 1. Get existing attachments for deletion handling
+      db.query("SELECT attachments FROM tasks WHERE id = ?", [id], async (err, result) => {
         if (err || result.length === 0) {
           return res.status(404).json({ error: "Task not found" });
         }
@@ -1738,13 +1737,13 @@ app.put(
         try {
           existingFiles = req.body.existingAttachments
             ? JSON.parse(req.body.existingAttachments)
-            : JSON.parse(result[0].file_paths || "[]");
+            : JSON.parse(result[0].attachments || "[]");
         } catch (e) {
           existingFiles = [];
         }
 
         // Deletion logic
-        const dbFiles = JSON.parse(result[0].file_paths || "[]");
+        const dbFiles = JSON.parse(result[0].attachments || "[]");
         for (const file of dbFiles) {
           if (file.public_id && !existingFiles.some(ef => ef.public_id === file.public_id)) {
             await deleteFromCloudinary(file.public_id);
@@ -1771,7 +1770,7 @@ app.put(
             priority = ?,
             due_date = ?,
             assigned_to = ?,
-            file_paths = ?,
+            attachments = ?,
             updated_at = NOW()
           WHERE id = ?
         `;
@@ -2754,41 +2753,54 @@ app.post(
       return res.status(400).json({ error: "project_id required" });
     }
 
-    db.query(
-      `
-      UPDATE project_reports
-      SET end_time = NOW(),
-          close_description = ?,
-          status = 'CLOSED'
-      WHERE project_id = ?
-        AND user_id = ?
-        AND status = 'STARTED'
-        AND end_time IS NULL
-      `,
-      [description || null, project_id, userId],
-      (err, result) => {
-
-        if (err) return res.status(500).json({ error: "Close failed" });
-        if (result.affectedRows === 0)
-          return res.status(400).json({ error: "No active session" });
-
-        const filePaths = req.files?.map(f => f.path) || [];
-
-        db.query(
-          `
-          UPDATE project_reports
-          SET file_paths = ?
-          WHERE project_id = ?
-            AND user_id = ?
-          ORDER BY end_time DESC
-          LIMIT 1
-          `,
-          [JSON.stringify(filePaths), project_id, userId]
-        );
-
-        res.json({ success: true, files: filePaths });
+    try {
+      // 1. Upload files to Cloudinary
+      const uploadResults = [];
+      if (req.files && req.files.length > 0) {
+        const uploadPromises = req.files.map(file => uploadStream(file.buffer, "project_reports"));
+        const uploadedFiles = await Promise.all(uploadPromises);
+        uploadResults.push(...uploadedFiles);
       }
-    );
+
+      // 2. Update project_reports to close the session
+      db.query(
+        `
+        UPDATE project_reports
+        SET end_time = NOW(),
+            close_description = ?,
+            status = 'CLOSED'
+        WHERE project_id = ?
+          AND user_id = ?
+          AND status = 'STARTED'
+          AND end_time IS NULL
+        `,
+        [description || null, project_id, userId],
+        (err, result) => {
+
+          if (err) return res.status(500).json({ error: "Close failed" });
+          if (result.affectedRows === 0)
+            return res.status(400).json({ error: "No active session" });
+
+          // 3. Update file_paths with Cloudinary data
+          db.query(
+            `
+            UPDATE project_reports
+            SET file_paths = ?
+            WHERE project_id = ?
+              AND user_id = ?
+            ORDER BY end_time DESC
+            LIMIT 1
+            `,
+            [JSON.stringify(uploadResults), project_id, userId]
+          );
+
+          res.json({ success: true, files: uploadResults });
+        }
+      );
+    } catch (error) {
+      console.error("Project Close Error:", error);
+      res.status(500).json({ error: "Failed to close project" });
+    }
   }
 );
 

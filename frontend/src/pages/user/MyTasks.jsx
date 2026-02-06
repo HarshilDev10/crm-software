@@ -333,7 +333,9 @@ const TasksTable = () => {
                     {(() => {
                       let files = [];
                       try {
-                        files = typeof task.file_paths === 'string' ? JSON.parse(task.file_paths || "[]") : (task.file_paths || []);
+                        files = typeof task.attachments === 'string'
+                          ? JSON.parse(task.attachments || "[]")
+                          : (task.attachments || []);
                       } catch (e) {
                         files = [];
                       }
@@ -419,7 +421,9 @@ const TasksTable = () => {
                 {(() => {
                   let files = [];
                   try {
-                    files = typeof viewTasks.file_paths === 'string' ? JSON.parse(viewTasks.file_paths || "[]") : (viewTasks.file_paths || []);
+                    files = typeof viewTasks.attachments === 'string'
+                      ? JSON.parse(viewTasks.attachments || "[]")
+                      : (viewTasks.attachments || []);
                   } catch (e) {
                     files = [];
                   }

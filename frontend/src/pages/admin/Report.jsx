@@ -120,16 +120,48 @@ const Reports = () => {
     }
   };
 
-  const handleDownloadProjectFile = (filePath) => {
-    const filename = filePath.split("/").pop();
-    const downloadUrl = `${api.defaults.baseURL}/admin/projects/download/${filename}`;
-    window.open(downloadUrl, "_blank");
+  const handleDownloadFile = (fileData) => {
+    let url = "";
+
+    if (typeof fileData === 'string') {
+      if (fileData.startsWith('http')) {
+        // Already a full URL (Cloudinary or other)
+        url = fileData;
+      } else {
+        // Legacy local file path
+        const filename = fileData.split("/").pop();
+        url = `${api.defaults.baseURL}/admin/projects/download/${filename}`;
+      }
+    } else if (fileData && fileData.url) {
+      // Cloudinary object with url property
+      url = fileData.url;
+    }
+
+    if (url) {
+      window.open(url, "_blank");
+    }
   };
 
-  const handleDownloadSessionFile = (filePath) => {
-    const filename = filePath.split("/").pop();
-    const downloadUrl = `${api.defaults.baseURL}/admin/reports/download/${filename}`;
-    window.open(downloadUrl, "_blank");
+  const handleDownloadSessionFile = (fileData) => {
+    let url = "";
+
+    if (typeof fileData === 'string') {
+      if (fileData.startsWith('http')) {
+        // Already a full URL (Cloudinary or other)
+        url = fileData;
+      } else {
+        // Legacy local file path
+        const filename = fileData.split("/").pop();
+        url = `${api.defaults.baseURL}/admin/reports/download/${filename}`;
+      }
+    } else if (fileData && fileData.url) {
+      // Cloudinary object with url property
+      url = fileData.url;
+    }
+
+    if (url) {
+      window.open(url, "_blank");
+    }
   };
 
   return (
@@ -407,23 +439,35 @@ const Reports = () => {
                   <div className="space-y-3 pt-4 border-t border-slate-100">
                     <label className="text-xs font-bold text-slate-400 uppercase">Session Attachments</label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {filePaths.map((path, idx) => (
-                        <button
-                          key={idx}
-                          onClick={() => handleDownloadSessionFile(path)}
-                          className="flex items-center justify-between p-3 bg-white border border-slate-200 rounded-xl hover:border-blue-400 hover:shadow-md transition-all group"
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                              <FiDownload />
+                      {filePaths.map((fileData, idx) => {
+                        // Extract filename from either Cloudinary object or legacy path
+                        let fileName = 'Attachment';
+                        if (typeof fileData === 'string') {
+                          fileName = fileData.split('/').pop();
+                        } else if (fileData && fileData.url) {
+                          // Extract filename from Cloudinary URL
+                          const urlParts = fileData.url.split('/');
+                          fileName = urlParts[urlParts.length - 1].split('?')[0]; // Remove query params
+                        }
+
+                        return (
+                          <button
+                            key={idx}
+                            onClick={() => handleDownloadSessionFile(fileData)}
+                            className="flex items-center justify-between p-3 bg-white border border-slate-200 rounded-xl hover:border-blue-400 hover:shadow-md transition-all group"
+                          >
+                            <div className="flex items-center gap-3">
+                              <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                                <FiDownload />
+                              </div>
+                              <div className="text-left">
+                                <p className="text-xs font-bold text-slate-700 truncate max-w-[120px]">{fileName}</p>
+                                <p className="text-[10px] text-slate-400">Download Session File</p>
+                              </div>
                             </div>
-                            <div className="text-left">
-                              <p className="text-xs font-bold text-slate-700 truncate max-w-[120px]">{path.split('/').pop()}</p>
-                              <p className="text-[10px] text-slate-400">Download Session File</p>
-                            </div>
-                          </div>
-                        </button>
-                      ))}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 );
