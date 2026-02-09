@@ -110,19 +110,82 @@ app.get("/monthly/stats", (req, res) => {
   });
 });
 
-const cloudinary = require("./cloudinary");
+//MULTER CONFIG
+const path = require("path");
+const multer = require("multer");
 
-app.get("/test-cloudinary", async (req, res) => {
-  try {
-    const result = await cloudinary.uploader.upload(
-      "https://res.cloudinary.com/demo/image/upload/sample.jpg",
-      { folder: "crm/test" }
-    );
-    res.json(result.secure_url);
-  } catch (err) {
-    res.status(500).json(err);
-  }
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, path.join(__dirname, "uploads/profile"));
+  },
+
+  filename: (req, file, cb) => {
+    const userName = req.body.name.replace(/\s+/g, "_");
+    const ext = path.extname(file.originalname);
+
+    cb(null, userName + ext);
+  },
 });
+
+const upload = multer({ storage });
+
+/* ✅ TASK FILE STORAGE */
+const taskStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, path.join(__dirname, "uploads/tasks"));
+  },
+
+  filename: (req, file, cb) => {
+    const taskName = req.body.title
+      ? req.body.title.replace(/[^a-z0-9]/gi, "_").toLowerCase()
+      : "task";
+
+    const ext = path.extname(file.originalname);
+
+    cb(null, `${taskName}${ext}`);
+  },
+
+});
+
+const uploadTaskFiles = multer({ storage: taskStorage });
+
+/* ✅ PROJECT FILE STORAGE (PLATFORM SAFE) */
+let projectDir = "uploads/projects";
+if (!fs.existsSync("uploads/projects")) {
+  // Fallback for Render/Linux environments
+  projectDir = path.join(__dirname, "uploads", "projects");
+  console.log("Path not found!", projectDir);
+}
+
+try {
+  if (!fs.existsSync(projectDir)) {
+    fs.mkdirSync(projectDir, { recursive: true });
+  }
+} catch (dirErr) {
+  console.error("Error creating project directory:", dirErr);
+}
+
+const projectStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, projectDir);
+  },
+  filename: (req, file, cb) => {
+    const projectName = req.headers["x-project-name"]
+      ? req.headers["x-project-name"].replace(/[^a-z0-9]/gi, "_").toLowerCase()
+      : "project";
+
+    const ext = path.extname(file.originalname);
+
+    cb(null, `${projectName}${ext}`);
+  },
+
+
+});
+
+const uploadProjectFiles = multer({ storage: projectStorage });
+
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+
 
 //REGISTER USERS
 app.post(
