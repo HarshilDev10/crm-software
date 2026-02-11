@@ -126,13 +126,10 @@ const TasksTable = () => {
   };
 
   const handleDownload = (fileUrl) => {
-    // fileUrl is something like "/uploads/tasks/123-file.png"
-    const rawFilename = fileUrl.split("/").pop();
-    const cleanFilename = rawFilename.replace(/^\d+_/, "");
-    const downloadUrl = `${api.defaults.baseURL}/tasks/download/${rawFilename}`;
-
-    // Open in new tab which will trigger download thanks to res.download()
-    window.open(downloadUrl, "_blank");
+    if (!fileUrl) return;
+    const filename = fileUrl.split("/").pop();
+    const downloadUrl = `${api.defaults.baseURL}/tasks/download/${encodeURIComponent(filename)}`;
+    window.location.href = downloadUrl;
   };
 
   const handleDownloadAllAsZIP = (taskId) => {
