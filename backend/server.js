@@ -1630,7 +1630,7 @@ app.get("/user/tasks", verifyToken, (req, res) => {
 });
 
 // DOWNLOAD ALL TASK FILES (ZIP)
-app.get("/tasks/download-all/:taskId", verifyToken, async (req, res) => {
+app.get("/tasks/download-all/:taskId", async (req, res) => {
   const { taskId } = req.params;
 
   try {
