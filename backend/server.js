@@ -1646,12 +1646,13 @@ app.get("/tasks/download/:filename", verifyToken, (req, res) => {
 
 
 //ADD NEW TASK
+//ADD NEW TASK
 app.post(
   "/tasks/add",
   verifyToken,
   authorize("admin"),
   uploadTaskFiles.array("attachments", 5), // ✅ max 5 files
-  (req, res) => {
+  async (req, res) => {
     const userId = req.user.id;
 
     const {
@@ -1667,69 +1668,69 @@ app.post(
       return res.status(400).json({ error: "Title and due date required" });
     }
 
-    // ✅ Uploaded files
-    // Store relative path (e.g. /uploads/tasks/task_name/filename.ext)
-    const attachments = req.files
-      ? req.files.map((file) => {
-        let relativePath = path.relative(__dirname, file.path).replace(/\\/g, "/");
-        if (!relativePath.startsWith("/")) {
-          relativePath = "/" + relativePath;
-        }
-        return relativePath;
-      })
-      : [];
+    try {
+      // ✅ Upload to Cloudinary
+      let attachments = [];
+      if (req.files && req.files.length > 0) {
+        attachments = await uploadMultipleToCloudinary(req.files, "crm_uploads/tasks");
+      }
 
-    const sql = `
+      const sql = `
       INSERT INTO tasks
       (title, description, status, priority, due_date, assigned_to, attachments)
       VALUES (?, ?, ?, ?, ?, ?, ?)
     `;
 
-    db.query(
-      sql,
-      [
-        title,
-        description,
-        status,
-        priority,
-        due_date,
-        assigned_to || null,
-        JSON.stringify(attachments), // ✅ store file list
-      ],
-      (err, result) => {
-        if (err) {
-          console.log("Task Insert Error:", err);
-          return res.status(500).json({ error: "Failed to create task" });
+      db.query(
+        sql,
+        [
+          title,
+          description,
+          status,
+          priority,
+          due_date,
+          assigned_to || null,
+          JSON.stringify(attachments), // ✅ store Cloudinary URLs
+        ],
+        (err, result) => {
+          if (err) {
+            console.log("Task Insert Error:", err);
+            return res.status(500).json({ error: "Failed to create task" });
+          }
+
+          const taskId = result.insertId;
+
+          // ✅ Sync to Calendar
+          syncCalendarEvent({
+            title: `Task: ${title}`,
+            start_datetime: due_date,
+            end_datetime: due_date,
+            event_type: "task",
+            priority: priority,
+            user_id: assigned_to || userId,
+            reference_id: taskId,
+            reference_type: "tasks"
+          });
+
+          res.json({
+            success: true,
+            message: "Task added successfully",
+            taskId,
+            attachments,
+          });
         }
-
-        const taskId = result.insertId;
-
-        // ✅ Sync to Calendar
-        syncCalendarEvent({
-          title: `Task: ${title}`,
-          start_datetime: due_date,
-          end_datetime: due_date,
-          event_type: "task",
-          priority: priority,
-          user_id: assigned_to || userId,
-          reference_id: taskId,
-          reference_type: "tasks"
-        });
-
-        res.json({
-          success: true,
-          message: "Task added successfully",
-          taskId,
-          attachments,
-        });
-      }
-    );
+      );
+    } catch (uploadError) {
+      console.error("Cloudinary Upload Error:", uploadError);
+      return res.status(500).json({ error: "File upload failed" });
+    }
   }
 );
 
 
 
 
+//EDIT TASK 
 //EDIT TASK 
 app.put(
   "/tasks/edit/:id",
@@ -1739,7 +1740,7 @@ app.put(
   // ✅ Multer Middleware
   uploadTaskFiles.array("attachments", 5),
 
-  (req, res) => {
+  async (req, res) => {
     const { id } = req.params;
 
     const {
@@ -1751,24 +1752,22 @@ app.put(
       assigned_to,
     } = req.body;
 
-    // ✅ Uploaded Files
-    const files = req.files;
-    const existingAttachments = JSON.parse(req.body.existingAttachments || "[]");
-
-    // ✅ Merge existing and new files
-    const newFilePaths = files ? files.map((f) => {
-      let relativePath = path.relative(__dirname, f.path).replace(/\\/g, "/");
-      if (!relativePath.startsWith("/")) {
-        relativePath = "/" + relativePath;
+    try {
+      // ✅ Uploaded Files
+      let newAttachments = [];
+      if (req.files && req.files.length > 0) {
+        newAttachments = await uploadMultipleToCloudinary(req.files, "crm_uploads/tasks");
       }
-      return relativePath;
-    }) : [];
-    const finalAttachments = [...existingAttachments, ...newFilePaths];
 
-    const attachmentsJson = JSON.stringify(finalAttachments);
+      const existingAttachments = JSON.parse(req.body.existingAttachments || "[]");
 
-    /* ✅ SQL Update */
-    let sql = `
+      // ✅ Merge existing and new files
+      const finalAttachments = [...existingAttachments, ...newAttachments];
+
+      const attachmentsJson = JSON.stringify(finalAttachments);
+
+      /* ✅ SQL Update */
+      let sql = `
       UPDATE tasks
       SET 
         title = ?,
@@ -1780,38 +1779,39 @@ app.put(
         updated_at = NOW()
     `;
 
-    const values = [
-      title,
-      description,
-      status,
-      priority,
-      due_date,
-      assigned_to || null,
-    ];
+      const values = [
+        title,
+        description,
+        status,
+        priority,
+        due_date,
+        assigned_to || null,
+      ];
 
-    // ✅ Always update attachments with the final list
-    sql += `, attachments = ?`;
-    values.push(attachmentsJson);
+      // ✅ Always update attachments with the final list
+      sql += `, attachments = ?`;
+      values.push(attachmentsJson);
 
-    sql += ` WHERE id = ?`;
-    values.push(id);
+      sql += ` WHERE id = ?`;
+      values.push(id);
 
-    db.query(sql, values, (err, result) => {
-      if (err) {
-        console.error("Error updating task:", err);
-        return res.status(500).json({
-          error: "Failed to update task",
-        });
-      }
 
-      if (result.affectedRows === 0) {
-        return res.status(404).json({
-          error: "Task not found",
-        });
-      }
+      db.query(sql, values, (err, result) => {
+        if (err) {
+          console.error("Error updating task:", err);
+          return res.status(500).json({
+            error: "Failed to update task",
+          });
+        }
 
-      /* ✅ UPDATE CALENDAR EVENT */
-      const updateCalendarSql = `
+        if (result.affectedRows === 0) {
+          return res.status(404).json({
+            error: "Task not found",
+          });
+        }
+
+        /* ✅ UPDATE CALENDAR EVENT */
+        const updateCalendarSql = `
         UPDATE calendar_events
         SET 
           title = ?,
@@ -1823,20 +1823,24 @@ app.put(
           AND reference_id = ?
       `;
 
-      db.query(updateCalendarSql, [
-        `Task: ${title}`,
-        due_date,
-        due_date,
-        priority,
-        assigned_to || req.user.id,
-        id,
-      ]);
+        db.query(updateCalendarSql, [
+          `Task: ${title}`,
+          due_date,
+          due_date,
+          priority,
+          assigned_to || req.user.id,
+          id,
+        ]);
 
-      res.json({
-        success: true,
-        message: "Task updated successfully!",
+        res.json({
+          success: true,
+          message: "Task updated successfully!",
+        });
       });
-    });
+    } catch (error) {
+      console.error("Task Update Error:", error);
+      res.status(500).json({ error: "Failed to update task with files" });
+    }
   }
 );
 
@@ -2168,6 +2172,7 @@ app.get("/tasks/view/:taskId", verifyToken, (req, res) => {
 });
 
 // UPDATE TASK STATUS
+// UPDATE TASK STATUS
 app.put(
   "/tasks/status/:taskId",
   verifyToken,
@@ -2193,34 +2198,10 @@ app.put(
     }
 
     try {
-      const newFiles = [];
+      let newFiles = [];
       if (req.files && req.files.length > 0) {
-        const taskTitle = req.headers["x-task-title"] || "task";
-        const safeTaskTitle = taskTitle.replace(/[^a-z0-9]/gi, "_").toLowerCase();
-
-        for (const f of req.files) {
-          if (status === "COMPLETED" && path.extname(f.path).toLowerCase() !== '.zip') {
-            const zipPath = path.join(path.dirname(f.path), `${safeTaskTitle}.zip`);
-            const output = fs.createWriteStream(zipPath);
-            const archive = archiver('zip', { zlib: { level: 9 } });
-
-            await new Promise((resolve, reject) => {
-              output.on('close', resolve);
-              archive.on('error', reject);
-              archive.pipe(output);
-              archive.file(f.path, { name: path.basename(f.path) }); // Keep original name inside
-              archive.finalize();
-            });
-
-            if (fs.existsSync(f.path)) fs.unlinkSync(f.path);
-
-            let rel = path.relative(__dirname, zipPath).replace(/\\/g, "/");
-            newFiles.push(rel.startsWith("/") ? rel : "/" + rel);
-          } else {
-            let rel = path.relative(__dirname, f.path).replace(/\\/g, "/");
-            newFiles.push(rel.startsWith("/") ? rel : "/" + rel);
-          }
-        }
+        // ✅ Upload directly to Cloudinary (Task Completion)
+        newFiles = await uploadMultipleToCloudinary(req.files, "crm_uploads/tasks/completed");
       }
 
       const finalAttachments = [...existingFilesList, ...newFiles];
@@ -2787,7 +2768,9 @@ app.get('/user/projects', verifyToken, (req, res) => {
       p.attachments,
       u2.name AS assigned_by_name,
       d.name AS assigned_by_designation,
-      pr.status AS running_status
+      pr.status AS running_status,
+      p.completion_description,
+      p.file_paths
     FROM projects p
     LEFT JOIN users u2 ON p.assigned_by = u2.id
     LEFT JOIN designations d ON u2.designation = d.id
@@ -2804,6 +2787,50 @@ app.get('/user/projects', verifyToken, (req, res) => {
     }
     res.json(result);
   });
+});
+
+// ✅ PROJECT COMPLETION ROUTE (MISSING FIX)
+app.put("/user/projects/complete/:id", verifyToken, uploadProjectFiles.array("attachments", 5), async (req, res) => {
+  const { id } = req.params;
+  const { description } = req.body;
+
+  try {
+    let existingAttachments = [];
+    try {
+      existingAttachments = req.body.existingAttachments ? JSON.parse(req.body.existingAttachments) : [];
+    } catch (e) {
+      existingAttachments = [];
+    }
+
+    let newFiles = [];
+    if (req.files && req.files.length > 0) {
+      newFiles = await uploadMultipleToCloudinary(req.files, "crm_uploads/projects/completed");
+    }
+
+    const finalAttachments = [...existingAttachments, ...newFiles];
+
+    const sql = `
+      UPDATE projects 
+      SET status = 'COMPLETED', attachments = ?, completion_description = ?, updated_at = NOW() 
+      WHERE project_id = ?
+    `;
+
+    db.query(sql, [JSON.stringify(finalAttachments), description, id], (err, result) => {
+      if (err) {
+        console.error("Project completion error:", err);
+        return res.status(500).json({ error: "Failed to complete project" });
+      }
+
+      if (result.affectedRows === 0) {
+        return res.status(404).json({ error: "Project not found" });
+      }
+
+      res.json({ success: true, message: "Project completed successfully" });
+    });
+  } catch (error) {
+    console.error("Project Completion Server Error:", error);
+    res.status(500).json({ error: "Internal Server Error" });
+  }
 });
 
 // DOWNLOAD ALL PROJECT FILES (ZIP)
@@ -2855,7 +2882,7 @@ app.get("/user/projects/download-all/:projectId", async (req, res) => {
   }
 });
 
-app.post("/admin/projects/add", verifyToken, authorize("admin"), uploadProjectFiles.array("attachments", 5), (req, res) => {
+app.post("/admin/projects/add", verifyToken, authorize("admin"), uploadProjectFiles.array("attachments", 5), async (req, res) => {
 
   const {
     project_name,
@@ -2870,69 +2897,69 @@ app.post("/admin/projects/add", verifyToken, authorize("admin"), uploadProjectFi
 
   const assigned_by = req.user.id;
 
-  // ✅ Handle uploaded files
-  const attachments = req.files
-    ? req.files.map((file) => {
-      let relativePath = path.relative(__dirname, file.path).replace(/\\/g, "/");
-      if (!relativePath.startsWith("/")) {
-        relativePath = "/" + relativePath;
-      }
-      return relativePath;
-    })
-    : [];
+  try {
+    // ✅ Handle uploaded files (Cloudinary)
+    let attachments = [];
+    if (req.files && req.files.length > 0) {
+      attachments = await uploadMultipleToCloudinary(req.files, "crm_uploads/projects");
+    }
 
-  const sql = `
+    const sql = `
     INSERT INTO projects
       (project_name, description, company_name, phone,
         assigned_to, assigned_by, email, source, due_date, attachments)
     VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `;
 
-  db.query(sql, [
-    project_name,
-    description,
-    company_name,
-    phone,
-    assigned_to || null,
-    assigned_by,
-    email,
-    source,
-    due_date,
-    JSON.stringify(attachments)
-  ], (err, result) => {
+    db.query(sql, [
+      project_name,
+      description,
+      company_name,
+      phone,
+      assigned_to || null,
+      assigned_by,
+      email,
+      source,
+      due_date,
+      JSON.stringify(attachments)
+    ], (err, result) => {
 
-    if (err) return res.status(500).json({ error: err.message });
+      if (err) return res.status(500).json({ error: err.message });
 
-    const projectId = result.insertId;
+      const projectId = result.insertId;
 
-    console.log("📋 Project created successfully. ID:", projectId);
-    console.log("📅 Syncing project due date to calendar:", due_date);
+      console.log("📋 Project created successfully. ID:", projectId);
+      console.log("📅 Syncing project due date to calendar:", due_date);
 
-    // ✅ Calendar Sync - Ensure due_date is in proper format
-    // If due_date is just a date (YYYY-MM-DD), append time for full datetime
-    const formattedDueDate = due_date.includes('T') ? due_date : `${due_date} 23: 59: 59`;
+      // ✅ Calendar Sync - Ensure due_date is in proper format
+      // If due_date is just a date (YYYY-MM-DD), append time for full datetime
+      const formattedDueDate = due_date.includes('T') ? due_date : `${due_date} 23: 59: 59`;
 
-    syncCalendarEvent({
-      title: `Project Due: ${project_name}`,
-      start_datetime: formattedDueDate,
-      end_datetime: formattedDueDate,
-      event_type: "PROJECT",
-      user_id: assigned_to || assigned_by,
-      reference_id: projectId,
-      reference_type: "projects"
-    }, (syncErr) => {
-      if (syncErr) {
-        console.error("⚠️ Warning: Project created but calendar sync failed");
-      }
+      syncCalendarEvent({
+        title: `Project Due: ${project_name}`,
+        start_datetime: formattedDueDate,
+        end_datetime: formattedDueDate,
+        event_type: "PROJECT",
+        user_id: assigned_to || assigned_by,
+        reference_id: projectId,
+        reference_type: "projects"
+      }, (syncErr) => {
+        if (syncErr) {
+          console.error("⚠️ Warning: Project created but calendar sync failed");
+        }
+      });
+
+      res.status(201).json({
+        success: true,
+        message: "Project + Calendar Event Created",
+        projectId,
+        attachments
+      });
     });
-
-    res.status(201).json({
-      success: true,
-      message: "Project + Calendar Event Created",
-      projectId,
-      attachments
-    });
-  });
+  } catch (error) {
+    console.error("Project Create Error:", error);
+    res.status(500).json({ error: "Failed to create project" });
+  }
 });
 
 
@@ -2960,7 +2987,7 @@ app.put('/admin/projects/assign', verifyToken, authorize('admin'), (req, res) =>
 });
 
 // Update Project
-app.put("/admin/projects/edit/:id", verifyToken, authorize("admin"), uploadProjectFiles.array("attachments", 5), (req, res) => {
+app.put("/admin/projects/edit/:id", verifyToken, authorize("admin"), uploadProjectFiles.array("attachments", 5), async (req, res) => {
 
   const { id } = req.params;
   const { project_name, due_date, company_name, email, phone, description, source, assigned_to } = req.body;
@@ -2973,15 +3000,10 @@ app.put("/admin/projects/edit/:id", verifyToken, authorize("admin"), uploadProje
     existingAttachments = [];
   }
 
-  const newFiles = req.files
-    ? req.files.map((file) => {
-      let relativePath = path.relative(__dirname, file.path).replace(/\\/g, "/");
-      if (!relativePath.startsWith("/")) {
-        relativePath = "/" + relativePath;
-      }
-      return relativePath;
-    })
-    : [];
+  let newFiles = [];
+  if (req.files && req.files.length > 0) {
+    newFiles = await uploadMultipleToCloudinary(req.files, "crm_uploads/projects");
+  }
 
   const finalAttachments = [...existingAttachments, ...newFiles];
 

@@ -54,6 +54,14 @@ const Projects = () => {
   }
 
   const handleDownloadFile = (filePath) => {
+    if (!filePath) return;
+
+    // ✅ Check if it's a Cloudinary URL
+    if (filePath.startsWith("http")) {
+      window.open(filePath, "_blank");
+      return;
+    }
+
     const downloadUrl = `${api.defaults.baseURL}/admin/projects/download?path=${encodeURIComponent(filePath)}`;
     window.location.href = downloadUrl;
   };

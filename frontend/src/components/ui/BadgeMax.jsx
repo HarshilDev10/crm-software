@@ -1,6 +1,4 @@
 import React, { useEffect, useState } from "react";
-import Stack from "@mui/material/Stack";
-import Badge from "@mui/material/Badge";
 import { FiMail, FiBell, FiX, FiCheckCircle, FiTrash2, FiClock } from "react-icons/fi";
 import axios from "axios";
 import toast from "react-hot-toast";

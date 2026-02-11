@@ -109,6 +109,13 @@ const Tasks = () => {
 
   const handleDownloadTaskFile = (filePath) => {
     if (!filePath) return;
+
+    // ✅ Check if it's a Cloudinary URL (starts with http/https)
+    if (filePath.startsWith("http")) {
+      window.open(filePath, "_blank");
+      return;
+    }
+
     const filename = filePath.split('/').pop();
     const downloadUrl = `${api.defaults.baseURL}/tasks/download/${encodeURIComponent(filename)}`;
     window.location.href = downloadUrl;
