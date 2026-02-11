@@ -2887,7 +2887,7 @@ app.get('/user/projects', verifyToken, (req, res) => {
 });
 
 // DOWNLOAD ALL PROJECT FILES (ZIP)
-app.get("/user/projects/download-all/:projectId", verifyToken, async (req, res) => {
+app.get("/user/projects/download-all/:projectId", async (req, res) => {
   const { projectId } = req.params;
 
   try {

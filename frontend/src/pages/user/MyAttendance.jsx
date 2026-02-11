@@ -84,13 +84,6 @@ const MyAttendance = () => {
           toast.error(errMsg, { id: toastId });
         }
       },
-      (err) => {
-        let msg = "Location error";
-        if (err.code === 1) msg = "Location permission denied. Please allow GPS access in your browser settings.";
-        else if (err.code === 2) msg = "Position unavailable. Please ensure GPS is active.";
-        else if (err.code === 3) msg = "Location request timed out.";
-        toast.error(msg, { id: toastId });
-      },
       {
         enableHighAccuracy: true,
         timeout: 10000,
