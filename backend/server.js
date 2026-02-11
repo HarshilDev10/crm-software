@@ -2916,22 +2916,14 @@ app.get("/user/projects/download-all/:projectId", verifyToken, async (req, res) 
       archive.pipe(res);
 
       files.forEach((filename) => {
-        // Filenames in DB are likely full paths or relative paths?
-        // In "/tasks/edit", we saw: "/uploads/tasks/filename".
-        // In "projectStorage", we save just filename?
-        // Let's assume standard behavior: could be full path or just filename.
-        // We need to handle both.
-
-        const fullPath = path.join(__dirname, "uploads", filename);
-
-
-        // If the DB path includes "uploads/projects", great.
-        // If it's just "project.pdf", great.
-        // Since we use path.basename, we get "project.pdf".
-        // Then we join with __dirname + uploads/projects.
+        let cleanPath = filename;
+        if (cleanPath.startsWith("/uploads/")) {
+          cleanPath = cleanPath.replace("/uploads/", "");
+        }
+        const fullPath = path.join(__dirname, "uploads", cleanPath);
 
         if (fs.existsSync(fullPath)) {
-          archive.file(fullPath, { name: safeFilename });
+          archive.file(fullPath, { name: path.basename(fullPath) });
         }
       });
 
@@ -3054,8 +3046,23 @@ app.put("/admin/projects/edit/:id", verifyToken, authorize("admin"), uploadProje
   const { project_name, due_date, company_name, email, phone, description, source, assigned_to } = req.body;
 
   // ✅ Handle file merging
-  const existingAttachments = JSON.parse(req.body.existingAttachments || "[]");
-  const newFiles = req.files ? req.files.map(f => f.filename) : [];
+  let existingAttachments = [];
+  try {
+    existingAttachments = req.body.existingAttachments ? JSON.parse(req.body.existingAttachments) : [];
+  } catch (e) {
+    existingAttachments = [];
+  }
+
+  const newFiles = req.files
+    ? req.files.map((file) => {
+      let relativePath = path.relative(__dirname, file.path).replace(/\\/g, "/");
+      if (!relativePath.startsWith("/")) {
+        relativePath = "/" + relativePath;
+      }
+      return relativePath;
+    })
+    : [];
+
   const finalAttachments = [...existingAttachments, ...newFiles];
 
   const sql = `

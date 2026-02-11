@@ -107,6 +107,13 @@ const Tasks = () => {
     toast.success("Generating ZIP archive...");
   };
 
+  const handleDownloadTaskFile = (filePath) => {
+    if (!filePath) return;
+    const filename = filePath.split('/').pop();
+    const downloadUrl = `${api.defaults.baseURL}/tasks/download/${encodeURIComponent(filename)}`;
+    window.location.href = downloadUrl;
+  };
+
   const isOverdue = (dueDate) => {
     if (!dueDate) return false;
     const today = new Date();
@@ -568,20 +575,32 @@ const Tasks = () => {
                     {JSON.parse(typeof editTask.attachments === 'string' ? editTask.attachments : JSON.stringify(editTask.attachments)).map((file, index) => (
                       <div
                         key={index}
-                        className="flex justify-between items-center bg-blue-50 px-3 py-2 rounded-lg border border-blue-100"
+                        className="flex flex-col gap-2 p-3 bg-blue-50 rounded-xl border border-blue-100 group"
                       >
-                        <p className="text-sm text-slate-700 truncate">
-                          {file.split('/').pop().split('-').slice(1).join('-') || file.split('/').pop()}
-                        </p>
+                        <div className="flex justify-between items-center gap-3">
+                          <p className="text-sm font-bold text-slate-700 truncate flex-1">
+                            {file.split('/').pop().split('-').slice(1).join('-') || file.split('/').pop()}
+                          </p>
 
-                        <button
-                          type="button"
-                          onClick={() => removeExistingAttachment(index)}
-                          className="text-rose-500 hover:text-rose-700 font-bold"
-                          title="Remove existing file"
-                        >
-                          ❌
-                        </button>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadTaskFile(file)}
+                              className="p-1.5 text-blue-600 hover:bg-blue-100 rounded-lg transition-colors"
+                              title="Download File"
+                            >
+                              <FiDownload size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removeExistingAttachment(index)}
+                              className="p-1.5 text-rose-500 hover:bg-rose-100 rounded-lg transition-colors"
+                              title="Remove existing file"
+                            >
+                              <FiTrash size={14} />
+                            </button>
+                          </div>
+                        </div>
                       </div>
                     ))}
                   </div>

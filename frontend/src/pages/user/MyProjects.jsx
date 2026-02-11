@@ -79,6 +79,12 @@ const MyProjects = () => {
     const downloadUrl = `${api.defaults.baseURL}/admin/projects/download?path=${encodeURIComponent(filePath)}`;
     window.location.href = downloadUrl;
   };
+
+  const handleDownloadAllAsZIP = (projectId) => {
+    const downloadUrl = `${api.defaults.baseURL}/user/projects/download-all/${projectId}`;
+    window.location.href = downloadUrl;
+    toast.success("Generating ZIP archive...");
+  };
   const submitProjectAction = async () => {
     if (actionLoading) return;
 
@@ -359,6 +365,12 @@ const MyProjects = () => {
                 <button onClick={() => openViewModal(project)} className="w-full py-3 bg-slate-50 text-slate-600 font-bold rounded-xl text-sm hover:bg-slate-100 transition-all flex items-center justify-center gap-2">
                   <FiEye /> VIEW FULL DETAILS
                 </button>
+                <button
+                  onClick={() => handleDownloadAllAsZIP(project.project_id)}
+                  className="w-full py-3 bg-blue-50 text-blue-600 font-bold rounded-xl text-xs hover:bg-blue-600 hover:text-white transition-all border border-blue-100 flex items-center justify-center gap-2"
+                >
+                  <FiDownload /> DOWNLOAD ALL FILES
+                </button>
               </div>
             </div>
           ))
@@ -422,6 +434,62 @@ const MyProjects = () => {
                   <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100 text-sm text-slate-600 leading-relaxed font-medium whitespace-pre-wrap min-h-[120px]">
                     {selectedProject.description || "No description provided for this project."}
                   </div>
+                </div>
+
+                {/* ATTACHMENTS SECTION */}
+                <div className="mt-8">
+                  {(() => {
+                    const filePaths = selectedProject.file_paths
+                      ? JSON.parse(selectedProject.file_paths || "[]")
+                      : (typeof selectedProject.attachments === 'string'
+                        ? JSON.parse(selectedProject.attachments || "[]")
+                        : (selectedProject.attachments || []));
+
+                    if (filePaths.length === 0) return null;
+
+                    return (
+                      <>
+                        <div className="flex items-center justify-between mb-4">
+                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Project Attachments ({filePaths.length})</label>
+                          <button
+                            onClick={() => handleDownloadAllAsZIP(selectedProject.project_id)}
+                            className="bg-blue-50 text-blue-600 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest border border-blue-100 hover:bg-blue-600 hover:text-white transition-all transform active:scale-95"
+                          >
+                            Download All
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {filePaths.map((path, idx) => {
+                            const isFinal = selectedProject.status === 'COMPLETED' && idx === filePaths.length - 1;
+                            return (
+                              <button
+                                key={idx}
+                                onClick={() => handleDownloadFile(path)}
+                                className={`flex items-center justify-between p-4 rounded-2xl border transition-all group relative overflow-hidden ${isFinal
+                                  ? "bg-emerald-50 border-emerald-200 hover:border-emerald-400 hover:shadow-lg"
+                                  : "bg-white border-slate-200 hover:border-blue-400 hover:shadow-md"
+                                  }`}
+                              >
+                                <div className="flex items-center gap-3 relative z-10">
+                                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${isFinal ? "bg-white text-emerald-600 shadow-sm" : "bg-blue-50 text-blue-600"
+                                    }`}>
+                                    <FiDownload size={20} />
+                                  </div>
+                                  <div className="text-left">
+                                    <p className="text-[10px] font-black text-slate-800 line-clamp-1 max-w-[120px]">{path.split('/').pop()}</p>
+                                    <p className={`text-[10px] font-bold uppercase tracking-widest ${isFinal ? "text-emerald-500" : "text-slate-400"}`}>
+                                      {isFinal ? "Final Version" : "Attachment"}
+                                    </p>
+                                  </div>
+                                </div>
+                                <FiDownload className={`relative z-10 transition-colors ${isFinal ? "text-emerald-200 group-hover:text-emerald-500" : "text-slate-200 group-hover:text-blue-500"}`} size={16} />
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
 
