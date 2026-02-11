@@ -20,6 +20,7 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const cron = require("node-cron");
 const twilio = require("twilio");
+const { uploadMultipleToCloudinary } = require("./utils/cloudinaryUpload");
 
 
 const client = twilio(
@@ -108,113 +109,32 @@ app.get("/monthly/stats", (req, res) => {
   });
 });
 
-//MULTER CONFIG
+//MULTER CONFIG - TEMP STORAGE FOR CLOUDINARY
 const path = require("path");
 const multer = require("multer");
 
-const storage = multer.diskStorage({
+// Single temp storage for all uploads (files will be uploaded to Cloudinary)
+const tempStorage = multer.diskStorage({
   destination: (req, file, cb) => {
-    const targetDir = path.join(__dirname, "uploads/profile");
-    if (!fs.existsSync(targetDir)) {
-      fs.mkdirSync(targetDir, { recursive: true });
+    const tempDir = path.join(__dirname, "temp");
+    if (!fs.existsSync(tempDir)) {
+      fs.mkdirSync(tempDir, { recursive: true });
     }
-    cb(null, targetDir);
-  },
-
-  filename: (req, file, cb) => {
-    const name = req.body.name || "user";
-    const userName = name.replace(/\s+/g, "_");
-    const ext = path.extname(file.originalname);
-    cb(null, `${Date.now()}_${userName}${ext}`);
-  },
-});
-
-const upload = multer({ storage });
-
-/* ✅ TASK FILE STORAGE */
-/* ✅ TASK FILE STORAGE */
-const taskStorage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    let name = req.headers["x-task-title"] || "uncategorized";
-    name = name.length > 50 ? name.substring(0, 50) : name;
-    const safeName = name.replace(/[^a-z0-9]/gi, "_").toLowerCase();
-
-    // Construct Path: uploads/tasks/task_title
-    const targetDir = path.join(__dirname, "uploads", "tasks", safeName);
-
-    try {
-      if (!fs.existsSync(targetDir)) {
-        fs.mkdirSync(targetDir, { recursive: true });
-      }
-      cb(null, targetDir);
-    } catch (err) {
-      console.error("Error creating task subdirectory:", err);
-      // Fallback
-      cb(null, path.join(__dirname, "uploads", "tasks"));
-    }
-  },
-
-  filename: (req, file, cb) => {
-    // Keep original name as requested
-    cb(null, file.originalname);
-  },
-});
-
-const uploadTaskFiles = multer({ storage: taskStorage });
-
-/* ✅ PROJECT FILE STORAGE (PLATFORM SAFE) */
-
-
-const projectStorage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    let name = req.headers["x-project-name"] || "uncategorized";
-    name = name.length > 50 ? name.substring(0, 50) : name;
-    const safeName = name.replace(/[^a-z0-9]/gi, "_").toLowerCase();
-
-    const targetDir = path.join(__dirname, "uploads", "projects", safeName);
-
-    try {
-      if (!fs.existsSync(targetDir)) {
-        fs.mkdirSync(targetDir, { recursive: true });
-      }
-      cb(null, targetDir);
-    } catch (err) {
-      console.error("Error creating project subdirectory:", err);
-      // Fallback
-      cb(null, path.join(__dirname, "uploads", "projects"));
-    }
+    cb(null, tempDir);
   },
   filename: (req, file, cb) => {
-    cb(null, file.originalname);
-  },
+    // Use timestamp + original name to avoid conflicts
+    cb(null, `${Date.now()}_${file.originalname}`);
+  }
 });
 
-const uploadProjectFiles = multer({ storage: projectStorage });
+// All upload instances use temp storage
+const upload = multer({ storage: tempStorage });
+const uploadTaskFiles = multer({ storage: tempStorage });
+const uploadProjectFiles = multer({ storage: tempStorage });
+const uploadProjectReportFiles = multer({ storage: tempStorage });
 
-/* ✅ PROJECT REPORT FILE STORAGE (FOR SESSION CLOSURES) */
-const projectReportStorage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    let name = req.headers["x-project-name"] || "uncategorized";
-    const safeName = name.replace(/[^a-z0-9]/gi, "_").toLowerCase();
-    const targetDir = path.join(__dirname, "uploads", "project_reports", safeName);
-
-    try {
-      if (!fs.existsSync(targetDir)) {
-        fs.mkdirSync(targetDir, { recursive: true });
-      }
-      cb(null, targetDir);
-    } catch (err) {
-      console.error("Error creating project report subdirectory:", err);
-      cb(null, path.join(__dirname, "uploads", "project_reports"));
-    }
-  },
-  filename: (req, file, cb) => {
-    cb(null, file.originalname); // DO NOT RENAME
-  },
-});
-
-const uploadProjectReportFiles = multer({ storage: projectReportStorage });
-
+// NOTE: /uploads static serving will be removed after migration
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 //REGISTER USERS
@@ -3264,12 +3184,12 @@ app.put("/user/projects/complete/:id", verifyToken, uploadProjectFiles.array("at
   const { id } = req.params;
   const { description } = req.body;
 
-let existingFilesList = [];
-try {
-  existingFilesList = JSON.parse(req.body.existingAttachments || "[]");
-} catch {
-  existingFilesList = [];
-}
+  let existingFilesList = [];
+  try {
+    existingFilesList = JSON.parse(req.body.existingAttachments || "[]");
+  } catch {
+    existingFilesList = [];
+  }
 
   if (!description || !description.trim()) {
     return res.status(400).json({ error: "Completion description is required" });
@@ -3315,8 +3235,8 @@ try {
 
     const sql = "UPDATE projects SET status = 'COMPLETED', attachments = ?, completion_desc = ? WHERE project_id = ? AND assigned_to = ?";
     if (result.affectedRows === 0) {
-  return res.status(404).json({ error: "Project not found or not assigned to you" });
-}
+      return res.status(404).json({ error: "Project not found or not assigned to you" });
+    }
 
     db.query(sql, [JSON.stringify(finalFiles), description, id, req.user.id], (err, result) => {
       if (err) {
