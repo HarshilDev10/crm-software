@@ -224,14 +224,9 @@ const Tasks = () => {
       });
 
       toast.success("Task Created Successfully!");
-
       setModal(false);
-
       setTaskFiles([]);
-
-      fetchToDoTasks();
-      fetchCompletedTaskData();
-      fetchInProgressData();
+      fetchAllData();
     } catch (err) {
       console.log(err);
       toast.error("Failed to Create Task!");
@@ -265,14 +260,9 @@ const Tasks = () => {
       });
 
       toast.success("Task Updated Successfully!");
-
       setEditModal(false);
-
       setTaskFiles([]);
-
-      fetchToDoTasks();
-      fetchCompletedTaskData();
-      fetchInProgressData();
+      fetchAllData();
     } catch (err) {
       console.log(err);
       toast.error("Failed to Update Task!");

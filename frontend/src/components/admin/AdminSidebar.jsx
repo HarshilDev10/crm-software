@@ -3,19 +3,21 @@ import { useState, useEffect } from "react";
 import {
   RiMenu2Fill,
   RiCloseFill,
-  RiDashboardLine,
-  RiGroupLine,
-  RiBriefcaseLine,
+  RiDashboard3Line,
+  RiUserStarLine,
+  RiBuildingLine,
+  RiUserSettingsLine,
   RiTaskLine,
-  RiUser3Line,
-  RiFolderChartLine,
-  RiCalendar2Line,
+  RiTeamLine,
+  RiFolder2Line,
+  RiCalendarLine,
   RiVideoChatLine,
   RiLogoutBoxRLine,
   RiPhoneLine,
-  RiChat1Line,
+  RiChatVoiceLine,
+  RiFingerprintLine,
+  RiBarChartGroupedLine
 } from "react-icons/ri";
-import { TbReportAnalytics } from "react-icons/tb";
 import logo from "../../assets/logo.png";
 
 const AdminSidebar = () => {
@@ -27,19 +29,19 @@ const AdminSidebar = () => {
   }, [location.pathname]);
 
   const menu = [
-    { name: "Dashboard", path: "/admin/dashboard", icon: <RiDashboardLine /> },
-    { name: "Leads", path: "/admin/leads", icon: <RiGroupLine /> },
-    { name: "Departments", path: "/admin/departments", icon: <RiBriefcaseLine /> },
-    { name: "Designations", path: "/admin/designations", icon: <RiBriefcaseLine /> },
+    { name: "Dashboard", path: "/admin/dashboard", icon: <RiDashboard3Line /> },
+    { name: "Leads", path: "/admin/leads", icon: <RiUserStarLine /> },
+    { name: "Departments", path: "/admin/departments", icon: <RiBuildingLine /> },
+    { name: "Designations", path: "/admin/designations", icon: <RiUserSettingsLine /> },
     { name: "Tasks", path: "/admin/tasks", icon: <RiTaskLine /> },
-    { name: "Users", path: "/admin/users", icon: <RiUser3Line /> },
-    { name: "Reports", path: "/admin/report", icon: <TbReportAnalytics /> },
-    { name: "Projects", path: "/admin/projects", icon: <RiFolderChartLine /> },
-    { name: "Calendar", path: "/admin/calendar", icon: <RiCalendar2Line /> },
+    { name: "Users", path: "/admin/users", icon: <RiTeamLine /> },
+    { name: "Reports", path: "/admin/report", icon: <RiBarChartGroupedLine /> },
+    { name: "Projects", path: "/admin/projects", icon: <RiFolder2Line /> },
+    { name: "Calendar", path: "/admin/calendar", icon: <RiCalendarLine /> },
     { name: "Meetings", path: "/admin/meetings", icon: <RiVideoChatLine /> },
     { name: "Call History", path: "/admin/callhistory", icon: <RiPhoneLine /> },
-    { name: "SMS History", path: "/admin/smshistory", icon: <RiChat1Line /> },
-    { name: "Attendance", path: "/admin/attendance", icon: <RiCalendar2Line /> },
+    { name: "SMS History", path: "/admin/smshistory", icon: <RiChatVoiceLine /> },
+    { name: "Attendance", path: "/admin/attendance", icon: <RiFingerprintLine /> },
   ];
 
   return (

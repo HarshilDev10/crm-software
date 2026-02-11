@@ -20,22 +20,41 @@ const MyAttendance = () => {
   });
 
   const fetchData = async () => {
-    try {
-      setLoading(true);
-      const [statusRes, logsRes, leavesRes] = await Promise.all([
-        api.get('/attendance/status'),
-        api.get('/attendance/my-logs'),
-        api.get('/leave-requests/my')
-      ]);
-      setStatus(statusRes.data);
-      setLogs(logsRes.data);
-      setLeaveRequests(leavesRes.data);
-    } catch (err) {
-      console.error(err);
-      toast.error("Failed to fetch attendance data");
-    } finally {
-      setLoading(false);
-    }
+    setLoading(true);
+
+    // Fetch individual parts with their own error handling
+    const fetchStatus = async () => {
+      try {
+        const res = await api.get('/attendance/status');
+        setStatus(res.data);
+      } catch (err) {
+        console.error("Status fetch error:", err);
+        // toast.error("Could not load today's status");
+      }
+    };
+
+    const fetchLogs = async () => {
+      try {
+        const res = await api.get('/attendance/my-logs');
+        setLogs(res.data);
+      } catch (err) {
+        console.error("Logs fetch error:", err);
+        toast.error("Could not load attendance logs");
+      }
+    };
+
+    const fetchLeaves = async () => {
+      try {
+        const res = await api.get('/leave-requests/my');
+        setLeaveRequests(res.data);
+      } catch (err) {
+        console.error("Leaves fetch error:", err);
+        toast.error("Could not load leave requests");
+      }
+    };
+
+    await Promise.allSettled([fetchStatus(), fetchLogs(), fetchLeaves()]);
+    setLoading(false);
   };
 
   useEffect(() => {
@@ -43,48 +62,54 @@ const MyAttendance = () => {
   }, []);
 
   const handleAttendance = (endpoint) => {
-    if (!navigator.geolocation) return toast.error("GPS not supported.");
+    if (!navigator.geolocation) {
+      return toast.error("GPS is not supported by your browser.");
+    }
 
-    // Simple permission prompt before action
-    if (!window.confirm("To mark attendance, we need your location. Proceed?")) return;
-
-    const toastId = toast.loading("Checking location...");
+    const toastId = toast.loading("Requesting location access...");
 
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
+        toast.loading("Verifying office location...", { id: toastId });
         try {
           const loc = {
             lat: pos.coords.latitude,
             lng: pos.coords.longitude
           };
           const res = await api.post(endpoint, loc);
-          toast.success(res.data.message || "Attendance marked!", { id: toastId });
+          toast.success(res.data.message || "Action successful!", { id: toastId });
           fetchData();
         } catch (err) {
-          toast.error(err.response?.data?.error || "Request failed", { id: toastId });
+          const errMsg = err.response?.data?.error || "Connection error. Please try again.";
+          toast.error(errMsg, { id: toastId });
         }
       },
       (err) => {
         let msg = "Location error";
-        if (err.code === 1) msg = "Permission denied. Please enable GPS.";
-        else if (err.code === 2) msg = "GPS unavailable. Turn it on.";
-        else if (err.code === 3) msg = "Location timeout.";
+        if (err.code === 1) msg = "Location permission denied. Please allow GPS access in your browser settings.";
+        else if (err.code === 2) msg = "Position unavailable. Please ensure GPS is active.";
+        else if (err.code === 3) msg = "Location request timed out.";
         toast.error(msg, { id: toastId });
       },
-      { enableHighAccuracy: true, timeout: 8000 }
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 0
+      }
     );
   };
 
   const handleLeaveSubmit = async (e) => {
     e.preventDefault();
+    const submitToast = toast.loading("Submitting request...");
     try {
       await api.post('/leave-requests', leaveForm);
-      toast.success("Leave request submitted!");
+      toast.success("Leave request submitted successfully!", { id: submitToast });
       setLeaveModal(false);
       setLeaveForm({ leave_type: 'CASUAL', start_date: '', end_date: '', reason: '' });
       fetchData();
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to submit leave request");
+      toast.error(err.response?.data?.error || "Failed to submit request", { id: submitToast });
     }
   };
 

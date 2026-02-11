@@ -11,20 +11,30 @@ const Attendance = () => {
   const [activeTab, setActiveTab] = useState('attendance');
 
   const fetchData = async () => {
-    try {
-      setLoading(true);
-      const [attRes, leavesRes] = await Promise.all([
-        api.get(`/admin/attendance?date=${selectedDate}`),
-        api.get('/admin/leave-requests')
-      ]);
-      setAttendance(attRes.data);
-      setLeaveRequests(leavesRes.data);
-    } catch (err) {
-      console.error(err);
-      toast.error("Failed to fetch data");
-    } finally {
-      setLoading(false);
-    }
+    setLoading(true);
+
+    const fetchDaily = async () => {
+      try {
+        const res = await api.get(`/admin/attendance?date=${selectedDate}`);
+        setAttendance(res.data);
+      } catch (err) {
+        console.error("Daily attendance fetch error:", err);
+        toast.error("Failed to load daily attendance");
+      }
+    };
+
+    const fetchLeaves = async () => {
+      try {
+        const res = await api.get('/admin/leave-requests');
+        setLeaveRequests(res.data);
+      } catch (err) {
+        console.error("Leave requests fetch error:", err);
+        toast.error("Failed to load leave requests");
+      }
+    };
+
+    await Promise.allSettled([fetchDaily(), fetchLeaves()]);
+    setLoading(false);
   };
 
   useEffect(() => {
@@ -128,11 +138,11 @@ const Attendance = () => {
                     </td>
                     <td className="p-4 text-center">
                       <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase ${user.status === 'PRESENT' ? 'bg-emerald-100 text-emerald-700' :
-                          user.status === 'LATE' ? 'bg-amber-100 text-amber-700' :
-                            user.status === 'HALF_DAY' ? 'bg-orange-100 text-orange-700' :
-                              user.status === 'ON_LEAVE' ? 'bg-indigo-100 text-indigo-700' :
-                                user.status === 'ABSENT' ? 'bg-rose-100 text-rose-700' :
-                                  'bg-slate-100 text-slate-400'
+                        user.status === 'LATE' ? 'bg-amber-100 text-amber-700' :
+                          user.status === 'HALF_DAY' ? 'bg-orange-100 text-orange-700' :
+                            user.status === 'ON_LEAVE' ? 'bg-indigo-100 text-indigo-700' :
+                              user.status === 'ABSENT' ? 'bg-rose-100 text-rose-700' :
+                                'bg-slate-100 text-slate-400'
                         }`}>
                         {user.status === 'LATE' ? 'Arrived Late' :
                           user.status === 'HALF_DAY' ? 'Half Day' :

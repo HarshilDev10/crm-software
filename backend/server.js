@@ -114,14 +114,18 @@ const multer = require("multer");
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    cb(null, path.join(__dirname, "uploads/profile"));
+    const targetDir = path.join(__dirname, "uploads/profile");
+    if (!fs.existsSync(targetDir)) {
+      fs.mkdirSync(targetDir, { recursive: true });
+    }
+    cb(null, targetDir);
   },
 
   filename: (req, file, cb) => {
-    const userName = req.body.name.replace(/\s+/g, "_");
+    const name = req.body.name || "user";
+    const userName = name.replace(/\s+/g, "_");
     const ext = path.extname(file.originalname);
-
-    cb(null, userName + ext);
+    cb(null, `${Date.now()}_${userName}${ext}`);
   },
 });
 
@@ -2335,15 +2339,35 @@ const OFFICE_LAT = 20.396308883826023;
 const OFFICE_LNG = 72.9128527164827;
 const ALLOWED_RADIUS_METERS = 200;
 
+// ✅ HELPER: GET CURRENT DATE/TIME IN IST (Asia/Kolkata)
+function getISTInfo() {
+  const now = new Date();
+  // IST is UTC + 5:30
+  const istOffset = 5.5 * 60 * 60 * 1000;
+  const istDate = new Date(now.getTime() + istOffset);
+
+  const dateStr = istDate.toISOString().split("T")[0];
+  const hours = istDate.getUTCHours();
+  const mins = istDate.getUTCMinutes();
+  const timeVal = hours * 100 + mins;
+
+  return { now, dateStr, timeVal };
+}
+
+// ✅ HELPER: ACCURATE DISTANCE CALCULATION (Haversine Formula)
 function getDistance(lat1, lon1, lat2, lon2) {
-  const meterPerDegree = 111320; // approx meters in 1 degree
+  const R = 6371e3; // Earth's radius in meters
+  const φ1 = (lat1 * Math.PI) / 180;
+  const φ2 = (lat2 * Math.PI) / 180;
+  const Δφ = ((lat2 - lat1) * Math.PI) / 180;
+  const Δλ = ((lon2 - lon1) * Math.PI) / 180;
 
-  const dLat = (lat2 - lat1) * meterPerDegree;
-  const dLon = (lon2 - lon1) * meterPerDegree;
+  const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
+    Math.cos(φ1) * Math.cos(φ2) *
+    Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 
-  const distance = Math.sqrt(dLat * dLat + dLon * dLon);
-
-  return distance; // meters
+  return R * c; // distance in meters
 }
 
 
@@ -2352,46 +2376,35 @@ app.post("/attendance/check-in", verifyToken, (req, res) => {
   const userId = req.user.id;
   let { lat, lng } = req.body;
 
-lat = parseFloat(lat);
-lng = parseFloat(lng);
+  lat = parseFloat(lat);
+  lng = parseFloat(lng);
 
-  const today = new Date().toISOString().split("T")[0];
-  const now = new Date();
-
-  // Validate location
-  if (!lat || !lng) {
-    return res.status(400).json({ error: "Location data required for check-in" });
+  if (isNaN(lat) || isNaN(lng)) {
+    return res.status(400).json({ error: "Valid location coordinates are required" });
   }
 
   const distance = getDistance(lat, lng, OFFICE_LAT, OFFICE_LNG);
   if (distance > ALLOWED_RADIUS_METERS) {
-    return res.status(403).json({ error: "You are not in your office!" });
+    return res.status(403).json({ error: `You are ${Math.round(distance)}m away. Please go inside the office radius.` });
   }
+
+  const { now, dateStr, timeVal } = getISTInfo();
 
   // Check if already checked in today
   const checkSql = "SELECT * FROM attendance WHERE user_id = ? AND date = ?";
-  db.query(checkSql, [userId, today], (err, results) => {
-    if (err) return res.status(500).json({ error: "Database error" });
-    if (results.length > 0) return res.status(400).json({ error: "Already checked in today" });
+  db.query(checkSql, [userId, dateStr], (err, results) => {
+    if (err) return res.status(500).json({ error: "Failed to check attendance records" });
+    if (results.length > 0) return res.status(400).json({ error: "You have already checked in for today" });
 
+    // Status logic based on IST time
     let status = "PRESENT";
-    const hours = now.getHours();
-    const minutes = now.getMinutes();
-    const timeVal = hours * 100 + minutes;
-
-    if (timeVal > 1230) {
-      status = "HALF_DAY";
-    } else if (timeVal > 1045) {
-      status = "LATE";
-    }
+    if (timeVal > 1230) status = "HALF_DAY";
+    else if (timeVal > 1045) status = "LATE";
 
     const sql = "INSERT INTO attendance (user_id, date, check_in, status) VALUES (?, ?, ?, ?)";
-    db.query(sql, [userId, today, now, status], (err, result) => {
-      if (err) {
-        console.error(err);
-        return res.status(500).json({ error: "Failed to check in" });
-      }
-      res.json({ success: true, message: "Checked in successfully", status });
+    db.query(sql, [userId, dateStr, now, status], (err) => {
+      if (err) return res.status(500).json({ error: "Failed to record check-in" });
+      res.json({ success: true, message: "Checked in successfully!", status });
     });
   });
 });
@@ -2399,49 +2412,41 @@ lng = parseFloat(lng);
 // CHECK-OUT
 app.post("/attendance/check-out", verifyToken, (req, res) => {
   const userId = req.user.id;
-let { lat, lng } = req.body;
+  let { lat, lng } = req.body;
 
-lat = parseFloat(lat);
-lng = parseFloat(lng);
-  const today = new Date().toISOString().split("T")[0];
-  const now = new Date();
+  lat = parseFloat(lat);
+  lng = parseFloat(lng);
 
-  // Validate location
-  if (!lat || !lng) {
-    return res.status(400).json({ error: "Location data required for check-out" });
+  if (isNaN(lat) || isNaN(lng)) {
+    return res.status(400).json({ error: "Valid location coordinates are required" });
   }
 
   const distance = getDistance(lat, lng, OFFICE_LAT, OFFICE_LNG);
   if (distance > ALLOWED_RADIUS_METERS) {
-    return res.status(403).json({ error: "You are not in your office!" });
+    return res.status(403).json({ error: "You are outside the office radius. Check-out aborted." });
   }
 
+  const { now, dateStr, timeVal } = getISTInfo();
+
   const checkSql = "SELECT * FROM attendance WHERE user_id = ? AND date = ? AND check_out IS NULL";
-  db.query(checkSql, [userId, today], (err, results) => {
-    if (err) return res.status(500).json({ error: "Database error" });
-    if (results.length === 0) return res.status(400).json({ error: "No active check-in found for today" });
+  db.query(checkSql, [userId, dateStr], (err, results) => {
+    if (err) return res.status(500).json({ error: "Internal server error" });
+    if (results.length === 0) return res.status(400).json({ error: "No active check-in found to close" });
 
     const attendanceId = results[0].id;
     const checkInTime = new Date(results[0].check_in);
     const diffMs = now - checkInTime;
     const totalHours = (diffMs / (1000 * 60 * 60)).toFixed(2);
 
-    let status = results[0].status;
-    const hours = now.getHours();
-    const minutes = now.getMinutes();
-    const timeVal = hours * 100 + minutes;
-
-    if (timeVal < 1230) {
-      status = "HALF_DAY";
+    let finalStatus = results[0].status;
+    if (timeVal < 1230 && finalStatus === "PRESENT") {
+      finalStatus = "HALF_DAY";
     }
 
     const sql = "UPDATE attendance SET check_out = ?, total_hours = ?, status = ? WHERE id = ?";
-    db.query(sql, [now, totalHours, status, attendanceId], (err, result) => {
-      if (err) {
-        console.error(err);
-        return res.status(500).json({ error: "Failed to check out" });
-      }
-      res.json({ success: true, message: "Checked out successfully", totalHours, status });
+    db.query(sql, [now, totalHours, finalStatus, attendanceId], (err) => {
+      if (err) return res.status(500).json({ error: "Failed to finalize check-out" });
+      res.json({ success: true, message: "Checked out successfully", totalHours, status: finalStatus });
     });
   });
 });
@@ -2449,11 +2454,11 @@ lng = parseFloat(lng);
 // GET TODAY'S STATUS
 app.get("/attendance/status", verifyToken, (req, res) => {
   const userId = req.user.id;
-  const today = new Date().toISOString().split("T")[0];
+  const { dateStr } = getISTInfo();
 
   const sql = "SELECT * FROM attendance WHERE user_id = ? AND date = ?";
-  db.query(sql, [userId, today], (err, results) => {
-    if (err) return res.status(500).json({ error: "Database error" });
+  db.query(sql, [userId, dateStr], (err, results) => {
+    if (err) return res.status(500).json({ error: "Internal server error" });
     res.json(results[0] || null);
   });
 });

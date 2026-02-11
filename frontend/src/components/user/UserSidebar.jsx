@@ -2,16 +2,18 @@ import { Link, useLocation } from "react-router-dom";
 import { useState, useEffect } from "react";
 import {
   RiMenu2Fill,
-  RiUser3Line,
-  RiGroupLine,
+  RiUserSmileLine,
+  RiUserStarLine,
   RiTaskLine,
   RiCloseFill,
-  RiBriefcaseLine,
-  RiRepeatLine,
-  RiCalendar2Line,
+  RiFolder2Line,
+  RiRepeat2Line,
+  RiCalendarLine,
+  RiVideoChatLine,
   RiLogoutBoxRLine,
   RiPhoneLine,
-  RiMessage2Line,
+  RiChatVoiceLine,
+  RiFingerprintLine,
   RiDashboardLine,
 } from "react-icons/ri";
 
@@ -26,16 +28,16 @@ const UserSidebar = () => {
   }, [location.pathname]);
 
   const menu = [
-    { name: "Profile", path: "/user/profile", icon: <RiUser3Line /> },
-    { name: "My Leads", path: "/user/leads", icon: <RiGroupLine /> },
+    { name: "Profile", path: "/user/profile", icon: <RiUserSmileLine /> },
+    { name: "My Leads", path: "/user/leads", icon: <RiUserStarLine /> },
     { name: "My Tasks", path: "/user/tasks", icon: <RiTaskLine /> },
-    { name: "My Projects", path: "/user/projects", icon: <RiBriefcaseLine /> },
-    { name: "Follow-Ups", path: "/user/followups", icon: <RiRepeatLine /> },
-    { name: "Meetings", path: "/user/meetings", icon: <RiCalendar2Line /> },
-    { name: "Calendar", path: "/user/calendar", icon: <RiCalendar2Line /> },
+    { name: "My Projects", path: "/user/projects", icon: <RiFolder2Line /> },
+    { name: "Follow-Ups", path: "/user/followups", icon: <RiRepeat2Line /> },
+    { name: "Meetings", path: "/user/meetings", icon: <RiVideoChatLine /> },
+    { name: "Calendar", path: "/user/calendar", icon: <RiCalendarLine /> },
     { name: "Call History", path: "/user/callhistory", icon: <RiPhoneLine /> },
-    { name: "SMS History", path: "/user/smslogs", icon: <RiMessage2Line /> },
-    { name: "My Attendance", path: "/user/attendance", icon: <RiCalendar2Line /> },
+    { name: "SMS History", path: "/user/smslogs", icon: <RiChatVoiceLine /> },
+    { name: "My Attendance", path: "/user/attendance", icon: <RiFingerprintLine /> },
   ];
 
   return (
