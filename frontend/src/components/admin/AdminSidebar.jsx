@@ -39,6 +39,7 @@ const AdminSidebar = () => {
     { name: "Meetings", path: "/admin/meetings", icon: <RiVideoChatLine /> },
     { name: "Call History", path: "/admin/callhistory", icon: <RiPhoneLine /> },
     { name: "SMS History", path: "/admin/smshistory", icon: <RiChat1Line /> },
+    { name: "Attendance", path: "/admin/attendance", icon: <RiCalendar2Line /> },
   ];
 
   return (
