@@ -3264,7 +3264,12 @@ app.put("/user/projects/complete/:id", verifyToken, uploadProjectFiles.array("at
   const { id } = req.params;
   const { description } = req.body;
 
-  const existingFilesList = JSON.parse(req.body.existingAttachments || "[]");
+let existingFilesList = [];
+try {
+  existingFilesList = JSON.parse(req.body.existingAttachments || "[]");
+} catch {
+  existingFilesList = [];
+}
 
   if (!description || !description.trim()) {
     return res.status(400).json({ error: "Completion description is required" });
@@ -3308,7 +3313,11 @@ app.put("/user/projects/complete/:id", verifyToken, uploadProjectFiles.array("at
 
     const finalFiles = [...existingFilesList, ...newFiles];
 
-    const sql = "UPDATE projects SET status = 'COMPLETED', attachments = ?, completion_description = ? WHERE project_id = ? AND assigned_to = ?";
+    const sql = "UPDATE projects SET status = 'COMPLETED', attachments = ?, completion_desc = ? WHERE project_id = ? AND assigned_to = ?";
+    if (result.affectedRows === 0) {
+  return res.status(404).json({ error: "Project not found or not assigned to you" });
+}
+
     db.query(sql, [JSON.stringify(finalFiles), description, id, req.user.id], (err, result) => {
       if (err) {
         console.error("Complete project error:", err);
