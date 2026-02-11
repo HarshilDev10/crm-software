@@ -49,7 +49,7 @@ const BadgeMax = () => {
       toast.success("Notifications cleared");
     } catch (err) {
       toast.error("Failed to clear notifications");
-      console.log(err) 
+      console.log(err)
     }
   };
 

@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { FiEdit, FiEye, FiSearch, FiClock, FiCheckCircle, FiAlertCircle, FiFilter, FiX, FiLayers, FiTrash, FiDownload, FiPackage } from "react-icons/fi";
+import { FiEdit, FiEye, FiSearch, FiClock, FiCheckCircle, FiAlertCircle, FiFilter, FiX, FiLayers, FiTrash, FiDownload } from "react-icons/fi";
 import api from "../../utils/RoutingApi";
 
 const TasksTable = () => {
@@ -33,7 +33,25 @@ const TasksTable = () => {
   const [statusValue, setStatusValue] = useState("");
   const [editTask, setEditTask] = useState(null);
   const [updateTaskModal, setUpdateTaskModal] = useState(false)
-  const [selectedFiles, setSelectedFiles] = useState([]);
+  const [taskFiles, setTaskFiles] = useState([]);
+  const [updateDescription, setUpdateDescription] = useState("");
+
+  const handleFileChange = (e) => {
+    const selectedFiles = Array.from(e.target.files);
+    setTaskFiles((prev) => [...prev, ...selectedFiles]);
+  };
+
+  const removeFile = (index) => {
+    setTaskFiles(taskFiles.filter((_, i) => i !== index));
+  };
+
+  const removeExistingAttachment = (index) => {
+    setEditTask(prev => {
+      const attachments = typeof prev.attachments === 'string' ? JSON.parse(prev.attachments || "[]") : (prev.attachments || []);
+      const updated = attachments.filter((_, i) => i !== index);
+      return { ...prev, attachments: JSON.stringify(updated) };
+    });
+  };
 
   const fetchTasks = async () => {
     try {
@@ -66,62 +84,65 @@ const TasksTable = () => {
 
   const updateTaskStatus = async () => {
     try {
+      if (!statusValue) {
+        toast.error("Please select a status");
+        return;
+      }
+
+      if (!updateDescription.trim()) {
+        toast.error("Update description is required");
+        return;
+      }
+
+      const existingattachmentsList = typeof editTask.attachments === 'string' ? JSON.parse(editTask.attachments || "[]") : (editTask.attachments || []);
+
+      if (statusValue === "COMPLETED" && taskFiles.length === 0 && existingattachmentsList.length === 0) {
+        toast.error("At least one file is required for completion");
+        return;
+      }
+
       const formData = new FormData();
       formData.append("status", statusValue);
-
-      // ✅ Existing attachments (after potential deletions)
-      const currentFiles = editTask.file_paths
-        ? (typeof editTask.file_paths === 'string' ? editTask.file_paths : JSON.stringify(editTask.file_paths))
-        : (typeof editTask.attachments === 'string'
-          ? editTask.attachments
-          : JSON.stringify(editTask.attachments || []));
-
-      formData.append("existingAttachments", currentFiles);
-
-      // ✅ New files to upload
-      selectedFiles.forEach((file) => {
-        formData.append("attachments", file);
-      });
+      formData.append("description", updateDescription);
+      formData.append("existingAttachments", JSON.stringify(existingattachmentsList));
+      taskFiles.forEach(file => formData.append("attachments", file));
 
       await api.put(`/tasks/status/${editTask.id}`, formData, {
         headers: {
           "Content-Type": "multipart/form-data",
-        },
+          "x-task-title": editTask.title
+        }
       });
-
-      toast.success("Status and Files Updated!");
+      toast.success("Status Updated!");
       setUpdateTaskModal(false);
-      setSelectedFiles([]);
+      setTaskFiles([]);
+      setUpdateDescription("");
       fetchTasks();
       handleView(editTask.id);
     } catch (err) {
       console.log(err);
-      toast.error("Failed to update status");
+      toast.error(err.response?.data?.error || "Failed to update status");
     }
   };
 
-  const handleDownload = (fileData) => {
-    let url = "";
+  const handleDownload = (fileUrl) => {
+    // fileUrl is something like "/uploads/tasks/123-file.png"
+    const rawFilename = fileUrl.split("/").pop();
+    const cleanFilename = rawFilename.replace(/^\d+_/, "");
+    const downloadUrl = `${api.defaults.baseURL}/tasks/download/${rawFilename}`;
 
-    if (typeof fileData === 'string') {
-      if (fileData.startsWith('http')) {
-        url = fileData;
-      } else {
-        const filename = fileData.split("/").pop();
-        url = `${api.defaults.baseURL}/tasks/download/${filename}`;
-      }
-    } else if (fileData && fileData.url) {
-      url = fileData.url;
-    }
-
-    if (url) {
-      window.open(url, "_blank");
-    }
-  };
-
-  const handleDownloadAll = (taskId) => {
-    const downloadUrl = `${api.defaults.baseURL}/tasks/download-all/${taskId}`;
+    // Open in new tab which will trigger download thanks to res.download()
     window.open(downloadUrl, "_blank");
+  };
+
+  const handleDownloadAllAsZIP = (taskId) => {
+    if (!taskId) {
+      toast.error('No task selected');
+      return;
+    }
+    const downloadUrl = `${api.defaults.baseURL}/tasks/download-all/${taskId}`;
+    window.location.href = downloadUrl;
+    toast.success("Generating ZIP archive...");
   };
 
   const handleView = async (id) => {
@@ -256,33 +277,12 @@ const TasksTable = () => {
                     <div className="text-[9px] uppercase font-bold text-slate-400 mb-0.5">Due Date</div>
                     <div className="text-[10px] font-bold text-slate-700 flex items-center gap-1"><FiClock size={10} />{formatDate(task.due_date)}</div>
                   </div>
-                  {(() => {
-                    let files = [];
-                    try {
-                      files = typeof task.file_paths === 'string' ? JSON.parse(task.file_paths || "[]") : (task.file_paths || []);
-                    } catch (e) {
-                      files = [];
-                    }
-
-                    if (files.length === 0) return null;
-
-                    return (
-                      <div>
-                        <div className="text-[9px] uppercase font-bold text-slate-400 mb-0.5">Files</div>
-                        <div className="flex gap-1">
-                          {files.slice(0, 3).map((file, i) => (
-                            <button key={i} onClick={(e) => { e.stopPropagation(); handleDownload(file); }} className="text-blue-500 hover:text-blue-700">
-                              <FiDownload size={14} />
-                            </button>
-                          ))}
-                          {files.length > 3 && <span className="text-[8px] text-slate-400">+{files.length - 3}</span>}
-                        </div>
-                      </div>
-                    );
-                  })()}
                 </div>
                 <div className="flex gap-2">
-                  <button onClick={() => { setEditTask(task); setStatusValue(task.status); setUpdateTaskModal(true); }} className="p-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-600 hover:text-white transition-all" title="Edit Status"><FiEdit size={16} /></button>
+                  {task.attachments && JSON.parse(typeof task.attachments === 'string' ? task.attachments : JSON.stringify(task.attachments)).length > 0 && (
+                    <button onClick={() => handleDownloadAllAsZIP(task.id)} className="p-2 bg-emerald-50 text-emerald-600 rounded-lg hover:bg-emerald-600 hover:text-white transition-all" title="Download All (ZIP)"><FiDownload size={16} /></button>
+                  )}
+                  <button onClick={() => { setEditTask(task); setStatusValue(task.status); setUpdateDescription(""); setUpdateTaskModal(true); }} className="p-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-600 hover:text-white transition-all" title="Edit Status"><FiEdit size={16} /></button>
                   <button onClick={() => handleView(task.id)} className="p-2 bg-slate-50 text-slate-600 rounded-lg hover:bg-slate-600 hover:text-white transition-all" title="View Details"><FiEye size={16} /></button>
                   <button onClick={() => toast.error("Delete functionality coming soon")} className="p-2 bg-rose-50 text-rose-600 rounded-lg hover:bg-rose-600 hover:text-white transition-all" title="Delete Task"><FiTrash size={16} /></button>
                 </div>
@@ -301,7 +301,6 @@ const TasksTable = () => {
               <th className="p-4 font-semibold text-sm text-center">Status</th>
               <th className="p-4 font-semibold text-sm text-center">Priority</th>
               <th className="p-4 font-semibold text-sm text-center">Due Date</th>
-              <th className="p-4 font-semibold text-sm text-center">Files</th>
               <th className="p-4 font-semibold text-sm text-center">Actions</th>
             </tr>
           </thead>
@@ -329,42 +328,13 @@ const TasksTable = () => {
                       {formatDate(task.due_date)}
                     </div>
                   </td>
-                  <td className="p-4 text-center">
-                    {(() => {
-                      let files = [];
-                      try {
-                        files = typeof task.attachments === 'string'
-                          ? JSON.parse(task.attachments || "[]")
-                          : (task.attachments || []);
-                      } catch (e) {
-                        files = [];
-                      }
-
-                      if (files.length === 0) return <span className="text-slate-300 text-[10px]">-</span>;
-
-                      return (
-                        <div className="flex justify-center gap-1 flex-wrap">
-                          {files.map((file, idx) => {
-                            const fileName = typeof file === 'string' ? file.split('/').pop() : 'Attachment';
-                            return (
-                              <button
-                                key={idx}
-                                onClick={() => handleDownload(file)}
-                                className="p-1.5 text-blue-500 hover:bg-blue-50 rounded-lg transition-colors border border-blue-100 bg-blue-50/30"
-                                title={`Download ${fileName}`}
-                              >
-                                <FiDownload size={14} />
-                              </button>
-                            );
-                          })}
-                        </div>
-                      );
-                    })()}
-                  </td>
                   <td className="p-4">
                     <div className="flex items-center justify-center gap-2">
+                      {task.attachments && JSON.parse(typeof task.attachments === 'string' ? task.attachments : JSON.stringify(task.attachments)).length > 0 && (
+                        <button onClick={() => handleDownloadAllAsZIP(task.id)} className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Download All (ZIP)"><FiDownload size={18} /></button>
+                      )}
                       {task.status !== "COMPLETED" && (
-                        <button onClick={() => { setEditTask(task); setStatusValue(task.status); setUpdateTaskModal(true); }} className="p-2 text-blue-500 hover:bg-blue-50 rounded-lg transition-colors" title="Change Status"><FiEdit size={18} /></button>
+                        <button onClick={() => { setEditTask(task); setStatusValue(task.status); setUpdateDescription(""); setUpdateTaskModal(true); }} className="p-2 text-blue-500 hover:bg-blue-50 rounded-lg transition-colors" title="Change Status"><FiEdit size={18} /></button>
                       )}
                       <button onClick={() => handleView(task.id)} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="View Details"><FiEye size={20} /></button>
                     </div>
@@ -412,62 +382,48 @@ const TasksTable = () => {
                 </div>
                 <div>
                   <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-2">Description & Scope</label>
-                  <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100 text-sm text-slate-600 leading-relaxed min-h-[150px] whitespace-pre-wrap">
+                  <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100 text-sm text-slate-600 leading-relaxed min-h-[100px] whitespace-pre-wrap">
                     {viewTasks.description || "No extensive documentation provided for this task."}
                   </div>
                 </div>
 
-                {/* ✅ Task Attachments - Individual & Download All */}
-                {(() => {
-                  let files = [];
-                  try {
-                    files = typeof viewTasks.attachments === 'string'
-                      ? JSON.parse(viewTasks.attachments || "[]")
-                      : (viewTasks.attachments || []);
-                  } catch (e) {
-                    files = [];
-                  }
-
-                  if (files.length === 0) return null;
-
-                  return (
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between">
-                        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Task Attachments</label>
-                        <button
-                          onClick={() => handleDownloadAll(viewTasks.id)}
-                          className="flex items-center gap-1.5 text-blue-600 hover:text-blue-700 text-xs font-bold"
-                        >
-                          <FiDownload size={14} /> Download All (ZIP)
-                        </button>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {files.map((file, idx) => {
-                          const fileName = typeof file === 'string' ? file.split('/').pop() : 'Attachment';
-                          return (
-                            <button
-                              key={idx}
-                              onClick={() => handleDownload(file)}
-                              className="flex items-center justify-between p-3 bg-white border border-slate-200 rounded-xl hover:border-blue-400 hover:shadow-md transition-all group"
-                            >
-                              <div className="flex items-center gap-3">
-                                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                                  <FiDownload />
-                                </div>
-                                <div className="text-left">
-                                  <p className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{fileName}</p>
-                                  <p className="text-[10px] text-slate-400 uppercase">Download File</p>
-                                </div>
-                              </div>
-                              <FiDownload className="text-slate-300 group-hover:text-blue-500" />
-                            </button>
-                          );
-                        })}
-                      </div>
+                {viewTasks.completion_description && (
+                  <div>
+                    <label className="text-xs font-bold text-emerald-500 uppercase tracking-wider block mb-2 flex items-center gap-1.5">
+                      <FiCheckCircle size={14} /> Completion Progress Note
+                    </label>
+                    <div className="p-6 bg-emerald-50/50 rounded-2xl border border-emerald-100 text-sm text-slate-700 leading-relaxed italic shadow-inner">
+                      {viewTasks.completion_description}
                     </div>
-                  );
-                })()}
+                  </div>
+                )}
+
+                {/* ✅ Task Attachments */}
+                {viewTasks.attachments && JSON.parse(viewTasks.attachments).length > 0 && (
+                  <div>
+                    <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-3">Task Attachments</label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {JSON.parse(viewTasks.attachments).map((file, idx) => (
+                        <div key={idx} className="flex items-center justify-between p-3 bg-white border border-slate-100 rounded-xl shadow-sm hover:shadow-md transition-all group">
+                          <button
+                            onClick={() => handleDownload(file)}
+                            className="text-xs font-bold text-slate-600 truncate max-w-[180px] hover:text-blue-600 hover:underline transition-colors"
+                          >
+                            {file.split("/").pop().replace(/^\d+_/, "")}
+                          </button>
+                          <button
+                            onClick={() => handleDownload(file)}
+                            className="p-2 text-blue-500 hover:bg-blue-50 rounded-lg transition-colors flex items-center gap-1.5"
+                            title="Download File"
+                          >
+                            <FiDownload size={16} />
+                            <span className="text-[10px] font-bold">Download</span>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <div className="flex gap-8 border-t border-slate-100 pt-6">
                   <div>
                     <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Initiated</label>
@@ -495,100 +451,77 @@ const TasksTable = () => {
               <h3 className="text-lg font-bold text-slate-800">Update Task Progress</h3>
             </div>
             <div className="p-8">
-              <label className="text-xs font-bold text-slate-400 uppercase block mb-2">Target Phase</label>
-              <select value={statusValue} onChange={(e) => setStatusValue(e.target.value)} className="w-full p-4 rounded-xl bg-slate-50 border border-slate-200 font-bold text-slate-600 outline-none focus:ring-2 focus:ring-blue-100">
-                <option value="">Select Phase...</option>
-                <option value="IN_PROGRESS">In Progress</option>
-                <option value="PENDING">Pending</option>
-                <option value="COMPLETED">Mark as Completed</option>
-              </select>
+              <div className="space-y-4">
+                <div>
+                  <label className="text-xs font-bold text-slate-400 uppercase block mb-2">Target Phase</label>
+                  <select value={statusValue} onChange={(e) => setStatusValue(e.target.value)} className="w-full p-4 rounded-xl bg-slate-50 border border-slate-200 font-bold text-slate-600 outline-none focus:ring-2 focus:ring-blue-100">
+                    <option value="">Select Phase...</option>
+                    <option value="IN_PROGRESS">In Progress</option>
+                    <option value="PENDING">Pending</option>
+                    <option value="COMPLETED">Mark as Completed</option>
+                  </select>
+                </div>
 
-              <div className="mt-6 space-y-4">
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-400 uppercase">Attach New Files</label>
-                  <input
-                    type="file"
-                    multiple
-                    onChange={(e) => setSelectedFiles(prev => [...prev, ...Array.from(e.target.files)])}
-                    className="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 transition-all border border-slate-200 rounded-xl p-2 bg-slate-50"
+                <div>
+                  <label className="text-xs font-bold text-slate-400 uppercase block mb-2">Update Note</label>
+                  <textarea
+                    value={updateDescription}
+                    onChange={(e) => setUpdateDescription(e.target.value)}
+                    rows={3}
+                    className="w-full p-4 rounded-xl bg-slate-50 border border-slate-200 font-medium text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 resize-none"
+                    placeholder="Provide details about this status update..."
                   />
                 </div>
 
-                {selectedFiles.length > 0 && (
-                  <div className="space-y-2">
-                    <p className="text-[10px] font-bold text-slate-400 uppercase italic">To be uploaded:</p>
-                    <div className="space-y-1">
-                      {selectedFiles.map((file, idx) => (
-                        <div key={idx} className="flex items-center justify-between p-2 bg-blue-50/50 rounded-lg border border-blue-100">
-                          <span className="text-[10px] font-bold text-blue-700 truncate max-w-[200px]">{file.name}</span>
-                          <button onClick={() => setSelectedFiles(prev => prev.filter((_, i) => i !== idx))} className="text-rose-500 hover:text-rose-700"><FiX size={14} /></button>
+                {/* FILE UPLOAD IN STATUS UPDATE */}
+                <div className="space-y-3">
+                  <label className="text-xs font-bold text-slate-400 uppercase block">Attachments</label>
+                  <div className="relative group">
+                    <label className="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50 hover:bg-slate-100/50 hover:border-blue-400 transition-all cursor-pointer">
+                      <div className="flex flex-col items-center justify-center">
+                        <FiDownload className="text-slate-400 mb-2 group-hover:text-blue-500 transition-all" />
+                        <p className="text-[10px] font-bold text-slate-400 uppercase">Inject Files</p>
+                      </div>
+                      <input type="file" multiple onChange={handleFileChange} className="hidden" />
+                    </label>
+                  </div>
+
+                  {/* NEW FILES */}
+                  {taskFiles.length > 0 && (
+                    <div className="space-y-2">
+                      {taskFiles.map((file, index) => (
+                        <div key={index} className="flex justify-between items-center bg-blue-50/50 px-4 py-2 rounded-xl border border-blue-100">
+                          <span className="text-[10px] font-bold text-blue-700 truncate">{file.name}</span>
+                          <button type="button" onClick={() => removeFile(index)} className="text-rose-500 hover:text-rose-700 font-bold">❌</button>
                         </div>
                       ))}
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {(() => {
-                  let files = [];
-                  try {
-                    files = typeof editTask.attachments === 'string' ? JSON.parse(editTask.attachments || "[]") : (editTask.attachments || []);
-                  } catch (e) {
-                    files = [];
-                  }
-
-                  if (files.length === 0) return null;
-
-                  return (
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold text-slate-400 uppercase">Existing Files (Click X to remove)</label>
-                      <div className="space-y-1">
-                        {files.map((file, idx) => {
-                          const fileName = typeof file === 'string' ? file.split('/').pop() : 'Attachment';
-                          return (
-                            <div key={idx} className="flex items-center justify-between p-2 bg-slate-50 rounded-lg border border-slate-200 group">
-                              <span className="text-[10px] font-bold text-slate-600 truncate max-w-[200px]">
-                                {fileName}
-                              </span>
-                              <div className="flex gap-2">
-                                <button onClick={() => handleDownload(file)} className="text-blue-500 hover:text-blue-700 opacity-0 group-hover:opacity-100 transition-opacity"><FiDownload size={14} /></button>
-                                <button
-                                  onClick={() => {
-                                    const remaining = files.filter((_, i) => i !== idx);
-                                    setEditTask({ ...editTask, attachments: JSON.stringify(remaining) });
-                                  }}
-                                  className="text-rose-400 hover:text-rose-600"
-                                >
-                                  <FiX size={14} />
-                                </button>
-                              </div>
+                  {/* EXISTING FILES */}
+                  {editTask && editTask.attachments && (() => {
+                    try {
+                      const files = typeof editTask.attachments === 'string' ? JSON.parse(editTask.attachments || "[]") : (editTask.attachments || []);
+                      if (files.length === 0) return null;
+                      return (
+                        <div className="space-y-2">
+                          <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Active Intelligence</p>
+                          {files.map((file, index) => (
+                            <div key={index} className="flex justify-between items-center bg-white px-4 py-2 rounded-xl border border-slate-100 shadow-sm">
+                              <span className="text-[10px] font-bold text-slate-600 truncate">{file.split("/").pop().replace(/^\d+_/, "")}</span>
+                              <button type="button" onClick={() => removeExistingAttachment(index)} className="text-rose-500 hover:text-rose-700 font-bold">❌</button>
                             </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })()}
+                          ))}
+                        </div>
+                      );
+                    } catch (e) { return null; }
+                  })()}
+                </div>
               </div>
             </div>
             <div className="p-6 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
-              <button
-                onClick={() => setUpdateTaskModal(false)}
-                className="px-6 py-2.5 font-bold text-slate-500 hover:bg-slate-100 transition-all text-sm sm:text-base"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  if (!statusValue) {
-                    toast.error("Please select a status phase!");
-                    return;
-                  }
-                  updateTaskStatus();
-                }}
-                className="px-8 py-2.5 bg-blue-600 text-white font-bold rounded-xl shadow-lg hover:shadow-blue-500/30 hover:scale-105 transition-all text-sm sm:text-base"
-              >
-                Update Status
-              </button>
+              <button onClick={() => setUpdateTaskModal(false)} className="px-6 py-2.5 font-bold text-slate-500 hover:bg-slate-100 transition-all">Cancel</button>
+              <button onClick={updateTaskStatus} className="px-8 py-2.5 bg-blue-600 text-white font-bold rounded-xl shadow-lg hover:shadow-blue-500/30 hover:scale-105 transition-all">Commit Update</button>
             </div>
           </div>
         </div>

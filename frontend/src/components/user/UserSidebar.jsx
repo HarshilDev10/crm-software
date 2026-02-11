@@ -35,6 +35,7 @@ const UserSidebar = () => {
     { name: "Calendar", path: "/user/calendar", icon: <RiCalendar2Line /> },
     { name: "Call History", path: "/user/callhistory", icon: <RiPhoneLine /> },
     { name: "SMS History", path: "/user/smslogs", icon: <RiMessage2Line /> },
+    { name: "My Attendance", path: "/user/attendance", icon: <RiCalendar2Line /> },
   ];
 
   return (

@@ -43,29 +43,30 @@ const Projects = () => {
     try { const res = await api.get('/admin/users'); setUsers(res.data); } catch (err) { console.log(err); toast.error('Failed to load users!'); }
   }
 
-  useEffect(() => { if (assignModal) fetchUsers(); }, [assignModal]);
+  useEffect(() => {
+    fetchProjects();
+    fetchUsers(); // Fetch users on mount for assignment dropdown
+  }, []);
 
   const fetchProjects = async () => {
     try { const response = await api.get('/admin/projects'); setProjects(response.data); } catch (err) { console.log(err); }
   }
 
-  const handleDownloadFile = (fileData) => {
-    let url = "";
+  const handleDownloadFile = (filePath) => {
+    const downloadUrl = `${api.defaults.baseURL}/admin/projects/download?path=${encodeURIComponent(filePath)}`;
+    window.location.href = downloadUrl;
+  };
 
-    if (typeof fileData === 'string') {
-      if (fileData.startsWith('http')) {
-        url = fileData;
-      } else {
-        const filename = fileData.split("/").pop();
-        url = `${api.defaults.baseURL}/admin/projects/download/${filename}`;
-      }
-    } else if (fileData && fileData.url) {
-      url = fileData.url;
-    }
 
-    if (url) {
-      window.open(url, "_blank");
+  // Download all files for a project as a ZIP
+  const handleDownloadAllAsZIP = (projectId) => {
+    if (!projectId) {
+      toast.error('No project selected');
+      return;
     }
+    const downloadUrl = `${api.defaults.baseURL}/admin/projects/download-all/${projectId}`;
+    window.location.href = downloadUrl;
+    toast.success("Generating ZIP archive...");
   };
 
   const formatDate = (dateString) => {
@@ -125,7 +126,6 @@ const Projects = () => {
     }
 
     try {
-      // Prepend +91 to phone number before sending to backend
       const formData = new FormData();
       formData.append("project_name", addForm.project_name);
       formData.append("company_name", addForm.company_name);
@@ -142,7 +142,10 @@ const Projects = () => {
       });
 
       await api.post("/admin/projects/add", formData, {
-        headers: { "Content-Type": "multipart/form-data" }
+        headers: {
+          "Content-Type": "multipart/form-data",
+          "x-project-name": addForm.project_name
+        }
       });
 
       toast.success("Project Added Successfully!");
@@ -223,20 +226,18 @@ const Projects = () => {
       formData.append("phone", `+91${editForm.phone.replace(/\s/g, '')}`);
       formData.append("description", editForm.description);
       formData.append("source", editForm.source || "");
+      formData.append("assigned_to", editForm.assigned_to || "");
 
       // Append new files
       selectedFiles.forEach((file) => {
         formData.append("attachments", file);
       });
 
-      // Pass existing attachments as JSON
-      const existingFiles = selectedProject.file_paths
-        ? (typeof selectedProject.file_paths === 'string' ? JSON.parse(selectedProject.file_paths) : selectedProject.file_paths)
-        : [];
-      formData.append("existingAttachments", JSON.stringify(existingFiles));
-
       await api.put(`/admin/projects/edit/${selectedProject.project_id}`, formData, {
-        headers: { "Content-Type": "multipart/form-data" }
+        headers: {
+          "Content-Type": "multipart/form-data",
+          "x-project-name": editForm.project_name
+        }
       });
 
       toast.success('Project Updated Successfully!');
@@ -267,7 +268,6 @@ const Projects = () => {
     }
   };
 
-  // handleDownload removed - use handleDownloadFile instead
 
   const openEditModal = (project) => {
     setSelectedProject(project);
@@ -283,7 +283,8 @@ const Projects = () => {
       due_date: project.due_date?.split('T')[0] || "",
       email: project.email || "",
       phone: phoneWithoutPrefix,
-      description: project.description || ""
+      description: project.description || "",
+      assigned_to: project.assigned_to || ""
     });
     setEditModal(true);
   };
@@ -292,7 +293,7 @@ const Projects = () => {
     return String(item.project_id).includes(searchTerm) || item.project_name?.toLowerCase().includes(searchTerm.toLowerCase());
   });
 
-  useEffect(() => { fetchProjects(); }, []);
+
 
   return (
     <div className="w-full h-full animate-fadeIn">
@@ -379,6 +380,7 @@ const Projects = () => {
                 <th className="p-4 font-semibold text-sm">Company</th>
                 <th className="p-4 font-semibold text-sm">Assigned To</th>
                 <th className="p-4 font-semibold text-sm">Due Date</th>
+                <th className="p-4 font-semibold text-sm">Updated At</th>
                 <th className="p-4 font-semibold text-sm">Files</th>
                 <th className="p-4 font-semibold text-sm text-center">Actions</th>
               </tr>
@@ -411,32 +413,35 @@ const Projects = () => {
                     )}
                   </td>
                   <td className="p-4 text-slate-500 text-sm font-mono">{formatDate(item.due_date)}</td>
+                  <td className="p-4 text-slate-500 text-sm font-mono">{formatDate(item.updated_at)}</td>
                   <td className="p-4">
                     {(() => {
-                      let filePaths = [];
-                      try {
-                        filePaths = typeof item.file_paths === 'string' ? JSON.parse(item.file_paths || "[]") : (item.file_paths || []);
-                      } catch (e) {
-                        filePaths = [];
-                      }
+                      const filePaths = item.file_paths
+                        ? JSON.parse(item.file_paths || "[]")
+                        : (typeof item.attachments === 'string'
+                          ? JSON.parse(item.attachments || "[]")
+                          : (item.attachments || []));
 
                       if (filePaths.length === 0) return <span className="text-slate-300 text-xs italic">No Files</span>;
 
                       return (
-                        <div className="flex flex-wrap gap-1">
-                          {filePaths.map((file, idx) => {
-                            const fileName = typeof file === 'string' ? file.split('/').pop() : 'Attachment';
-                            return (
-                              <button
-                                key={idx}
-                                onClick={() => handleDownloadFile(file)}
-                                className="flex items-center gap-1 px-2 py-1 bg-blue-50 text-blue-600 rounded-md font-bold text-[10px] hover:bg-blue-600 hover:text-white transition-all border border-blue-100"
-                                title={fileName}
-                              >
-                                <FiDownload size={10} /> {fileName.length > 10 ? fileName.substring(0, 10) + '...' : fileName}
-                              </button>
-                            );
-                          })}
+                        <div className="flex flex-col gap-1">
+                          {item.status === 'COMPLETED' && (
+                            <button
+                              onClick={() => handleDownloadFile(filePaths[filePaths.length - 1])}
+                              className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 text-emerald-600 rounded-lg font-bold text-xs hover:bg-emerald-600 hover:text-white transition-all border border-emerald-100"
+                            >
+                              <FiCheckCircle size={14} />
+                              Final File
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleDownloadAllAsZIP(item.project_id)}
+                            className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg font-bold text-xs hover:bg-blue-600 hover:text-white transition-all border border-blue-100"
+                          >
+                            <FiDownload size={14} />
+                            Download All ({filePaths.length})
+                          </button>
                         </div>
                       );
                     })()}
@@ -510,49 +515,54 @@ const Projects = () => {
               </div>
 
               {(() => {
-                let filePaths = [];
-                try {
-                  filePaths = typeof selectedProject.file_paths === 'string' ? JSON.parse(selectedProject.file_paths || "[]") : (selectedProject.file_paths || []);
-                } catch (e) {
-                  filePaths = [];
-                }
+                const filePaths = selectedProject.file_paths
+                  ? JSON.parse(selectedProject.file_paths || "[]")
+                  : (typeof selectedProject.attachments === 'string'
+                    ? JSON.parse(selectedProject.attachments || "[]")
+                    : (selectedProject.attachments || []));
 
                 if (filePaths.length === 0) return null;
 
                 return (
                   <div className="col-span-1 md:col-span-2">
-                    <label className="text-xs font-bold text-slate-400 uppercase tracking-wide">Project Attachments</label>
-                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {filePaths.map((file, idx) => {
-                        const fileName = typeof file === 'string' ? file.split('/').pop() : 'Attachment';
+                    <div className="flex items-center justify-between mb-3 px-1">
+                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Project Attachments</label>
+                      {selectedProject.status === 'COMPLETED' && (
+                        <span className="px-3 py-1 bg-emerald-50 text-emerald-600 rounded-lg text-[10px] font-black uppercase tracking-widest border border-emerald-100">
+                          Status: Completed
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {filePaths.map((path, idx) => {
+                        const isFinal = selectedProject.status === 'COMPLETED' && idx === filePaths.length - 1;
                         return (
-                          <div key={idx} className="flex flex-col gap-2">
-                            <button
-                              onClick={() => handleDownloadFile(file)}
-                              className="flex items-center justify-between p-3 bg-white border border-slate-200 rounded-xl hover:border-blue-400 hover:shadow-md transition-all group w-full"
-                            >
-                              <div className="flex items-center gap-3">
-                                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                                  <FiDownload />
-                                </div>
-                                <div className="text-left">
-                                  <p className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{fileName}</p>
-                                  <p className="text-[10px] text-slate-400 uppercase">Click to download</p>
-                                </div>
+                          <button
+                            key={idx}
+                            onClick={() => handleDownloadFile(path)}
+                            className={`flex items-center justify-between p-4 rounded-2xl border transition-all group relative overflow-hidden ${isFinal
+                              ? "bg-emerald-50 border-emerald-200 hover:border-emerald-400 hover:shadow-lg hover:shadow-emerald-100"
+                              : "bg-white border-slate-200 hover:border-blue-400 hover:shadow-md"
+                              }`}
+                          >
+                            <div className="flex items-center gap-4 relative z-10">
+                              <div className={`w-12 h-12 rounded-xl flex items-center justify-center transition-colors ${isFinal ? "bg-white text-emerald-600 shadow-sm" : "bg-blue-50 text-blue-600"
+                                }`}>
+                                <FiDownload size={24} />
                               </div>
-                              <FiDownload className="text-slate-300 group-hover:text-blue-500" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const newFiles = filePaths.filter((_, i) => i !== idx);
-                                setSelectedProject({ ...selectedProject, file_paths: newFiles });
-                              }}
-                              className="text-[10px] text-rose-500 hover:text-rose-700 flex items-center gap-1 self-end"
-                            >
-                              <FiTrash size={10} /> Remove Attachment
-                            </button>
-                          </div>
+                              <div className="text-left">
+                                <div className="flex items-center gap-2">
+                                  <p className="text-sm font-black text-slate-800 line-clamp-1 max-w-[140px] leading-tight">{path.split('/').pop()}</p>
+                                  {isFinal && <FiCheckCircle className="text-emerald-500" size={14} />}
+                                </div>
+                                <p className={`text-[10px] font-bold uppercase tracking-widest ${isFinal ? "text-emerald-500" : "text-slate-400"}`}>
+                                  {isFinal ? "Final Version" : "Attachment"}
+                                </p>
+                              </div>
+                            </div>
+                            <FiDownload className={`relative z-10 transition-colors ${isFinal ? "text-emerald-200 group-hover:text-emerald-500" : "text-slate-200 group-hover:text-blue-500"}`} size={20} />
+                            {isFinal && <div className="absolute top-0 right-0 w-16 h-16 bg-emerald-100/30 rounded-full -mr-8 -mt-8 animate-pulse" />}
+                          </button>
                         );
                       })}
                     </div>
@@ -643,6 +653,20 @@ const Projects = () => {
                   />
                   {addErrors.phone && <span className="text-red-500 text-xs mt-1 block">{addErrors.phone}</span>}
                 </div>
+              </div>
+
+              <div className="col-span-1 md:col-span-2">
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Assign To</label>
+                <select
+                  value={addForm.assigned_to || ""}
+                  onChange={(e) => setAddForm({ ...addForm, assigned_to: e.target.value })}
+                  className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none"
+                >
+                  <option value="">Unassigned</option>
+                  {users.filter(u => u.role === 'user').map(u => (
+                    <option key={u.id} value={u.id}>{u.name}</option>
+                  ))}
+                </select>
               </div>
 
               <div className="col-span-1 md:col-span-2">
@@ -771,6 +795,20 @@ const Projects = () => {
                   />
                   {editErrors.phone && <span className="text-red-500 text-xs mt-1 block">{editErrors.phone}</span>}
                 </div>
+              </div>
+
+              <div className="col-span-1 md:col-span-2">
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Assign To</label>
+                <select
+                  value={editForm.assigned_to || selectedProject?.assigned_to || ""}
+                  onChange={(e) => setEditForm({ ...editForm, assigned_to: e.target.value })}
+                  className="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-blue-100 outline-none"
+                >
+                  <option value="">Unassigned</option>
+                  {users.filter(u => u.role === 'user').map(u => (
+                    <option key={u.id} value={u.id}>{u.name}</option>
+                  ))}
+                </select>
               </div>
 
               <div className="col-span-1 md:col-span-2">

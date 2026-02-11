@@ -9,6 +9,7 @@ import {
 
 const Dashboard = () => {
   const [leadsToday, setLeadsToday] = useState(0);
+  const [leadsThisMonth, setLeadsThisMonth] = useState(0);
   const [convertedLeads, setConvertedLeads] = useState(0);
   const [lostLeads, setLostLeads] = useState(0);
   const [pendingLeads, setPendingLeads] = useState(0);
@@ -59,6 +60,7 @@ const Dashboard = () => {
     fetchData('/departments/total', (data) => setTotalDepartments(data));
     fetchData('/designations/sumup/total', (data) => setTotalDesignations(data));
     fetchData('/leads/percentage', (data) => setLeadsLastWeek(data));
+    fetchData('/leads/monthly/total', (data) => setLeadsThisMonth(data));
     fetchData('/leads/converted_percentage', (data) => setLeadsConvertedLastWeek(data));
     fetchData('/leads/lost_percentage', (data) => setLostLeadsLastWeek(data));
     fetchData('/leads/recent', setRecentLeads);
@@ -77,12 +79,12 @@ const Dashboard = () => {
     catch (err) { console.error(err); }
   };
 
-  // Percentages
-  const calculateGrowth = (current, last) => last === 0 ? (current > 0 ? 100 : 0) : ((current - last) / last) * 100;
+  // Percentages relative to total
+  const calculateRate = (current, total) => total === 0 ? 0 : (current / total) * 100;
 
-  const growthPercentage = calculateGrowth(leadsToday, leadsLastWeek).toFixed(1);
-  const convertedPercentage = calculateGrowth(convertedLeads, leadsConvertedLastWeek).toFixed(1);
-  const lostGrowth = calculateGrowth(lostLeads, lostLeadsLastWeek).toFixed(1);
+  const convertedRate = calculateRate(convertedLeads, totalLeads).toFixed(1);
+  const lostRate = calculateRate(lostLeads, totalLeads).toFixed(1);
+  const pendingRate = calculateRate(pendingLeads, totalLeads).toFixed(1);
 
   // Charts
   const barData = [
@@ -130,7 +132,7 @@ const Dashboard = () => {
     return null;
   };
 
-  const StatCard = ({ title, value, percentage, icon: Icon, color, onClick, reverseTrend, subtitle }) => {
+  const StatCard = ({ title, value, percentage, icon: Icon, color, onClick, reverseTrend, subtitle, trendText, noPercent }) => {
     const accentColors = {
       blue: 'border-blue-500',
       emerald: 'border-emerald-500',
@@ -143,6 +145,21 @@ const Dashboard = () => {
       emerald: 'bg-emerald-50 text-emerald-600',
       rose: 'bg-rose-50 text-rose-600',
       amber: 'bg-amber-50 text-amber-600',
+    };
+
+    const trendColors = {
+      emerald: "bg-gradient-to-r from-emerald-100 to-emerald-50 text-emerald-700",
+      rose: "bg-gradient-to-r from-rose-100 to-rose-50 text-rose-700",
+      amber: "bg-gradient-to-r from-amber-100 to-amber-50 text-amber-700",
+      blue: "bg-gradient-to-r from-blue-100 to-blue-50 text-blue-700",
+    };
+
+    const getTrendClass = () => {
+      if (color === 'amber') return trendColors.amber;
+      if (color === 'blue') return trendColors.blue;
+      return (percentage >= 0 && !reverseTrend) || (percentage < 0 && reverseTrend)
+        ? trendColors.emerald
+        : trendColors.rose;
     };
 
     return (
@@ -163,11 +180,11 @@ const Dashboard = () => {
           </div>
         </div>
 
-        {percentage && (
+        {percentage !== undefined && percentage !== null && (
           <div className="flex items-center gap-2 relative z-10">
-            <div className={`flex items-center gap-0.5 px-2 py-2 rounded-md text-[10px] font-bold ${(percentage >= 0 && !reverseTrend) || (percentage < 0 && reverseTrend) ? "bg-gradient-to-r from-emerald-100 to-emerald-50  text-emerald-700" : "bg-gradient-to-r from-rose-100 to-rose-50  text-rose-700"}`}>
-              {percentage >= 0 ? "↑" : "↓"} {Math.abs(percentage)}%
-              <span className="text-[10px] text-slate-400 font-medium">vs last week</span>
+            <div className={`flex items-center gap-0.5 px-2 py-2 rounded-md text-[10px] font-bold ${getTrendClass()}`}>
+              {percentage}{!noPercent && "%"}
+              <span className="text-[10px] text-slate-400 font-medium ml-1">{trendText || "vs last week"}</span>
             </div>
           </div>
         )}
@@ -189,18 +206,21 @@ const Dashboard = () => {
       {/* STATS GRID */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <StatCard
-          title="Leads Today"
-          value={leadsToday}
-          percentage={growthPercentage}
+          title="Leads Gathered"
+          value={totalLeads}
+          percentage={leadsThisMonth}
+          noPercent={true}
+          trendText="leads this month"
           icon={FiUsers}
           color="blue"
-          subtitle="New opportunities"
-          onClick={() => openModal("/leads/data/today", setLeadsTodayData, setLeadsTodayModal)}
+          subtitle="Total lead count"
+          onClick={() => window.location.href = '/admin/leads'}
         />
         <StatCard
           title="Converted"
           value={convertedLeads}
-          percentage={convertedPercentage}
+          percentage={convertedRate}
+          trendText="of total leads"
           icon={FiTrendingUp}
           color="emerald"
           subtitle="Successfully closed"
@@ -209,7 +229,8 @@ const Dashboard = () => {
         <StatCard
           title="Lost"
           value={lostLeads}
-          percentage={lostGrowth}
+          percentage={lostRate}
+          trendText="of total leads"
           icon={FiAlertTriangle}
           color="rose"
           subtitle="Needs attention"
@@ -219,6 +240,8 @@ const Dashboard = () => {
         <StatCard
           title="Pending Actions"
           value={pendingLeads}
+          percentage={pendingRate}
+          trendText="of total leads"
           icon={FiClock}
           color="amber"
           subtitle="Awaiting follow-up"

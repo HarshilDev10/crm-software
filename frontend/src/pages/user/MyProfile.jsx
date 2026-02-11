@@ -59,28 +59,17 @@ const MyProfile = () => {
           {/* Profile Photo */}
           <div className="flex justify-center -mt-14">
             <div className="w-28 h-28 rounded-full overflow-hidden border-4 border-white shadow-lg">
-              {(() => {
-                let imageUrl = null;
-                if (user.image) {
-                  try {
-                    const parsed = JSON.parse(user.image);
-                    imageUrl = parsed.url;
-                  } catch (e) {
-                    imageUrl = user.image.startsWith('http') ? user.image : `${import.meta.env.VITE_BACKEND_URL}${user.image}`;
-                  }
-                }
-                return imageUrl ? (
-                  <img
-                    src={imageUrl}
-                    alt="Profile"
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full bg-slate-200 flex items-center justify-center">
-                    <FiUser size={40} className="text-slate-500" />
-                  </div>
-                );
-              })()}
+              {user.image ? (
+                <img
+src={`${import.meta.env.VITE_BACKEND_URL}${user.image}`}
+                  alt="Profile"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full bg-slate-200 flex items-center justify-center">
+                  <FiUser size={40} className="text-slate-500" />
+                </div>
+              )}
             </div>
           </div>
 

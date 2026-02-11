@@ -28,6 +28,8 @@ import MyMeetings from "./pages/user/MyMeetings";
 import Calendar from "./pages/Calendar";
 import MyCallHistory from "./pages/user/MyCallHistory";
 import MySmsLogs from "./pages/user/MySmsLogs";
+import Attendance from "./pages/admin/Attendance";
+import MyAttendance from "./pages/user/MyAttendance";
 
 function App() {
   return (
@@ -158,6 +160,16 @@ function App() {
   }
 />
 
+
+<Route
+  path="/admin/attendance"
+  element={
+    <AdminLayout>
+      <Attendance />
+    </AdminLayout>
+  }
+/>
+
 <Route
   path="/admin/smshistory"
   element={
@@ -246,6 +258,14 @@ function App() {
   element={
     <UserLayout>
       <MyCallHistory />
+    </UserLayout>
+  }/> 
+
+  <Route
+  path="/user/attendance"
+  element={
+    <UserLayout>
+      <MyAttendance />
     </UserLayout>
   }/> 
 

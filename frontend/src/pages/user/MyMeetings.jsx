@@ -197,7 +197,7 @@ const MyMeetings = () => {
                   <FiVideo size={24} />
                 </div>
                 <div>
-                  <h3 className="text-xl font-black text-slate-800 italic">Session Intelligence</h3>
+                  <h3 className="text-xl font-black text-slate-800 italic">Meeting</h3>
                   <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em]">{selectedMeeting.status || "SCHEDULED"}</p>
                 </div>
               </div>
@@ -232,7 +232,7 @@ const MyMeetings = () => {
 
               {selectedMeeting.meet_link && selectedMeeting.status !== "CLOSED" && selectedMeeting.status !== "CANCELLED" && (
                 <a href={selectedMeeting.meet_link} target="_blank" rel="noopener noreferrer" className="w-full h-16 bg-blue-600 rounded-2xl flex items-center justify-center gap-3 text-white font-black uppercase tracking-[0.2em] shadow-xl shadow-blue-200 hover:scale-105 active:scale-95 transition-all">
-                  <FiVideo /> Establish Connection <FiExternalLink />
+                  <FiVideo /> Establish Meeting <FiExternalLink />
                 </a>
               )}
             </div>

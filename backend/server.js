@@ -7,9 +7,11 @@ require("dotenv").config({
   path: require("path").resolve(__dirname, ".env")
 });
 const secretkey = process.env.JWT_SECRET;
+const fs = require("fs");
 
 // ================== IMPORTS ==================
 const express = require("express");
+const archiver = require("archiver");
 const cors = require("cors");
 const mysql = require("mysql2");
 const bodyParser = require("body-parser");
@@ -18,12 +20,6 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const cron = require("node-cron");
 const twilio = require("twilio");
-const path = require("path");
-const fs = require("fs");
-const archiver = require("archiver");
-const https = require("https");
-const { upload, uploadStream, deleteFromCloudinary } = require("./cloudinaryUpload");
-
 
 
 const client = twilio(
@@ -43,16 +39,17 @@ console.log("TWILIO NUMBER:", process.env.TWILIO_NUMBER);
 
 const app = express();
 app.set("trust proxy", 1);
-app.use(cors({
-  origin: [
-    "https://crm-software-alpha.vercel.app",
-    "https://scriptindia-crm.vercel.app",
-    "http://localhost:5173"
-  ],
-  credentials: true,
-  methods: ["GET", "POST", "PUT", "DELETE"]
-}));
-
+app.use(
+  cors({
+    origin: [
+      process.env.FRONTEND_URL,
+      "https://crm-software-alpha.vercel.app", // ✅ VERCEL FRONTEND
+      "http://localhost:5173" // ✅ LOCAL TESTING
+    ],
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "DELETE"],
+  })
+);
 
 // app.use(
 //   cors({
@@ -69,6 +66,7 @@ app.use(express.json());
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 app.use(cookieParser())
+app.use("/uploads", express.static("uploads"));
 
 
 
@@ -130,124 +128,148 @@ const storage = multer.diskStorage({
 const upload = multer({ storage });
 
 /* ✅ TASK FILE STORAGE */
+/* ✅ TASK FILE STORAGE */
 const taskStorage = multer.diskStorage({
   destination: (req, file, cb) => {
-    cb(null, path.join(__dirname, "uploads/tasks"));
+    let name = req.headers["x-task-title"] || "uncategorized";
+    name = name.length > 50 ? name.substring(0, 50) : name;
+    const safeName = name.replace(/[^a-z0-9]/gi, "_").toLowerCase();
+
+    // Construct Path: uploads/tasks/task_title
+    const targetDir = path.join(__dirname, "uploads", "tasks", safeName);
+
+    try {
+      if (!fs.existsSync(targetDir)) {
+        fs.mkdirSync(targetDir, { recursive: true });
+      }
+      cb(null, targetDir);
+    } catch (err) {
+      console.error("Error creating task subdirectory:", err);
+      // Fallback
+      cb(null, path.join(__dirname, "uploads", "tasks"));
+    }
   },
 
   filename: (req, file, cb) => {
-    const taskName = req.body.title
-      ? req.body.title.replace(/[^a-z0-9]/gi, "_").toLowerCase()
-      : "task";
-
-    const ext = path.extname(file.originalname);
-
-    cb(null, `${taskName}${ext}`);
+    // Keep original name as requested
+    cb(null, file.originalname);
   },
-
 });
 
 const uploadTaskFiles = multer({ storage: taskStorage });
 
 /* ✅ PROJECT FILE STORAGE (PLATFORM SAFE) */
-let projectDir = "uploads/projects";
-if (!fs.existsSync("uploads/projects")) {
-  // Fallback for Render/Linux environments
-  projectDir = path.join(__dirname, "uploads", "projects");
-  console.log("Path not found!", projectDir);
-}
 
-try {
-  if (!fs.existsSync(projectDir)) {
-    fs.mkdirSync(projectDir, { recursive: true });
-  }
-} catch (dirErr) {
-  console.error("Error creating project directory:", dirErr);
-}
 
 const projectStorage = multer.diskStorage({
   destination: (req, file, cb) => {
-    cb(null, projectDir);
+    let name = req.headers["x-project-name"] || "uncategorized";
+    name = name.length > 50 ? name.substring(0, 50) : name;
+    const safeName = name.replace(/[^a-z0-9]/gi, "_").toLowerCase();
+
+    const targetDir = path.join(__dirname, "uploads", "projects", safeName);
+
+    try {
+      if (!fs.existsSync(targetDir)) {
+        fs.mkdirSync(targetDir, { recursive: true });
+      }
+      cb(null, targetDir);
+    } catch (err) {
+      console.error("Error creating project subdirectory:", err);
+      // Fallback
+      cb(null, path.join(__dirname, "uploads", "projects"));
+    }
   },
   filename: (req, file, cb) => {
-    const projectName = req.headers["x-project-name"]
-      ? req.headers["x-project-name"].replace(/[^a-z0-9]/gi, "_").toLowerCase()
-      : "project";
-
-    const ext = path.extname(file.originalname);
-
-    cb(null, `${projectName}${ext}`);
+    cb(null, file.originalname);
   },
-
-
 });
 
 const uploadProjectFiles = multer({ storage: projectStorage });
 
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
-
-
-//REGISTER USERS
-app.post(
-  "/register",
-  upload.single("image"),
-  async (req, res) => {
-    const saltRounds = 10;
-
-    const { name, email, password, department, designation, gender } = req.body;
-
-    if (!name || !email || !password) {
-      return res.status(400).json({ error: "Required fields missing" });
-    }
+/* ✅ PROJECT REPORT FILE STORAGE (FOR SESSION CLOSURES) */
+const projectReportStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    let name = req.headers["x-project-name"] || "uncategorized";
+    const safeName = name.replace(/[^a-z0-9]/gi, "_").toLowerCase();
+    const targetDir = path.join(__dirname, "uploads", "project_reports", safeName);
 
     try {
-      // ✅ Hash password
-      const hashedPassword = await bcrypt.hash(password, saltRounds);
-
-      // ✅ Upload to Cloudinary using stream if file exists
-      let imageData = null;
-      if (req.file) {
-        const uploadResult = await uploadStream(req.file.buffer, "profiles");
-        imageData = JSON.stringify(uploadResult); // Store {url, public_id}
+      if (!fs.existsSync(targetDir)) {
+        fs.mkdirSync(targetDir, { recursive: true });
       }
+      cb(null, targetDir);
+    } catch (err) {
+      console.error("Error creating project report subdirectory:", err);
+      cb(null, path.join(__dirname, "uploads", "project_reports"));
+    }
+  },
+  filename: (req, file, cb) => {
+    cb(null, file.originalname); // DO NOT RENAME
+  },
+});
 
-      // ✅ Insert user with image metadata
-      const sql = `
+const uploadProjectReportFiles = multer({ storage: projectReportStorage });
+
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+
+//REGISTER USERS
+app.post("/register", upload.single("image"), async (req, res) => {
+  const saltRounds = 10;
+
+  console.log("REQ BODY:", req.body);
+  console.log("REQ FILE:", req.file);
+
+  const { name, email, password, department, designation, gender } = req.body;
+
+  if (!name || !email || !password) {
+    return res.status(400).json({ error: "Required fields missing" });
+  }
+
+  try {
+    // ✅ Hash password
+    const hashedPassword = await bcrypt.hash(password, saltRounds);
+
+    // ✅ Image path saved in DB
+    const imagePath = req.file ? `/uploads/${req.file.filename}` : null;
+
+    // ✅ Insert user with image
+    const sql = `
       INSERT INTO users 
       (name, email, password, role, department, designation, gender, image)
       VALUES (?, ?, ?, 'user', ?, ?, ?, ?)
     `;
 
-      db.query(
-        sql,
-        [
-          name,
-          email,
-          hashedPassword,
-          department,
-          designation,
-          gender,
-          imageData,
-        ],
-        (err, result) => {
-          if (err) {
-            console.log("MYSQL ERROR:", err);
-            return res.status(500).json({ error: "Failed to register!" });
-          }
-
-          res.json({
-            success: true,
-            message: "Registered Successfully!",
-            userId: result.insertId,
-            image: imageData,
-          });
+    db.query(
+      sql,
+      [
+        name,
+        email,
+        hashedPassword,
+        department,
+        designation,
+        gender,
+        imagePath,
+      ],
+      (err, result) => {
+        if (err) {
+          console.log("MYSQL ERROR:", err);
+          return res.status(500).json({ error: "Failed to register!" });
         }
-      );
-    } catch (err) {
-      console.log("Registration Error:", err);
-      return res.status(500).json({ error: "Internal Server Error!" });
-    }
-  });
+
+        res.json({
+          success: true,
+          message: "Registered Successfully!",
+          userId: result.insertId,
+          image: imagePath,
+        });
+      }
+    );
+  } catch (err) {
+    console.log(err);
+    return res.status(500).json({ error: "Internal Server Error!" });
+  }
+});
 
 //TEST ROUTE
 app.get("/db-test", (req, res) => {
@@ -298,20 +320,14 @@ app.post('/login', (req, res) => {
       { expiresIn: "1d" }
     );
 
-    // ROBUST PRODUCTION CHECK
-    const isProduction =
-      process.env.NODE_ENV === "production" ||
-      req.get("host").includes("render.com") ||
-      req.get("host").includes("railway.app") ||
-      req.secure ||
-      req.get("x-forwarded-proto") === "https";
-
     res.cookie("token", token, {
       httpOnly: true,
-      secure: true,        // ALWAYS true (HTTPS only)
-      sameSite: "none",    // REQUIRED for cross-site (Safari)
-      maxAge: 24 * 60 * 60 * 1000
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
     });
+
+
+    app.set("trust proxy", 1);
 
 
     console.log(token)
@@ -359,6 +375,26 @@ const authorize = (role) => {
 };
 
 const syncCalendarEvent = (data, callback) => {
+  // ✅ Validate event_type against allowed ENUM values
+  const validEventTypes = ['meeting', 'task', 'followup', 'reminder', 'project'];
+  const eventType = (data.event_type || "").toLowerCase();
+
+  if (!validEventTypes.includes(eventType)) {
+    const error = new Error(`Invalid event_type: '${eventType}'. Must be one of: ${validEventTypes.join(', ')}`);
+    console.error("❌ Calendar Sync Validation Error:", error.message);
+    if (callback) callback(error);
+    return;
+  }
+
+  console.log("📅 Attempting to sync calendar event:", {
+    title: data.title,
+    start_datetime: data.start_datetime,
+    event_type: eventType,
+    user_id: data.user_id,
+    reference_id: data.reference_id,
+    reference_type: data.reference_type
+  });
+
   const sql = `
     INSERT INTO calendar_events
     (title, start_datetime, end_datetime, event_type,
@@ -369,14 +405,24 @@ const syncCalendarEvent = (data, callback) => {
   db.query(sql, [
     data.title,
     data.start_datetime,
-    data.end_datetime,
-    (data.event_type || "").toLowerCase(),
+    data.end_datetime || data.start_datetime,
+    eventType,
     (data.priority || "").toLowerCase() || null,
     data.user_id,
     data.reference_id,
     data.reference_type
-  ], callback);
+  ], (err, result) => {
+    if (err) {
+      console.error("❌ Calendar Sync Error:", err);
+      console.error("Failed data:", data);
+    } else {
+      console.log("✅ Calendar event created successfully! Event ID:", result.insertId);
+    }
+    if (callback) callback(err, result);
+  });
 };
+
+
 
 
 /* ================= LIVE SMS ROUTE ================= */
@@ -524,53 +570,31 @@ app.put("/users/:id",
   verifyToken,
   authorize("admin"),
   upload.single("image"),
-  async (req, res) => {
-    const { id } = req.params;
+  (req, res) => {
+
     const { name, department, designation, gender } = req.body;
 
-    try {
-      // 1. Get existing user image to potentially delete it
-      db.query("SELECT image FROM users WHERE id = ?", [id], async (err, result) => {
-        if (err || result.length === 0) {
-          return res.status(404).json({ error: "User not found" });
-        }
+    const imagePath = req.file
+      ? `/uploads/${req.file.filename}`
+      : null;
 
-        const oldImageDataStr = result[0].image;
-        let imageData = oldImageDataStr;
+    let sql =
+      "UPDATE users SET name=?, department=?, designation=?, gender=?";
 
-        // 2. Upload new image if provided
-        if (req.file) {
-          // Upload new
-          const uploadResult = await uploadStream(req.file.buffer, "profiles");
-          imageData = JSON.stringify(uploadResult);
+    let params = [name, department, designation, gender];
 
-          // Delete old if it was a Cloudinary image
-          if (oldImageDataStr) {
-            try {
-              const oldData = JSON.parse(oldImageDataStr);
-              if (oldData.public_id) {
-                await deleteFromCloudinary(oldData.public_id);
-              }
-            } catch (e) {
-              console.log("Old image was not JSON or had no public_id, skipping deletion.");
-            }
-          }
-        }
-
-        // 3. Update database
-        const sql = "UPDATE users SET name=?, department=?, designation=?, gender=?, image=? WHERE id=?";
-        db.query(sql, [name, department, designation, gender, imageData, id], (err) => {
-          if (err) {
-            console.error("User Update Error:", err);
-            return res.status(500).json({ error: "Update failed" });
-          }
-          res.json({ success: true, image: imageData });
-        });
-      });
-    } catch (err) {
-      console.error("User Update Exception:", err);
-      res.status(500).json({ error: "Internal Server Error" });
+    if (imagePath) {
+      sql += ", image=?";
+      params.push(imagePath);
     }
+
+    sql += " WHERE id=?";
+    params.push(req.params.id);
+
+    db.query(sql, params, (err) => {
+      if (err) return res.status(500).json({ error: "Update failed" });
+      res.json({ success: true });
+    });
   }
 );
 
@@ -778,6 +802,19 @@ app.get("/leads/total", verifyToken, authorize('admin'), (req, res) => {
     res.json({ total: result[0].total });
   });
 });
+
+//GET TOTAL LEADS IN CURRENT MONTH
+app.get("/leads/monthly/total", verifyToken, authorize('admin'), (req, res) => {
+  const sql = "SELECT COUNT(*) AS total FROM leads WHERE MONTH(created_at) = MONTH(CURRENT_DATE()) AND YEAR(created_at) = YEAR(CURRENT_DATE())";
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.log("Error:", err);
+      return res.status(500).json({ error: "Failed to load monthly leads" });
+    }
+    res.json({ total: result[0].total });
+  });
+});
+
 
 //GET TOTAL DEPARTMENTS
 app.get("/departments/total", verifyToken, authorize('admin'), (req, res) => {
@@ -1588,100 +1625,98 @@ app.get("/user/tasks", verifyToken, (req, res) => {
   });
 });
 
-// DOWNLOAD TASK FILE
-app.get("/tasks/download/:filename", (req, res) => {
-  const { filename } = req.params;
-  // Check D drive first
-  let filePath = path.join("D:/project_uploads/tasks", filename);
+// DOWNLOAD ALL TASK FILES (ZIP)
+app.get("/tasks/download-all/:taskId", verifyToken, async (req, res) => {
+  const { taskId } = req.params;
 
-  if (!fs.existsSync(filePath)) {
-    // Fallback to old location
-    filePath = path.join(__dirname, "uploads", "tasks", filename);
-  }
+  try {
+    const sql = "SELECT * FROM tasks WHERE id = ?";
+    db.query(sql, [taskId], (err, result) => {
+      if (err || result.length === 0) {
+        return res.status(404).json({ error: "Task not found" });
+      }
 
-  if (fs.existsSync(filePath)) {
-    res.download(filePath);
-  } else {
-    res.status(404).json({ error: "File not found" });
+      const task = result[0];
+      const taskTitle = task.title || "task";
+      const safeTaskTitle = taskTitle.replace(/[^a-z0-9]/gi, "_").toLowerCase();
+
+      const files = JSON.parse(task.attachments || "[]");
+
+      if (files.length === 0) {
+        return res.status(400).json({ error: "No files to download" });
+      }
+
+      const archive = archiver("zip", { zlib: { level: 9 } });
+      res.attachment(`${safeTaskTitle}.zip`);
+      archive.pipe(res);
+
+      files.forEach((filePath) => {
+        const cleanFilename = path.basename(filePath);
+        let relPath = filePath;
+        if (relPath.startsWith("/uploads/")) {
+          relPath = relPath.replace("/uploads/", "");
+        }
+        const fullPath = path.join(__dirname, "uploads", relPath);
+
+        if (fs.existsSync(fullPath)) {
+          archive.file(fullPath, { name: cleanFilename });
+        } else {
+          // Fallback recursive search if not found
+          const uploadsDir = path.join(__dirname, "uploads");
+          const foundPath = searchInFolders(uploadsDir, cleanFilename);
+          if (foundPath) {
+            archive.file(foundPath, { name: cleanFilename });
+          }
+        }
+      });
+
+      archive.finalize();
+    });
+  } catch (error) {
+    console.error("ZIP Error:", error);
+    res.status(500).json({ error: "Failed to create zip" });
   }
 });
 
-// DOWNLOAD ALL TASK FILES (ZIP)
-app.get("/tasks/download-all/:taskId", (req, res) => {
-  const { taskId } = req.params;
-
-  const sql = "SELECT attachments FROM tasks WHERE id = ?";
-  db.query(sql, [taskId], async (err, result) => {
-    if (err || result.length === 0) {
-      return res.status(404).json({ error: "Task not found" });
+// Helper to search for a file recursively in a directory
+const searchInFolders = (baseDir, targetFilename) => {
+  if (!fs.existsSync(baseDir)) return null;
+  const items = fs.readdirSync(baseDir);
+  for (const item of items) {
+    const fullPath = path.join(baseDir, item);
+    const stat = fs.statSync(fullPath);
+    if (stat.isDirectory()) {
+      const result = searchInFolders(fullPath, targetFilename);
+      if (result) return result;
+    } else if (item === targetFilename || item === targetFilename.replace(/^\d+_/, "")) {
+      return fullPath;
     }
+  }
+  return null;
+};
 
-    // Prioritize file_paths (new), fallback to attachments (old) for transition
-    // Use attachments for both legacy and new (JSON) data
-    const filePaths = result[0].attachments
-      ? JSON.parse(result[0].attachments || "[]")
-      : [];
+// DOWNLOAD TASK FILE
+app.get("/tasks/download/:filename", verifyToken, (req, res) => {
+  const { filename } = req.params;
 
-    if (filePaths.length === 0) {
-      return res.status(404).json({ error: "No files found for this task" });
+  const uploadsDir = path.join(__dirname, "uploads");
+  const foundPath = searchInFolders(uploadsDir, filename);
+
+  if (foundPath) {
+    res.download(foundPath);
+  } else {
+    // Check D drive fallback if applicable
+    const dDrivePath = path.join("D:/project_uploads/tasks", filename);
+    const dDriveStripped = path.join("D:/project_uploads/tasks", filename.replace(/^\d+_/, ""));
+
+    if (fs.existsSync(dDrivePath)) {
+      res.download(dDrivePath);
+    } else if (fs.existsSync(dDriveStripped)) {
+      res.download(dDriveStripped);
+    } else {
+      res.status(404).json({ error: "File not found across nested directories" });
     }
-
-    // Create zip
-    const archive = archiver("zip", {
-      zlib: { level: 9 }
-    });
-
-    res.attachment(`task_${taskId}_files.zip`);
-    archive.pipe(res);
-
-    // Helper to download from URL as a stream
-    const downloadFromUrl = (url) => {
-      return new Promise((resolve, reject) => {
-        https.get(url, (response) => {
-          if (response.statusCode === 200) {
-            resolve(response);
-          } else {
-            reject(new Error(`Failed to download: ${response.statusCode}`));
-          }
-        }).on('error', reject);
-      });
-    };
-
-    for (const fileData of filePaths) {
-      try {
-        if (typeof fileData === 'object' && fileData.url) {
-          // Cloudinary object
-          const stream = await downloadFromUrl(fileData.url);
-          const filename = fileData.url.split('/').pop();
-          archive.append(stream, { name: filename });
-        } else if (typeof fileData === 'string') {
-          if (fileData.startsWith('http')) {
-            // Cloudinary direct URL
-            const stream = await downloadFromUrl(fileData);
-            const filename = fileData.split('/').pop();
-            archive.append(stream, { name: filename });
-          } else {
-            // Local file
-            const filename = fileData.split('/').pop();
-            let fullPath = path.join("D:/project_uploads/tasks", filename);
-            if (!fs.existsSync(fullPath)) {
-              fullPath = path.join(__dirname, "uploads", "tasks", filename);
-            }
-
-            if (fs.existsSync(fullPath)) {
-              archive.file(fullPath, { name: filename });
-            } else {
-              console.warn(`File not found: ${filename}`);
-            }
-          }
-        }
-      } catch (err) {
-        console.error(`Error adding file to zip:`, err);
-      }
-    }
-
-    archive.finalize();
-  });
+  }
 });
 
 
@@ -1691,8 +1726,8 @@ app.post(
   "/tasks/add",
   verifyToken,
   authorize("admin"),
-  upload.array("attachments", 5),
-  async (req, res) => {
+  uploadTaskFiles.array("attachments", 5), // ✅ max 5 files
+  (req, res) => {
     const userId = req.user.id;
 
     const {
@@ -1708,63 +1743,63 @@ app.post(
       return res.status(400).json({ error: "Title and due date required" });
     }
 
-    try {
-      const uploadResults = [];
-      if (req.files && req.files.length > 0) {
-        const uploadPromises = req.files.map(file => uploadStream(file.buffer, "tasks"));
-        const uploadedFiles = await Promise.all(uploadPromises);
-        uploadResults.push(...uploadedFiles);
-      }
-
-      const sql = `
-        INSERT INTO tasks
-        (title, description, status, priority, due_date, assigned_to, attachments)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `;
-
-      db.query(
-        sql,
-        [
-          title,
-          description,
-          status,
-          priority,
-          due_date || null,
-          (assigned_to === '' || assigned_to === 'null' || !assigned_to) ? null : assigned_to,
-          JSON.stringify(uploadResults)
-        ],
-        (err, result) => {
-          if (err) {
-            console.log("Task Insert Error:", err);
-            return res.status(500).json({ error: "Failed to create task" });
-          }
-
-          const taskId = result.insertId;
-
-          // ✅ Sync to Calendar
-          syncCalendarEvent({
-            title: `Task: ${title}`,
-            start_datetime: due_date,
-            end_datetime: due_date,
-            event_type: "task",
-            priority: priority,
-            user_id: assigned_to || userId,
-            reference_id: taskId,
-            reference_type: "tasks"
-          });
-
-          res.json({
-            success: true,
-            message: "Task added successfully",
-            taskId,
-            file_paths: uploadResults,
-          });
+    // ✅ Uploaded files
+    // Store relative path (e.g. /uploads/tasks/task_name/filename.ext)
+    const attachments = req.files
+      ? req.files.map((file) => {
+        let relativePath = path.relative(__dirname, file.path).replace(/\\/g, "/");
+        if (!relativePath.startsWith("/")) {
+          relativePath = "/" + relativePath;
         }
-      );
-    } catch (err) {
-      console.error("Task Add Error:", err);
-      res.status(500).json({ error: "Failed to add task" });
-    }
+        return relativePath;
+      })
+      : [];
+
+    const sql = `
+      INSERT INTO tasks
+      (title, description, status, priority, due_date, assigned_to, attachments)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `;
+
+    db.query(
+      sql,
+      [
+        title,
+        description,
+        status,
+        priority,
+        due_date,
+        assigned_to || null,
+        JSON.stringify(attachments), // ✅ store file list
+      ],
+      (err, result) => {
+        if (err) {
+          console.log("Task Insert Error:", err);
+          return res.status(500).json({ error: "Failed to create task" });
+        }
+
+        const taskId = result.insertId;
+
+        // ✅ Sync to Calendar
+        syncCalendarEvent({
+          title: `Task: ${title}`,
+          start_datetime: due_date,
+          end_datetime: due_date,
+          event_type: "task",
+          priority: priority,
+          user_id: assigned_to || userId,
+          reference_id: taskId,
+          reference_type: "tasks"
+        });
+
+        res.json({
+          success: true,
+          message: "Task added successfully",
+          taskId,
+          attachments,
+        });
+      }
+    );
   }
 );
 
@@ -1776,8 +1811,11 @@ app.put(
   "/tasks/edit/:id",
   verifyToken,
   authorize("admin"),
-  upload.array("attachments", 5),
-  async (req, res) => {
+
+  // ✅ Multer Middleware
+  uploadTaskFiles.array("attachments", 5),
+
+  (req, res) => {
     const { id } = req.params;
 
     const {
@@ -1789,97 +1827,92 @@ app.put(
       assigned_to,
     } = req.body;
 
-    try {
-      // 1. Get existing attachments for deletion handling
-      db.query("SELECT attachments FROM tasks WHERE id = ?", [id], async (err, result) => {
-        if (err || result.length === 0) {
-          return res.status(404).json({ error: "Task not found" });
-        }
+    // ✅ Uploaded Files
+    const files = req.files;
+    const existingAttachments = JSON.parse(req.body.existingAttachments || "[]");
 
-        let existingFiles = [];
-        try {
-          existingFiles = req.body.existingAttachments
-            ? JSON.parse(req.body.existingAttachments)
-            : JSON.parse(result[0].attachments || "[]");
-        } catch (e) {
-          existingFiles = [];
-        }
+    // ✅ Merge existing and new files
+    const newFilePaths = files ? files.map((f) => {
+      let relativePath = path.relative(__dirname, f.path).replace(/\\/g, "/");
+      if (!relativePath.startsWith("/")) {
+        relativePath = "/" + relativePath;
+      }
+      return relativePath;
+    }) : [];
+    const finalAttachments = [...existingAttachments, ...newFilePaths];
 
-        // Deletion logic
-        const dbFiles = JSON.parse(result[0].attachments || "[]");
-        for (const file of dbFiles) {
-          if (file.public_id && !existingFiles.some(ef => ef.public_id === file.public_id)) {
-            await deleteFromCloudinary(file.public_id);
-          }
-        }
+    const attachmentsJson = JSON.stringify(finalAttachments);
 
-        // 2. Upload new files
-        const newUploadResults = [];
-        if (req.files && req.files.length > 0) {
-          const uploadPromises = req.files.map(file => uploadStream(file.buffer, "tasks"));
-          const uploadedFiles = await Promise.all(uploadPromises);
-          newUploadResults.push(...uploadedFiles);
-        }
+    /* ✅ SQL Update */
+    let sql = `
+      UPDATE tasks
+      SET 
+        title = ?,
+        description = ?,
+        status = ?,
+        priority = ?,
+        due_date = ?,
+        assigned_to = ?,
+        updated_at = NOW()
+    `;
 
-        const finalPaths = [...existingFiles, ...newUploadResults];
+    const values = [
+      title,
+      description,
+      status,
+      priority,
+      due_date,
+      assigned_to || null,
+    ];
 
-        /* ✅ SQL Update */
-        const sql = `
-          UPDATE tasks
-          SET 
-            title = ?,
-            description = ?,
-            status = ?,
-            priority = ?,
-            due_date = ?,
-            assigned_to = ?,
-            attachments = ?,
-            updated_at = NOW()
-          WHERE id = ?
-        `;
+    // ✅ Always update attachments with the final list
+    sql += `, attachments = ?`;
+    values.push(attachmentsJson);
 
-        const values = [
-          title,
-          description,
-          status,
-          priority,
-          due_date || null,
-          (assigned_to === '' || assigned_to === 'null' || !assigned_to) ? null : assigned_to,
-          JSON.stringify(finalPaths),
-          id
-        ];
+    sql += ` WHERE id = ?`;
+    values.push(id);
 
-        db.query(sql, values, (err, result) => {
-          if (err) {
-            console.error("Error updating task:", err);
-            return res.status(500).json({ error: "Failed to update task" });
-          }
-
-          /* ✅ UPDATE CALENDAR EVENT */
-          db.query(`
-            UPDATE calendar_events
-            SET title = ?, start_datetime = ?, end_datetime = ?, priority = ?, user_id = ?
-            WHERE reference_type = 'tasks' AND reference_id = ?
-          `, [
-            `Task: ${title}`,
-            due_date,
-            due_date,
-            priority,
-            assigned_to || req.user.id,
-            id,
-          ]);
-
-          res.json({
-            success: true,
-            message: "Task updated successfully!",
-            file_paths: finalPaths
-          });
+    db.query(sql, values, (err, result) => {
+      if (err) {
+        console.error("Error updating task:", err);
+        return res.status(500).json({
+          error: "Failed to update task",
         });
+      }
+
+      if (result.affectedRows === 0) {
+        return res.status(404).json({
+          error: "Task not found",
+        });
+      }
+
+      /* ✅ UPDATE CALENDAR EVENT */
+      const updateCalendarSql = `
+        UPDATE calendar_events
+        SET 
+          title = ?,
+          start_datetime = ?,
+          end_datetime = ?,
+          priority = ?,
+          user_id = ?
+        WHERE reference_type = 'tasks'
+          AND reference_id = ?
+      `;
+
+      db.query(updateCalendarSql, [
+        `Task: ${title}`,
+        due_date,
+        due_date,
+        priority,
+        assigned_to || req.user.id,
+        id,
+      ]);
+
+      res.json({
+        success: true,
+        message: "Task updated successfully!",
       });
-    } catch (err) {
-      console.error("Task Edit Error:", err);
-      res.status(500).json({ error: "Failed to update task" });
-    }
+    });
   }
 );
 
@@ -2211,75 +2244,324 @@ app.get("/tasks/view/:taskId", verifyToken, (req, res) => {
 });
 
 // UPDATE TASK STATUS
-app.put("/tasks/status/:taskId", verifyToken, upload.array("attachments", 5), async (req, res) => {
-  const { taskId } = req.params;
-  const { status } = req.body;
+app.put(
+  "/tasks/status/:taskId",
+  verifyToken,
+  uploadTaskFiles.array("attachments", 5), // ✅ Handle files
+  async (req, res) => {
+    const { taskId } = req.params;
+    const { status, description } = req.body;
 
-  const allowedStatus = ["TO_DO", "PENDING", "IN_PROGRESS", "COMPLETED"];
+    const allowedStatus = ["TO_DO", "PENDING", "IN_PROGRESS", "COMPLETED"];
 
-  if (!allowedStatus.includes(status)) {
-    return res.status(400).json({ error: "Invalid status value" });
-  }
+    if (!allowedStatus.includes(status)) {
+      return res.status(400).json({ error: "Invalid status value" });
+    }
 
-  try {
-    // 1. Get existing file paths for deletion handling
-    db.query("SELECT file_paths FROM tasks WHERE id = ?", [taskId], async (err, result) => {
-      if (err || result.length === 0) {
-        return res.status(404).json({ error: "Task not found" });
-      }
+    if (!description || !description.trim()) {
+      return res.status(400).json({ error: "Update description is required" });
+    }
 
-      // Use existing file paths from frontend if provided (allows deletion)
-      let existingFiles = [];
-      try {
-        existingFiles = req.body.existingAttachments
-          ? JSON.parse(req.body.existingAttachments)
-          : JSON.parse(result[0].file_paths || "[]");
-      } catch (e) {
-        existingFiles = [];
-      }
+    const existingFilesList = JSON.parse(req.body.existingAttachments || "[]");
 
-      // Deletion logic
-      const dbFiles = JSON.parse(result[0].file_paths || "[]");
-      for (const file of dbFiles) {
-        if (file.public_id && !existingFiles.some(ef => ef.public_id === file.public_id)) {
-          await deleteFromCloudinary(file.public_id);
+    if (status === "COMPLETED" && (!req.files || req.files.length === 0) && existingFilesList.length === 0) {
+      return res.status(400).json({ error: "At least one file is required for completion" });
+    }
+
+    try {
+      const newFiles = [];
+      if (req.files && req.files.length > 0) {
+        const taskTitle = req.headers["x-task-title"] || "task";
+        const safeTaskTitle = taskTitle.replace(/[^a-z0-9]/gi, "_").toLowerCase();
+
+        for (const f of req.files) {
+          if (status === "COMPLETED" && path.extname(f.path).toLowerCase() !== '.zip') {
+            const zipPath = path.join(path.dirname(f.path), `${safeTaskTitle}.zip`);
+            const output = fs.createWriteStream(zipPath);
+            const archive = archiver('zip', { zlib: { level: 9 } });
+
+            await new Promise((resolve, reject) => {
+              output.on('close', resolve);
+              archive.on('error', reject);
+              archive.pipe(output);
+              archive.file(f.path, { name: path.basename(f.path) }); // Keep original name inside
+              archive.finalize();
+            });
+
+            if (fs.existsSync(f.path)) fs.unlinkSync(f.path);
+
+            let rel = path.relative(__dirname, zipPath).replace(/\\/g, "/");
+            newFiles.push(rel.startsWith("/") ? rel : "/" + rel);
+          } else {
+            let rel = path.relative(__dirname, f.path).replace(/\\/g, "/");
+            newFiles.push(rel.startsWith("/") ? rel : "/" + rel);
+          }
         }
       }
 
-      // 2. Upload new files
-      const newUploadResults = [];
-      if (req.files && req.files.length > 0) {
-        const uploadPromises = req.files.map(file => uploadStream(file.buffer, "tasks"));
-        const uploadedFiles = await Promise.all(uploadPromises);
-        newUploadResults.push(...uploadedFiles);
-      }
-
-      const finalPaths = [...existingFiles, ...newUploadResults];
+      const finalAttachments = [...existingFilesList, ...newFiles];
 
       const sql = `
-        UPDATE tasks
-        SET status = ?, file_paths = ?, updated_at = NOW()
+        UPDATE tasks 
+        SET status = ?, attachments = ?, completion_description = ?, updated_at = NOW() 
         WHERE id = ?
       `;
 
-      db.query(sql, [status, JSON.stringify(finalPaths), taskId], (err, result) => {
+      db.query(sql, [status, JSON.stringify(finalAttachments), description, taskId], (err, result) => {
         if (err) {
-          console.error("Error updating task status:", err);
+          console.log("Error updating task status:", err);
           return res.status(500).json({ error: "Error updating status!" });
         }
 
-        res.json({ success: true, message: "Task status and files updated", file_paths: finalPaths });
+        if (result.affectedRows === 0) {
+          return res.status(404).json({ error: "Task not found!" });
+        }
+
+        res.json({ success: true, message: "Task status and files updated" });
       });
-    });
-  } catch (err) {
-    console.error("Task Status Update Error:", err);
-    res.status(500).json({ error: "Internal Server Error" });
+    } catch (error) {
+      console.error("Task update error:", error);
+      res.status(500).json({ error: "Failed to process update" });
+    }
   }
-});
+);
 
 //------------------------
-// PROJECT REPORTS
+// ATTENDANCE & LEAVES
 //------------------------
+
+// OFFICE LOCATION CONSTANTS (Update with actual coordinates)
+const OFFICE_LAT = 20.396308883826023;
+const OFFICE_LNG = 72.9128527164827;
+const ALLOWED_RADIUS_METERS = 200;
+
+function getDistance(lat1, lon1, lat2, lon2) {
+  const meterPerDegree = 111320; // approx meters in 1 degree
+
+  const dLat = (lat2 - lat1) * meterPerDegree;
+  const dLon = (lon2 - lon1) * meterPerDegree;
+
+  const distance = Math.sqrt(dLat * dLat + dLon * dLon);
+
+  return distance; // meters
+}
+
+
+// CHECK-IN
+app.post("/attendance/check-in", verifyToken, (req, res) => {
+  const userId = req.user.id;
+  let { lat, lng } = req.body;
+
+lat = parseFloat(lat);
+lng = parseFloat(lng);
+
+  const today = new Date().toISOString().split("T")[0];
+  const now = new Date();
+
+  // Validate location
+  if (!lat || !lng) {
+    return res.status(400).json({ error: "Location data required for check-in" });
+  }
+
+  const distance = getDistance(lat, lng, OFFICE_LAT, OFFICE_LNG);
+  if (distance > ALLOWED_RADIUS_METERS) {
+    return res.status(403).json({ error: "You are not in your office!" });
+  }
+
+  // Check if already checked in today
+  const checkSql = "SELECT * FROM attendance WHERE user_id = ? AND date = ?";
+  db.query(checkSql, [userId, today], (err, results) => {
+    if (err) return res.status(500).json({ error: "Database error" });
+    if (results.length > 0) return res.status(400).json({ error: "Already checked in today" });
+
+    let status = "PRESENT";
+    const hours = now.getHours();
+    const minutes = now.getMinutes();
+    const timeVal = hours * 100 + minutes;
+
+    if (timeVal > 1230) {
+      status = "HALF_DAY";
+    } else if (timeVal > 1045) {
+      status = "LATE";
+    }
+
+    const sql = "INSERT INTO attendance (user_id, date, check_in, status) VALUES (?, ?, ?, ?)";
+    db.query(sql, [userId, today, now, status], (err, result) => {
+      if (err) {
+        console.error(err);
+        return res.status(500).json({ error: "Failed to check in" });
+      }
+      res.json({ success: true, message: "Checked in successfully", status });
+    });
+  });
+});
+
+// CHECK-OUT
+app.post("/attendance/check-out", verifyToken, (req, res) => {
+  const userId = req.user.id;
+let { lat, lng } = req.body;
+
+lat = parseFloat(lat);
+lng = parseFloat(lng);
+  const today = new Date().toISOString().split("T")[0];
+  const now = new Date();
+
+  // Validate location
+  if (!lat || !lng) {
+    return res.status(400).json({ error: "Location data required for check-out" });
+  }
+
+  const distance = getDistance(lat, lng, OFFICE_LAT, OFFICE_LNG);
+  if (distance > ALLOWED_RADIUS_METERS) {
+    return res.status(403).json({ error: "You are not in your office!" });
+  }
+
+  const checkSql = "SELECT * FROM attendance WHERE user_id = ? AND date = ? AND check_out IS NULL";
+  db.query(checkSql, [userId, today], (err, results) => {
+    if (err) return res.status(500).json({ error: "Database error" });
+    if (results.length === 0) return res.status(400).json({ error: "No active check-in found for today" });
+
+    const attendanceId = results[0].id;
+    const checkInTime = new Date(results[0].check_in);
+    const diffMs = now - checkInTime;
+    const totalHours = (diffMs / (1000 * 60 * 60)).toFixed(2);
+
+    let status = results[0].status;
+    const hours = now.getHours();
+    const minutes = now.getMinutes();
+    const timeVal = hours * 100 + minutes;
+
+    if (timeVal < 1230) {
+      status = "HALF_DAY";
+    }
+
+    const sql = "UPDATE attendance SET check_out = ?, total_hours = ?, status = ? WHERE id = ?";
+    db.query(sql, [now, totalHours, status, attendanceId], (err, result) => {
+      if (err) {
+        console.error(err);
+        return res.status(500).json({ error: "Failed to check out" });
+      }
+      res.json({ success: true, message: "Checked out successfully", totalHours, status });
+    });
+  });
+});
+
+// GET TODAY'S STATUS
+app.get("/attendance/status", verifyToken, (req, res) => {
+  const userId = req.user.id;
+  const today = new Date().toISOString().split("T")[0];
+
+  const sql = "SELECT * FROM attendance WHERE user_id = ? AND date = ?";
+  db.query(sql, [userId, today], (err, results) => {
+    if (err) return res.status(500).json({ error: "Database error" });
+    res.json(results[0] || null);
+  });
+});
+
+// GET MY ATTENDANCE LOGS
+app.get("/attendance/my-logs", verifyToken, (req, res) => {
+  const userId = req.user.id;
+  const sql = "SELECT * FROM attendance WHERE user_id = ? ORDER BY date DESC LIMIT 31";
+  db.query(sql, [userId], (err, results) => {
+    if (err) return res.status(500).json({ error: "Database error" });
+    res.json(results);
+  });
+});
+
+// APPLY FOR LEAVE
+app.post("/leave-requests", verifyToken, (req, res) => {
+  const userId = req.user.id;
+  const { leave_type, start_date, end_date, reason } = req.body;
+
+  if (!start_date || !end_date || !reason) {
+    return res.status(400).json({ error: "Missing required fields" });
+  }
+
+  const sql = "INSERT INTO leave_requests (user_id, leave_type, start_date, end_date, reason) VALUES (?, ?, ?, ?, ?)";
+  db.query(sql, [userId, leave_type, start_date, end_date, reason], (err, result) => {
+    if (err) {
+      console.error(err);
+      return res.status(500).json({ error: "Failed to apply for leave" });
+    }
+    res.json({ success: true, message: "Leave request submitted successfully" });
+  });
+});
+
+// GET MY LEAVE REQUESTS
+app.get("/leave-requests/my", verifyToken, (req, res) => {
+  const userId = req.user.id;
+  const sql = "SELECT * FROM leave_requests WHERE user_id = ? ORDER BY applied_at DESC";
+  db.query(sql, [userId], (err, results) => {
+    if (err) return res.status(500).json({ error: "Database error" });
+    res.json(results);
+  });
+});
+
+// ADMIN: GET ALL ATTENDANCE
+app.get("/admin/attendance", verifyToken, authorize("admin"), (req, res) => {
+  const { date } = req.query;
+  const targetDate = date || new Date().toISOString().split("T")[0];
+
+  const sql = `
+    SELECT 
+      u.id, 
+      u.name, 
+      u.role, 
+      a.check_in, 
+      a.check_out, 
+      a.total_hours,
+      CASE 
+          WHEN a.status IS NOT NULL THEN a.status
+          WHEN lr.id IS NOT NULL THEN 'ON_LEAVE'
+          ELSE 'ABSENT'
+      END AS status
+    FROM users u
+    LEFT JOIN attendance a ON u.id = a.user_id AND a.date = ?
+    LEFT JOIN leave_requests lr ON u.id = lr.user_id 
+        AND ? BETWEEN lr.start_date AND lr.end_date 
+        AND lr.status = 'APPROVED'
+    WHERE u.role != 'admin'
+    ORDER BY u.name ASC
+  `;
+  db.query(sql, [targetDate, targetDate], (err, results) => {
+    if (err) return res.status(500).json({ error: "Database error" });
+    res.json(results);
+  });
+});
+
+// ADMIN: GET ALL LEAVE REQUESTS
+app.get("/admin/leave-requests", verifyToken, authorize("admin"), (req, res) => {
+  const sql = `
+    SELECT lr.*, u.name as user_name
+    FROM leave_requests lr
+    JOIN users u ON lr.user_id = u.id
+    ORDER BY lr.applied_at DESC
+  `;
+  db.query(sql, (err, results) => {
+    if (err) return res.status(500).json({ error: "Database error" });
+    res.json(results);
+  });
+});
+
+// ADMIN: UPDATE LEAVE STATUS
+app.put("/admin/leave-requests/:id", verifyToken, authorize("admin"), (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body;
+
+  if (!["APPROVED", "REJECTED"].includes(status)) {
+    return res.status(400).json({ error: "Invalid status" });
+  }
+
+  const sql = "UPDATE leave_requests SET status = ? WHERE id = ?";
+  db.query(sql, [status, id], (err, result) => {
+    if (err) {
+      console.error(err);
+      return res.status(500).json({ error: "Failed to update leave request" });
+    }
+    res.json({ success: true, message: `Leave request ${status.toLowerCase()} successfully` });
+  });
+});
+
 // GET ALL PROJECT REPORTS (ADMIN)
 app.get(
   "/project-reports",
@@ -2289,22 +2571,21 @@ app.get(
     const sql = `
       SELECT
         pr.report_id,
-        pr.project_id,
-        p.project_name,
-        p.status AS project_status,
+      pr.project_id,
+      p.project_name,
+      p.status AS project_status,
 
-        pr.user_id,
-        u.name AS user_name,
+      pr.user_id,
+      u.name AS user_name,
 
-        pr.start_time AS started_at,
-        pr.end_time AS closed_at,
+      pr.start_time AS started_at,
+      pr.end_time AS closed_at,
 
-        pr.start_description,
-        pr.close_description,
-        pr.file_paths,
-        pr.attachments,
+      pr.start_description,
+      pr.close_description,
+      pr.attachments,
 
-        CASE
+      CASE
           WHEN pr.end_time IS NULL THEN 'WORKING'
           ELSE 'CLOSED'
         END AS report_status
@@ -2314,7 +2595,7 @@ app.get(
       JOIN users u ON pr.user_id = u.id
 
       ORDER BY pr.start_time DESC
-    `;
+      `;
 
     db.query(sql, (err, result) => {
       if (err) {
@@ -2328,6 +2609,61 @@ app.get(
     });
   }
 );
+
+// DOWNLOAD SESSION FILES (Admin)
+app.get(
+  "/admin/reports/attachments/:reportId",
+  verifyToken,
+  authorize("admin"),
+  (req, res) => {
+    const { reportId } = req.params;
+
+    const sql = "SELECT attachments FROM project_reports WHERE report_id = ?";
+    db.query(sql, [reportId], (err, result) => {
+      if (err || result.length === 0) {
+        return res.status(404).json({ error: "Report not found" });
+      }
+
+      let attachments = [];
+      try {
+        attachments = result[0].attachments ? JSON.parse(result[0].attachments) : [];
+      } catch (e) {
+        attachments = [];
+      }
+
+      if (attachments.length === 0) {
+        return res.status(400).json({ error: "No files found for this report" });
+      }
+
+      if (attachments.length === 1) {
+        // Single file - serve directly
+        const filename = attachments[0];
+        const fullPath = path.join(__dirname, filename.startsWith("/") ? filename.substring(1) : filename);
+
+        if (fs.existsSync(fullPath)) {
+          return res.download(fullPath, path.basename(filename));
+        } else {
+          return res.status(404).json({ error: "File not found on server" });
+        }
+      } else {
+        // Multiple files - ZIP them
+        const archive = archiver("zip", { zlib: { level: 9 } });
+        res.attachment(`Report_${reportId}_Files.zip`);
+        archive.pipe(res);
+
+        attachments.forEach((filename) => {
+          const fullPath = path.join(__dirname, filename.startsWith("/") ? filename.substring(1) : filename);
+          if (fs.existsSync(fullPath)) {
+            archive.file(fullPath, { name: path.basename(filename) });
+          }
+        });
+
+        archive.finalize();
+      }
+    });
+  }
+);
+
 
 
 //----------------------
@@ -2343,9 +2679,9 @@ app.post("/notifications", verifyToken, authorize("admin"), (req, res) => {
 
   const sql = `
     INSERT INTO notifications
-    (user_id, title, message, reference_type, reference_id, status)
-    VALUES (?, ?, ?, ?, ?, 'UNREAD')
-  `;
+      (user_id, title, message, reference_type, reference_id, status)
+    VALUES(?, ?, ?, ?, ?, 'UNREAD')
+        `;
 
   db.query(
     sql,
@@ -2380,14 +2716,14 @@ app.post(
     }
 
     const sql = `
-      INSERT INTO notifications 
+      INSERT INTO notifications
       (user_id, title, message, reference_type, reference_id, status)
       SELECT 
         p.assigned_to, ?, ?, 'PROJECT_REPORT', pr.report_id, 'UNREAD'
       FROM project_reports pr
       JOIN projects p ON pr.project_id = p.project_id
       WHERE pr.report_id = ?
-    `;
+      `;
 
     db.query(sql, [title, message, report_id], (err, result) => {
       if (err) {
@@ -2413,10 +2749,10 @@ app.get("/notifications", verifyToken, (req, res) => {
 
   const sql = `
     SELECT *
-    FROM notifications
+      FROM notifications
     WHERE user_id = ?
-    ORDER BY created_at DESC
-  `;
+      ORDER BY created_at DESC
+      `;
 
   db.query(sql, [userId], (err, result) => {
     if (err) return res.status(500).json(err);
@@ -2494,10 +2830,10 @@ app.get('/admin/projects', verifyToken, authorize('admin'), (req, res) => {
   const sql = `
       SELECT 
         p.*,
-        u1.name AS assigned_to_name
+      u1.name AS assigned_to_name
       FROM projects p
       LEFT JOIN users u1 ON p.assigned_to = u1.id
-    `;
+      `;
 
   db.query(sql, (err, result) => {
     if (err) {
@@ -2523,7 +2859,6 @@ app.get('/user/projects', verifyToken, (req, res) => {
       p.description,
       p.source,
       p.status,
-      p.file_paths,
       p.attachments,
       u2.name AS assigned_by_name,
       d.name AS assigned_by_designation,
@@ -2533,12 +2868,11 @@ app.get('/user/projects', verifyToken, (req, res) => {
     LEFT JOIN designations d ON u2.designation = d.id
     LEFT JOIN project_reports pr
       ON p.project_id = pr.project_id
-      AND pr.user_id = ?
       AND pr.end_time IS NULL
     WHERE p.assigned_to = ?
-  `;
+      `;
 
-  db.query(sql, [userId, userId], (err, result) => {
+  db.query(sql, [userId], (err, result) => {
     if (err) {
       console.log(err);
       return res.status(500).json({ error: 'Error fetching projects!' });
@@ -2547,8 +2881,65 @@ app.get('/user/projects', verifyToken, (req, res) => {
   });
 });
 
-// Add New Project + Calendar Sync
-app.post("/admin/projects/add", verifyToken, authorize("admin"), upload.array("attachments", 5), async (req, res) => {
+// DOWNLOAD ALL PROJECT FILES (ZIP)
+app.get("/user/projects/download-all/:projectId", verifyToken, async (req, res) => {
+  const { projectId } = req.params;
+
+  try {
+    const sql = "SELECT * FROM projects WHERE project_id = ?";
+    db.query(sql, [projectId], (err, result) => {
+      if (err || result.length === 0) {
+        return res.status(404).json({ error: "Project not found" });
+      }
+
+      const project = result[0];
+      let files = [];
+      try {
+        files = project.attachments ? JSON.parse(project.attachments) : [];
+      } catch (e) {
+        files = [];
+      }
+
+      if (files.length === 0) {
+        return res.status(400).json({ error: "No files to download" });
+      }
+
+      const archive = archiver("zip", { zlib: { level: 9 } });
+
+      res.attachment(`Project_${projectId}_Files.zip`);
+
+      archive.pipe(res);
+
+      files.forEach((filename) => {
+        // Filenames in DB are likely full paths or relative paths?
+        // In "/tasks/edit", we saw: "/uploads/tasks/filename".
+        // In "projectStorage", we save just filename?
+        // Let's assume standard behavior: could be full path or just filename.
+        // We need to handle both.
+
+        const fullPath = path.join(__dirname, "uploads", filename);
+
+
+        // If the DB path includes "uploads/projects", great.
+        // If it's just "project.pdf", great.
+        // Since we use path.basename, we get "project.pdf".
+        // Then we join with __dirname + uploads/projects.
+
+        if (fs.existsSync(fullPath)) {
+          archive.file(fullPath, { name: safeFilename });
+        }
+      });
+
+      archive.finalize();
+    });
+  } catch (error) {
+    console.error("ZIP Error:", error);
+    res.status(500).json({ error: "Failed to create zip" });
+  }
+});
+
+app.post("/admin/projects/add", verifyToken, authorize("admin"), uploadProjectFiles.array("attachments", 5), (req, res) => {
+
   const {
     project_name,
     description,
@@ -2562,63 +2953,69 @@ app.post("/admin/projects/add", verifyToken, authorize("admin"), upload.array("a
 
   const assigned_by = req.user.id;
 
-  try {
-    const uploadResults = [];
-    if (req.files && req.files.length > 0) {
-      const uploadPromises = req.files.map(file => uploadStream(file.buffer, "projects"));
-      const uploadedFiles = await Promise.all(uploadPromises);
-      uploadResults.push(...uploadedFiles);
-    }
-
-    const sql = `
-      INSERT INTO projects 
-      (project_name, description, company_name, phone,
-       assigned_to, assigned_by, email, source, due_date, file_paths)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `;
-
-    db.query(sql, [
-      project_name,
-      description,
-      company_name,
-      phone,
-      assigned_to || null,
-      assigned_by,
-      email,
-      source,
-      due_date,
-      JSON.stringify(uploadResults)
-    ], (err, result) => {
-      if (err) {
-        console.error("DB Error in Project Add:", err);
-        return res.status(500).json({ error: err.message });
+  // ✅ Handle uploaded files
+  const attachments = req.files
+    ? req.files.map((file) => {
+      let relativePath = path.relative(__dirname, file.path).replace(/\\/g, "/");
+      if (!relativePath.startsWith("/")) {
+        relativePath = "/" + relativePath;
       }
+      return relativePath;
+    })
+    : [];
 
-      const projectId = result.insertId;
+  const sql = `
+    INSERT INTO projects
+      (project_name, description, company_name, phone,
+        assigned_to, assigned_by, email, source, due_date, attachments)
+    VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `;
 
-      // ✅ Calendar Sync
-      syncCalendarEvent({
-        title: `Project Due: ${project_name}`,
-        start_datetime: due_date,
-        end_datetime: due_date,
-        event_type: "PROJECT",
-        user_id: assigned_to || assigned_by,
-        reference_id: projectId,
-        reference_type: "projects",
-        status: "SCHEDULED"
-      });
+  db.query(sql, [
+    project_name,
+    description,
+    company_name,
+    phone,
+    assigned_to || null,
+    assigned_by,
+    email,
+    source,
+    due_date,
+    JSON.stringify(attachments)
+  ], (err, result) => {
 
-      res.status(201).json({
-        success: true,
-        message: "Project + Calendar Event Created",
-        projectId,
-        file_paths: uploadResults
-      });
+    if (err) return res.status(500).json({ error: err.message });
+
+    const projectId = result.insertId;
+
+    console.log("📋 Project created successfully. ID:", projectId);
+    console.log("📅 Syncing project due date to calendar:", due_date);
+
+    // ✅ Calendar Sync - Ensure due_date is in proper format
+    // If due_date is just a date (YYYY-MM-DD), append time for full datetime
+    const formattedDueDate = due_date.includes('T') ? due_date : `${due_date} 23: 59: 59`;
+
+    syncCalendarEvent({
+      title: `Project Due: ${project_name}`,
+      start_datetime: formattedDueDate,
+      end_datetime: formattedDueDate,
+      event_type: "PROJECT",
+      user_id: assigned_to || assigned_by,
+      reference_id: projectId,
+      reference_type: "projects"
+    }, (syncErr) => {
+      if (syncErr) {
+        console.error("⚠️ Warning: Project created but calendar sync failed");
+      }
     });
-  } catch (err) {
-    console.error("Project Add Error:", err);
-    res.status(500).json({ error: "Failed to add project" });
-  }
+
+    res.status(201).json({
+      success: true,
+      message: "Project + Calendar Event Created",
+      projectId,
+      attachments
+    });
+  });
 });
 
 
@@ -2646,96 +3043,54 @@ app.put('/admin/projects/assign', verifyToken, authorize('admin'), (req, res) =>
 });
 
 // Update Project
-app.put("/admin/projects/edit/:id", verifyToken, authorize("admin"), upload.array("attachments", 5), async (req, res) => {
+app.put("/admin/projects/edit/:id", verifyToken, authorize("admin"), uploadProjectFiles.array("attachments", 5), (req, res) => {
+
   const { id } = req.params;
-  const { project_name, due_date } = req.body;
+  const { project_name, due_date, company_name, email, phone, description, source, assigned_to } = req.body;
 
-  try {
-    // 1. Get existing file_paths for deletion handling
-    db.query("SELECT file_paths FROM projects WHERE project_id = ?", [id], async (err, result) => {
-      if (err || result.length === 0) {
-        return res.status(404).json({ error: "Project not found" });
-      }
+  // ✅ Handle file merging
+  const existingAttachments = JSON.parse(req.body.existingAttachments || "[]");
+  const newFiles = req.files ? req.files.map(f => f.filename) : [];
+  const finalAttachments = [...existingAttachments, ...newFiles];
 
-      // Use existing files passed from frontend (which might be a subset of old ones after deletion)
-      // Otherwise fallback to what's in DB
-      let existingFiles = [];
-      try {
-        existingFiles = req.body.existingAttachments
-          ? JSON.parse(req.body.existingAttachments)
-          : JSON.parse(result[0].file_paths || "[]");
-      } catch (e) {
-        existingFiles = [];
-      }
+  const sql = `
+    UPDATE projects 
+    SET project_name =?, due_date =?, company_name =?, email =?,
+      phone =?, description =?, source =?, attachments =?, assigned_to =?
+        WHERE project_id =?
+          `;
 
-      // Deletion logic: If an original file is NOT in existingFiles, delete it from Cloudinary
-      const dbFiles = JSON.parse(result[0].file_paths || "[]");
-      for (const file of dbFiles) {
-        if (file.public_id && !existingFiles.some(ef => ef.public_id === file.public_id)) {
-          await deleteFromCloudinary(file.public_id);
-        }
-      }
+  db.query(sql, [
+    project_name,
+    due_date,
+    company_name,
+    email,
+    phone,
+    description,
+    source,
+    JSON.stringify(finalAttachments),
+    assigned_to || null,
+    id
+  ], (err) => {
 
-      // 2. Upload new files
-      const newUploadResults = [];
-      if (req.files && req.files.length > 0) {
-        const uploadPromises = req.files.map(file => uploadStream(file.buffer, "projects"));
-        const uploadedFiles = await Promise.all(uploadPromises);
-        newUploadResults.push(...uploadedFiles);
-      }
+    if (err) return res.status(500).json({ error: err.message });
 
-      const finalPaths = [...existingFiles, ...newUploadResults];
+    // ✅ Update Calendar Event
+    db.query(`
+      UPDATE calendar_events
+      SET title =?, start_datetime =?, end_datetime =?, user_id =?
+      WHERE reference_type = 'projects'
+        AND reference_id =?
+      `, [
+      `Project Due: ${project_name}`,
+      due_date,
+      due_date,
+      assigned_to || req.user.id,
+      id
+    ]);
 
-      const sql = `
-        UPDATE projects 
-        SET project_name=?, due_date=?, file_paths=?
-        WHERE project_id=?
-      `;
-
-      db.query(sql, [project_name, due_date, JSON.stringify(finalPaths), id], (err) => {
-        if (err) return res.status(500).json({ error: err.message });
-
-        // ✅ Update Calendar Event
-        db.query(`
-          UPDATE calendar_events
-          SET title=?, start_datetime=?, end_datetime=?
-          WHERE reference_type='projects'
-            AND reference_id=?
-        `, [
-          `Project Due: ${project_name}`,
-          due_date,
-          due_date,
-          id
-        ]);
-
-        res.json({
-          success: true,
-          file_paths: finalPaths
-        });
-      });
-    });
-  } catch (err) {
-    console.error("Project Edit Error:", err);
-    res.status(500).json({ error: "Failed to update project" });
-  }
-});
-
-// DOWNLOAD PROJECT FILE
-app.get("/admin/projects/download/:filename", verifyToken, authorize("admin"), (req, res) => {
-  const { filename } = req.params;
-  // Check new location first
-  let filePath = path.join("D:/project_uploads/projects", filename);
-
-  if (!fs.existsSync(filePath)) {
-    // Fallback to old location if exists
-    filePath = path.join(__dirname, "uploads", "projects", filename);
-  }
-
-  if (fs.existsSync(filePath)) {
-    res.download(filePath);
-  } else {
-    res.status(404).json({ error: "File not found" });
-  }
+    res.json({ success: true });
+  });
 });
 
 //DELETE PROJECT
@@ -2744,8 +3099,8 @@ app.delete("/admin/projects/:id", verifyToken, authorize("admin"), (req, res) =>
   const { id } = req.params;
 
   db.query(`DELETE FROM calendar_events
-            WHERE reference_type='projects'
-            AND reference_id=?`, [id]);
+            WHERE reference_type = 'projects'
+            AND reference_id =? `, [id]);
 
   db.query("DELETE FROM projects WHERE project_id=?", [id], (err) => {
 
@@ -2761,153 +3116,197 @@ app.delete("/admin/projects/:id", verifyToken, authorize("admin"), (req, res) =>
 // PROJECT REPORTS
 //------------------
 // START PROJECT
-// START PROJECT
 app.post('/user/projects/start', verifyToken, (req, res) => {
   const userId = req.user.id;
   const { project_id, description } = req.body;
 
+  console.log("START PROJECT REQUEST:", { userId, project_id, description });
+
   if (!project_id) {
-    return res.status(400).json({ error: "Project ID is required" });
+    return res.status(400).json({ error: "project_id is required" });
   }
 
-  // 1. Check if user already has an active session
-  db.query(
-    "SELECT report_id FROM project_reports WHERE user_id = ? AND status = 'STARTED' AND end_time IS NULL",
-    [userId],
-    (checkErr, activeSessions) => {
-      if (checkErr) return res.status(500).json({ error: "Database error" });
+  if (!description || !description.trim()) {
+    return res.status(400).json({ error: "Work update is required" });
+  }
 
-      if (activeSessions.length > 0) {
-        return res.status(400).json({ error: "You already have a project session running. Please stop it first." });
+  // 1. Check if already started
+  const checkSql = `
+    SELECT report_id 
+    FROM project_reports 
+    WHERE project_id = ?
+      AND user_id = ?
+        AND status = 'STARTED'
+          `;
+
+  db.query(checkSql, [project_id, userId], (checkErr, checkResult) => {
+    if (checkErr) {
+      console.error("Start Project Check Error:", checkErr);
+      return res.status(500).json({ error: "Database error checking status" });
+    }
+
+    if (checkResult.length > 0) {
+      // Already running - this is fine, suppress error or return success
+      return res.json({ success: true, message: "Project already started" });
+    }
+
+    // 2. Insert new report
+    const insertSql = `
+      INSERT INTO project_reports(project_id, user_id, start_time, start_description, status)
+      VALUES(?, ?, NOW(), ?, 'STARTED')
+        `;
+
+    db.query(insertSql, [project_id, userId, description || null], (insertErr) => {
+      if (insertErr) {
+        console.error("Start Project Insert Error:", insertErr);
+        return res.status(500).json({ error: "Failed to start project" });
       }
 
-      // 2. Start new session
-      const sql = `
-        INSERT INTO project_reports 
-        (project_id, user_id, start_time, start_description, status) 
-        VALUES (?, ?, NOW(), ?, 'STARTED')
-      `;
-
-      db.query(sql, [project_id, userId, description || null], (err) => {
-        if (err) {
-          console.error("Start project error:", err);
-          return res.status(500).json({ error: "Failed to start project" });
-        }
-        res.json({ success: true });
-      });
-    }
-  );
+      res.json({ success: true, message: "Project started" });
+    });
+  });
 });
 
 
 
 
+
+
 //CLOSE PROJECT
-app.post(
-  "/user/projects/close",
-  verifyToken,
-  upload.array("attachments", 5),
-  async (req, res) => {
-
-    const { project_id, description } = req.body;
-    const userId = req.user.id;
-
-    if (!project_id) {
-      return res.status(400).json({ error: "project_id required" });
+app.post('/user/projects/close', verifyToken, uploadProjectReportFiles.array("attachments", 5), (req, res) => {
+  const { project_id, description } = req.body;
+  const attachments = req.files ? req.files.map(f => {
+    let relativePath = path.relative(__dirname, f.path).replace(/\\/g, "/");
+    if (!relativePath.startsWith("/")) {
+      relativePath = "/" + relativePath;
     }
+    return relativePath;
+  }) : [];
 
-    try {
-      // 1. Upload files to Cloudinary
-      const uploadResults = [];
-      if (req.files && req.files.length > 0) {
-        const uploadPromises = req.files.map(file => uploadStream(file.buffer, "project_reports"));
-        const uploadedFiles = await Promise.all(uploadPromises);
-        uploadResults.push(...uploadedFiles);
-      }
+  console.log("--- PROJECT CLOSE REQUEST ---");
+  console.log("Project ID:", project_id);
+  console.log("Description:", description);
+  console.log("Attachments count:", attachments.length);
 
-      // 2. Update project_reports to close the session
-      db.query(
-        `
-        UPDATE project_reports
-        SET end_time = NOW(),
-            close_description = ?,
-            status = 'CLOSED'
-        WHERE project_id = ?
-          AND user_id = ?
-          AND status = 'STARTED'
-          AND end_time IS NULL
-        `,
-        [description || null, project_id, userId],
-        (err, result) => {
-
-          if (err) return res.status(500).json({ error: "Close failed" });
-          if (result.affectedRows === 0)
-            return res.status(400).json({ error: "No active session" });
-
-          // 3. Update file_paths with Cloudinary data
-          db.query(
-            `
-            UPDATE project_reports
-            SET file_paths = ?
-            WHERE project_id = ?
-              AND user_id = ?
-            ORDER BY end_time DESC
-            LIMIT 1
-            `,
-            [JSON.stringify(uploadResults), project_id, userId]
-          );
-
-          res.json({ success: true, files: uploadResults });
-        }
-      );
-    } catch (error) {
-      console.error("Project Close Error:", error);
-      res.status(500).json({ error: "Failed to close project" });
-    }
+  if (!project_id) {
+    console.error("Project close failed: project_id is missing");
+    return res.status(400).json({
+      error: "project_id is required"
+    });
   }
-);
 
+  if (!description || !description.trim()) {
+    return res.status(400).json({ error: "Work update is required" });
+  }
+
+  // Direct SQL update instead of stored procedure
+  const updateSql = `
+    UPDATE project_reports
+    SET 
+        end_time = NOW(),
+      close_description = ?,
+      status = 'CLOSED'
+    WHERE project_id = ?
+      AND user_id = ?
+        AND status = 'STARTED'
+      AND end_time IS NULL
+      `;
+
+  db.query(updateSql, [description || null, project_id, req.user.id], (err, result) => {
+    if (err) {
+      console.error("Close Project Error:", err);
+      return res.status(500).json({ error: "Failed to close project" });
+    }
+
+    if (result.affectedRows === 0) {
+      // Either no project found, or not in STARTED state
+      // We can check if it was not found or if already closed, but for generic handling:
+      return res.status(400).json({ error: "No active session found to close" });
+    }
+
+    // ✅ If attachments provided, update the closed report (same logic as before, but reliable now)
+    if (attachments.length > 0) {
+      const attachSql = `
+        UPDATE project_reports 
+        SET attachments = ?
+      WHERE project_id = ?
+        AND user_id = ?
+          AND status = 'CLOSED'
+        ORDER BY end_time DESC 
+        LIMIT 1
+      `;
+      db.query(attachSql, [JSON.stringify(attachments), project_id, req.user.id], (updErr) => {
+        if (updErr) console.error("Error updating session attachments:", updErr);
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "Project closed successfully"
+    });
+  });
+});
 
 // COMPLETE PROJECT (User)
-// COMPLETE PROJECT (User)
-app.put("/user/projects/complete/:id", verifyToken, upload.array("attachments", 5), async (req, res) => {
+app.put("/user/projects/complete/:id", verifyToken, uploadProjectFiles.array("attachments", 5), async (req, res) => {
   const { id } = req.params;
-  const userId = req.user.id;
+  const { description } = req.body;
 
-  // Parse existing files (JSON array of objects or strings)
-  let existingFiles = [];
-  try {
-    existingFiles = JSON.parse(req.body.existingAttachments || "[]");
-  } catch (e) {
-    existingFiles = [];
+  const existingFilesList = JSON.parse(req.body.existingAttachments || "[]");
+
+  if (!description || !description.trim()) {
+    return res.status(400).json({ error: "Completion description is required" });
+  }
+
+  if ((!req.files || req.files.length === 0) && existingFilesList.length === 0) {
+    return res.status(400).json({ error: "At least one file is required for completion" });
   }
 
   try {
-    // 1. Upload new files
-    const newUploadResults = [];
+    const newFiles = [];
     if (req.files && req.files.length > 0) {
-      const uploadPromises = req.files.map((file) =>
-        uploadStream(file.buffer, "projects")
-      );
-      const results = await Promise.all(uploadPromises);
-      results.forEach((result) => newUploadResults.push(result));
+      const projectName = req.headers["x-project-name"] || "project";
+      const safeProjectName = projectName.replace(/[^a-z0-9]/gi, "_").toLowerCase();
+
+      for (const f of req.files) {
+        if (path.extname(f.path).toLowerCase() !== '.zip') {
+          const zipPath = path.join(path.dirname(f.path), `${safeProjectName}.zip`);
+          const output = fs.createWriteStream(zipPath);
+          const archive = archiver('zip', { zlib: { level: 9 } });
+
+          await new Promise((resolve, reject) => {
+            output.on('close', resolve);
+            archive.on('error', reject);
+            archive.pipe(output);
+            archive.file(f.path, { name: path.basename(f.path) }); // Keep original filename inside
+            archive.finalize();
+          });
+
+          // Delete original
+          if (fs.existsSync(f.path)) fs.unlinkSync(f.path);
+
+          let rel = path.relative(__dirname, zipPath).replace(/\\/g, "/");
+          newFiles.push(rel.startsWith("/") ? rel : "/" + rel);
+        } else {
+          let rel = path.relative(__dirname, f.path).replace(/\\/g, "/");
+          newFiles.push(rel.startsWith("/") ? rel : "/" + rel);
+        }
+      }
     }
 
-    // 2. Combine files
-    const finalFiles = [...existingFiles, ...newUploadResults];
+    const finalFiles = [...existingFilesList, ...newFiles];
 
-    // 3. Update Database
-    const sql = "UPDATE projects SET status = 'COMPLETED', file_paths = ? WHERE project_id = ? AND assigned_to = ?";
-    db.query(sql, [JSON.stringify(finalFiles), id, userId], (err, result) => {
+    const sql = "UPDATE projects SET status = 'COMPLETED', attachments = ?, completion_description = ? WHERE project_id = ? AND assigned_to = ?";
+    db.query(sql, [JSON.stringify(finalFiles), description, id, req.user.id], (err, result) => {
       if (err) {
         console.error("Complete project error:", err);
         return res.status(500).json({ error: "Failed to complete project" });
       }
       res.json({ success: true, message: "Project marked as completed" });
     });
-  } catch (error) {
-    console.error("Cloudinary Upload Error:", error);
-    res.status(500).json({ error: "Failed to upload files" });
+  } catch (zipErr) {
+    console.error("Zipping error:", zipErr);
+    res.status(500).json({ error: "Error processing attachments" });
   }
 });
 
@@ -2923,18 +3322,139 @@ app.put("/user/projects/reopen/:id", verifyToken, (req, res) => {
     res.json({ success: true, message: "Project reopened successfully" });
   });
 });
+// DOWNLOAD REPORT FILES (Admin) - Zip all files in a report session
+app.get("/admin/reports/download/:reportId", verifyToken, async (req, res) => {
+  const { reportId } = req.params;
 
-// DOWNLOAD REPORT FILE
-app.get("/admin/reports/download/:filename", verifyToken, authorize("admin"), (req, res) => {
-  const { filename } = req.params;
-  const filePath = path.join(reportDir, filename);
+  try {
+    const sql = `
+      SELECT pr.attachments, p.project_name 
+      FROM project_reports pr 
+      JOIN projects p ON pr.project_id = p.project_id 
+      WHERE pr.report_id = ?
+      `;
+    db.query(sql, [reportId], (err, result) => {
+      if (err || result.length === 0) {
+        return res.status(404).json({ error: "Report not found" });
+      }
 
-  if (fs.existsSync(filePath)) {
-    res.download(filePath);
-  } else {
-    res.status(404).json({ error: "File not found" });
+      const projectName = result[0].project_name || "project";
+      const safeProjectName = projectName.replace(/[^a-z0-9]/gi, "_").toLowerCase();
+
+      let files = [];
+      try {
+        files = result[0].attachments ? JSON.parse(result[0].attachments) : [];
+      } catch {
+        files = [];
+      }
+
+      if (files.length === 0) {
+        return res.status(400).json({ error: "No files available" });
+      }
+
+      const archive = archiver("zip", { zlib: { level: 9 } });
+      res.attachment(`${safeProjectName}.zip`);
+      archive.pipe(res);
+
+      files.forEach((filePath) => {
+        let cleanPath = filePath;
+        if (cleanPath.startsWith("/uploads/")) {
+          cleanPath = cleanPath.replace("/uploads/", "");
+        }
+        const fullPath = path.join(__dirname, "uploads", cleanPath);
+        if (fs.existsSync(fullPath)) {
+          archive.file(fullPath, { name: path.basename(fullPath) });
+        }
+      });
+
+      archive.finalize();
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Download failed" });
   }
 });
+
+
+// DOWNLOAD ALL PROJECT FILES (Admin) - Zip all project attachments
+app.get("/admin/projects/download-all/:projectId", verifyToken, (req, res) => {
+  const { projectId } = req.params;
+
+  try {
+    const sql = "SELECT attachments, project_name FROM projects WHERE project_id = ?";
+    db.query(sql, [projectId], (err, result) => {
+      if (err || result.length === 0) {
+        return res.status(404).json({ error: "Project not found" });
+      }
+
+      const projectName = result[0].project_name || "project";
+      const safeProjectName = projectName.replace(/[^a-z0-9]/gi, "_").toLowerCase();
+
+      let files = [];
+      try {
+        files = result[0].attachments ? JSON.parse(result[0].attachments) : [];
+      } catch {
+        files = [];
+      }
+
+      if (files.length === 0) {
+        return res.status(400).json({ error: "No files to download" });
+      }
+
+      const archive = archiver("zip", { zlib: { level: 9 } });
+      res.attachment(`${safeProjectName}.zip`);
+      archive.pipe(res);
+
+      files.forEach((filePath) => {
+        let cleanPath = filePath;
+        if (cleanPath.startsWith("/uploads/")) {
+          cleanPath = cleanPath.replace("/uploads/", "");
+        }
+        const fullPath = path.join(__dirname, "uploads", cleanPath);
+        if (fs.existsSync(fullPath)) {
+          archive.file(fullPath, { name: path.basename(fullPath) });
+        }
+      });
+
+      archive.finalize();
+    });
+  } catch (error) {
+    console.error("Project download-all error:", error);
+    res.status(500).json({ error: "Failed to generate project archive" });
+  }
+});
+
+
+
+// DOWNLOAD PROJECT FILES (Admin) - By Project ID (Legacy support)
+app.get("/admin/projects/download", verifyToken, (req, res) => {
+  try {
+    const relativePath = req.query.path;
+
+    if (!relativePath) {
+      return res.status(400).json({ error: "File path required" });
+    }
+
+    let cleanPath = relativePath;
+
+    // remove starting /uploads/ if exists
+    if (cleanPath.startsWith("/uploads/")) {
+      cleanPath = cleanPath.replace("/uploads/", "");
+    }
+
+    const fullPath = path.join(__dirname, "uploads", cleanPath);
+
+    if (!fs.existsSync(fullPath)) {
+      return res.status(404).json({ error: "File not found" });
+    }
+
+    res.download(fullPath);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Download failed" });
+  }
+});
+
 
 
 
@@ -2969,8 +3489,8 @@ app.get("/user/calendar/events", verifyToken, (req, res) => {
       end_datetime
     FROM calendar_events
     WHERE user_id = ?
-    ORDER BY COALESCE(start_datetime, end_datetime) ASC
-  `;
+      ORDER BY COALESCE(start_datetime, end_datetime) ASC
+      `;
 
   db.query(sql, [userId], (err, results) => {
     if (err) {
@@ -2995,7 +3515,7 @@ app.get("/user/calendar/events", verifyToken, (req, res) => {
       end_datetime
     FROM calendar_events
     ORDER BY end_datetime ASC
-  `;
+      `;
 
   db.query(sql, [userId], (err, results) => {
     if (err) {
@@ -3024,9 +3544,9 @@ app.post("/calendar/events", verifyToken, (req, res) => {
 
   const sql = `
     INSERT INTO calendar_events
-    (title, start_datetime, end_datetime, event_type, priority, user_id)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `;
+      (title, start_datetime, end_datetime, event_type, priority, user_id)
+    VALUES(?, ?, ?, ?, ?, ?)
+        `;
 
   db.query(
     sql,
@@ -3062,8 +3582,8 @@ app.put("/calendar/events/:id", verifyToken, (req, res) => {
   const sql = `
     UPDATE calendar_events
     SET title = ?, start_datetime = ?, end_datetime = ?, event_type = ?, priority = ?
-    WHERE id = ? AND user_id = ?
-  `;
+      WHERE id = ? AND user_id = ?
+        `;
 
   db.query(
     sql,
@@ -3113,7 +3633,7 @@ app.post('/user/calendar/events/:id/reminders', verifyToken, (req, res) => {
     SELECT start_datetime
     FROM calendar_events
     WHERE id = ? AND user_id = ?
-  `;
+      `;
 
   db.query(eventSql, [id, userId], (err, result) => {
     if (err || result.length === 0) {
@@ -3125,7 +3645,7 @@ app.post('/user/calendar/events/:id/reminders', verifyToken, (req, res) => {
     );
 
     db.query(
-      `INSERT INTO event_reminders (event_id, remind_at) VALUES (?, ?)`,
+      `INSERT INTO event_reminders(event_id, remind_at) VALUES(?, ?)`,
       [id, remindAt],
       (err) => {
         if (err) {
@@ -3150,8 +3670,8 @@ app.get('/admin/calendar/events', verifyToken, authorize('admin'), (req, res) =>
     SELECT ce.*, u.name AS user_name
     FROM calendar_events ce
     JOIN users u ON ce.user_id = u.id
-    WHERE 1=1
-  `;
+    WHERE 1 = 1
+      `;
   const params = [];
 
   if (user_id) {
@@ -3187,9 +3707,9 @@ app.post('/meetings', verifyToken, authorize('admin'), (req, res) => {
 
   const sql = `
     INSERT INTO meetings
-    (title, agenda, meeting_date, created_by, meet_link)
-    VALUES (?, ?, ?, ?, ?)
-  `;
+      (title, agenda, meeting_date, created_by, meet_link)
+    VALUES(?, ?, ?, ?, ?)
+        `;
 
   db.query(
     sql,
@@ -3208,7 +3728,7 @@ app.post('/meetings', verifyToken, authorize('admin'), (req, res) => {
         const values = participants.map(userId => [meetingId, userId]);
 
         db.query(
-          `INSERT INTO meeting_participants (meeting_id, user_id) VALUES ?`,
+          `INSERT INTO meeting_participants(meeting_id, user_id) VALUES ? `,
           [values],
           (err) => {
             if (err) console.log('Participant insert error:', err);
@@ -3245,17 +3765,17 @@ app.post('/meetings', verifyToken, authorize('admin'), (req, res) => {
       db.query(
         `
         INSERT INTO notifications
-        (user_id, title, message, status, reference_type, reference_id)
+      (user_id, title, message, status, reference_type, reference_id)
         SELECT
           id,
-          'New Meeting Scheduled',
+      'New Meeting Scheduled',
           ?,
-          'UNREAD',
-          'MEETING',
+      'UNREAD',
+      'MEETING',
           ?
-        FROM users
+      FROM users
         WHERE role = 'user'
-        `,
+      `,
         [
           `Meeting "${title}" scheduled on ${meeting_date}`,
           meetingId
@@ -3278,7 +3798,7 @@ app.get('/meetings', verifyToken, authorize('admin'), (req, res) => {
     FROM meetings m
     LEFT JOIN users u ON u.id = m.created_by
     ORDER BY m.meeting_date DESC
-  `;
+      `;
 
   db.query(sql, (err, result) => {
     if (err) {
@@ -3294,10 +3814,10 @@ app.delete('/meetings/:id', verifyToken, authorize('admin'), (req, res) => {
   const { id } = req.params;
 
   // 1. Delete associated calendar event
-  db.query(`DELETE FROM calendar_events WHERE reference_type='meetings' AND reference_id=?`, [id]);
+  db.query(`DELETE FROM calendar_events WHERE reference_type = 'meetings' AND reference_id =? `, [id]);
 
   // 2. Delete meeting participants
-  db.query(`DELETE FROM meeting_participants WHERE meeting_id=?`, [id]);
+  db.query(`DELETE FROM meeting_participants WHERE meeting_id =? `, [id]);
 
   // 3. Delete meeting
   db.query("DELETE FROM meetings WHERE id=?", [id], (err) => {
@@ -3326,8 +3846,8 @@ app.get("/user/meetings", verifyToken, (req, res) => {
     INNER JOIN meeting_participants mp 
       ON m.id = mp.meeting_id
     WHERE mp.user_id = ?
-    ORDER BY m.meeting_date ASC
-  `;
+      ORDER BY m.meeting_date ASC
+      `;
 
   db.query(sql, [userId], (err, result) => {
     if (err) {
@@ -3356,7 +3876,7 @@ app.put(
     }
 
     // Update meetings table (status only; avoid updated_at in case column is missing)
-    const sql = `UPDATE meetings SET status = ? WHERE id = ?`;
+    const sql = `UPDATE meetings SET status = ? WHERE id = ? `;
 
     db.query(sql, [status, id], (err, result) => {
       if (err) {
@@ -3395,10 +3915,10 @@ app.get('/user/followups', verifyToken, (req, res) => {
 
   const sql = `
     SELECT *
-    FROM followups
+      FROM followups
     WHERE assigned_to = ?
-    ORDER BY followup_date ASC
-  `;
+      ORDER BY followup_date ASC
+      `;
 
   db.query(sql, [userId], (err, result) => {
     if (err) {
@@ -3429,11 +3949,11 @@ app.get("/calendar/events", verifyToken, (req, res) => {
 
   const sql = `
     SELECT *
-    FROM calendar_events
+      FROM calendar_events
     WHERE user_id = ?
       AND start_datetime BETWEEN ? AND ?
-    ORDER BY start_datetime ASC
-  `;
+        ORDER BY start_datetime ASC
+      `;
 
   db.query(sql, [userId, start, end], (err, results) => {
     if (err) {
@@ -3460,8 +3980,8 @@ app.put("/calendar/events/:id", verifyToken, (req, res) => {
   const sql = `
     UPDATE calendar_events
     SET title = ?, event_type = ?, start_datetime = ?, end_datetime = ?, status = ?
-    WHERE id = ? AND user_id = ?
-  `;
+      WHERE id = ? AND user_id = ?
+        `;
 
   db.query(
     sql,
@@ -3497,7 +4017,7 @@ app.delete("/calendar/events/:id", verifyToken, (req, res) => {
   const sql = `
     DELETE FROM calendar_events
     WHERE id = ? AND user_id = ?
-  `;
+      `;
 
   db.query(sql, [id, userId], (err, result) => {
     if (err) {
@@ -3525,9 +4045,9 @@ app.post("/calls/log", verifyToken, (req, res) => {
 
   const sql = `
     INSERT INTO call_history
-    (user_id, lead_id, contact_name, phone)
-    VALUES (?, ?, ?, ?)
-  `;
+      (user_id, lead_id, contact_name, phone)
+    VALUES(?, ?, ?, ?)
+        `;
 
   db.query(
     sql,
@@ -3553,8 +4073,8 @@ app.put("/calls/:id/status", verifyToken, (req, res) => {
   const sql = `
     UPDATE call_history
     SET status = ?, notes = ?
-    WHERE id = ?
-  `;
+      WHERE id = ?
+        `;
 
   db.query(sql, [status, notes || null, id], (err, result) => {
     if (err) {
@@ -3593,7 +4113,7 @@ app.get('/admin/calls/history', verifyToken, authorize('admin'), (req, res) => {
     FROM call_history c
     LEFT JOIN users u ON c.user_id = u.id
     ORDER BY c.call_time DESC
-  `;
+      `;
   db.query(sql, (err, result) => {
     if (err) {
       console.error('Admin call history error:', err);
@@ -3618,7 +4138,7 @@ app.get("/admins/departments/export", verifyToken, (req, res) => {
       ON u.department = d.department_id
     GROUP BY d.department_id
     ORDER BY d.department_id ASC
-  `;
+      `;
 
   db.query(sql, (err, result) => {
     if (err) {
@@ -3648,7 +4168,7 @@ app.get("/export/leads", (req, res) => {
       DATE_FORMAT(l.updated_at, '%d %b %Y, %h:%i %p') AS 'Updated At'
     FROM leads l
     ORDER BY l.created_at DESC
-  `;
+      `;
 
   db.query(sql, (err, rows) => {
     if (err) {
@@ -3706,7 +4226,7 @@ app.get("/admins/designations/export", verifyToken, authorize("admin"), (req, re
       ON u.designation = d.id
     GROUP BY d.id
     ORDER BY d.id ASC
-  `;
+      `;
 
   db.query(sql, (err, result) => {
     if (err) {

@@ -9,7 +9,9 @@ import {
 import api from "../../utils/RoutingApi";
 import '../../../src/index.css'
 import DayView from "./DayView";
+import MobileCalendar from "./MobileCalendar";
 import { FiChevronLeft, FiChevronRight, FiCalendar, FiSearch, FiLayers, FiActivity } from "react-icons/fi";
+
 
 const MonthView = () => {
   const [searchTerm, setSearchTerm] = useState("");
@@ -17,6 +19,13 @@ const MonthView = () => {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [viewType, setViewType] = useState('month');
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
@@ -41,8 +50,26 @@ const MonthView = () => {
     fetchEvents();
   }, []);
 
+  if (isMobile) {
+    return (
+      <MobileCalendar
+        currentMonth={currentDate}
+        days={monthDays}
+        selectedDate={selectedDate}
+        onDateClick={setSelectedDate}
+        onMonthChange={(offset) => {
+          const newDate = new Date(currentDate);
+          newDate.setMonth(currentDate.getMonth() + offset);
+          setCurrentDate(newDate);
+        }}
+        events={events}
+      />
+    );
+  }
+
   return (
     <div className="w-full h-full animate-fadeIn max-w-[1400px] mx-auto px-2 sm:px-4">
+
       {/* HEADER */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
         <div>

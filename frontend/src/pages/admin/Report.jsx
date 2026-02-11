@@ -120,49 +120,24 @@ const Reports = () => {
     }
   };
 
-  const handleDownloadFile = (fileData) => {
-    let url = "";
-
-    if (typeof fileData === 'string') {
-      if (fileData.startsWith('http')) {
-        // Already a full URL (Cloudinary or other)
-        url = fileData;
-      } else {
-        // Legacy local file path
-        const filename = fileData.split("/").pop();
-        url = `${api.defaults.baseURL}/admin/projects/download/${filename}`;
-      }
-    } else if (fileData && fileData.url) {
-      // Cloudinary object with url property
-      url = fileData.url;
-    }
-
-    if (url) {
-      window.open(url, "_blank");
-    }
+  const handleDownloadProjectFile = (filePath) => {
+    const downloadUrl = `${api.defaults.baseURL}/admin/projects/download?path=${encodeURIComponent(filePath)}`;
+    window.location.href = downloadUrl;
   };
 
-  const handleDownloadSessionFile = (fileData) => {
-    let url = "";
 
-    if (typeof fileData === 'string') {
-      if (fileData.startsWith('http')) {
-        // Already a full URL (Cloudinary or other)
-        url = fileData;
-      } else {
-        // Legacy local file path
-        const filename = fileData.split("/").pop();
-        url = `${api.defaults.baseURL}/admin/reports/download/${filename}`;
-      }
-    } else if (fileData && fileData.url) {
-      // Cloudinary object with url property
-      url = fileData.url;
+  const handleDownloadAllFilesAsZIP = (reportId) => {
+    if (!reportId) {
+      toast.error("No report selected");
+      return;
     }
 
-    if (url) {
-      window.open(url, "_blank");
-    }
+    const downloadUrl = `${api.defaults.baseURL}/admin/reports/download/${reportId}`;
+    window.location.href = downloadUrl;
+    toast.success("Generating ZIP archive...");
   };
+
+
 
   return (
     <div className="w-full h-full animate-fadeIn">
@@ -276,12 +251,14 @@ const Reports = () => {
                   <FiMessageSquare /> Request
                 </button>
               )}
-              <button
-                onClick={() => openViewModal(item)}
-                className="flex-1 py-2 rounded-lg bg-blue-50 text-blue-600 font-medium hover:bg-blue-600 hover:text-white transition-colors flex items-center justify-center gap-2"
-              >
-                <FiDownload /> View Files
-              </button>
+              {item.report_status === "CLOSED" && (
+                <button
+                  onClick={() => handleDownloadAllFilesAsZIP(item.report_id)}
+                  className="flex-1 py-2 rounded-lg bg-blue-50 text-blue-600 font-medium hover:bg-blue-600 hover:text-white transition-colors flex items-center justify-center gap-2"
+                >
+                  <FiDownload /> Download
+                </button>
+              )}
             </div>
           </div>
         ))}
@@ -355,7 +332,7 @@ const Reports = () => {
                     )}
                     {item.report_status === "CLOSED" && (
                       <button
-                        onClick={() => openViewModal(item)}
+                        onClick={() => handleDownloadAllFilesAsZIP(item.report_id)}
                         className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                         title="Download Session Files"
                       >
@@ -439,35 +416,23 @@ const Reports = () => {
                   <div className="space-y-3 pt-4 border-t border-slate-100">
                     <label className="text-xs font-bold text-slate-400 uppercase">Session Attachments</label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {filePaths.map((fileData, idx) => {
-                        // Extract filename from either Cloudinary object or legacy path
-                        let fileName = 'Attachment';
-                        if (typeof fileData === 'string') {
-                          fileName = fileData.split('/').pop();
-                        } else if (fileData && fileData.url) {
-                          // Extract filename from Cloudinary URL
-                          const urlParts = fileData.url.split('/');
-                          fileName = urlParts[urlParts.length - 1].split('?')[0]; // Remove query params
-                        }
-
-                        return (
-                          <button
-                            key={idx}
-                            onClick={() => handleDownloadSessionFile(fileData)}
-                            className="flex items-center justify-between p-3 bg-white border border-slate-200 rounded-xl hover:border-blue-400 hover:shadow-md transition-all group"
-                          >
-                            <div className="flex items-center gap-3">
-                              <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                                <FiDownload />
-                              </div>
-                              <div className="text-left">
-                                <p className="text-xs font-bold text-slate-700 truncate max-w-[120px]">{fileName}</p>
-                                <p className="text-[10px] text-slate-400">Download Session File</p>
-                              </div>
+                      {filePaths.map((path, idx) => (
+                        <button
+                          key={idx}
+                          onClick={() => handleDownloadProjectFile(path)}
+                          className="flex items-center justify-between p-3 bg-white border border-slate-200 rounded-xl hover:border-blue-400 hover:shadow-md transition-all group"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                              <FiDownload />
                             </div>
-                          </button>
-                        );
-                      })}
+                            <div className="text-left">
+                              <p className="text-xs font-bold text-slate-700 truncate max-w-[120px]">{path.split('/').pop()}</p>
+                              <p className="text-[10px] text-slate-400">Download Session File</p>
+                            </div>
+                          </div>
+                        </button>
+                      ))}
                     </div>
                   </div>
                 );
