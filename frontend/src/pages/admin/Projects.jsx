@@ -53,30 +53,17 @@ const Projects = () => {
     try { const response = await api.get('/admin/projects'); setProjects(response.data); } catch (err) { console.log(err); }
   }
 
-  const handleDownloadFile = (filePath) => {
-    if (!filePath) return;
-
-    // ✅ Check if it's a Cloudinary URL
-    if (filePath.startsWith("http")) {
-      window.open(filePath, "_blank");
-      return;
-    }
-
-    const downloadUrl = `${api.defaults.baseURL}/admin/projects/download?path=${encodeURIComponent(filePath)}`;
-    window.location.href = downloadUrl;
-  };
+  const handleDownloadFile = (fileUrl) => {
+  if (!fileUrl) return;
+  window.open(fileUrl, "_blank");
+};
 
 
   // Download all files for a project as a ZIP
-  const handleDownloadAllAsZIP = (projectId) => {
-    if (!projectId) {
-      toast.error('No project selected');
-      return;
-    }
-    const downloadUrl = `${api.defaults.baseURL}/admin/projects/download-all/${projectId}`;
-    window.location.href = downloadUrl;
-    toast.success("Generating ZIP archive...");
-  };
+  const handleDownloadAllAsZIP = async (projectId) => {
+  const res = await api.get(`/admin/projects/download-all/${projectId}`);
+  res.data.files.forEach(url => window.open(url, "_blank"));
+};
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);

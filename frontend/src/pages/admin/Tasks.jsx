@@ -107,14 +107,10 @@ const Tasks = () => {
     toast.success("Generating ZIP archive...");
   };
 
-  const handleDownloadTaskFile = (filePath) => {
-    if (!filePath) return;
-
-    // ✅ Check if it's a Cloudinary URL (starts with http/https)
-    if (filePath.startsWith("http")) {
-      window.open(filePath, "_blank");
-      return;
-    }
+  const handleDownloadTaskFile = (fileUrl) => {
+  if (!fileUrl) return;
+  window.open(fileUrl, "_blank");
+};
 
     const filename = filePath.split('/').pop();
     const downloadUrl = `${api.defaults.baseURL}/tasks/download/${encodeURIComponent(filename)}`;

@@ -126,11 +126,9 @@ const TasksTable = () => {
   };
 
   const handleDownload = (fileUrl) => {
-    if (!fileUrl) return;
-    const filename = fileUrl.split("/").pop();
-    const downloadUrl = `${api.defaults.baseURL}/tasks/download/${encodeURIComponent(filename)}`;
-    window.location.href = downloadUrl;
-  };
+  if (!fileUrl) return;
+  window.open(fileUrl, "_blank");
+};
 
   const handleDownloadAllAsZIP = (taskId) => {
     if (!taskId) {

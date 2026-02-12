@@ -74,11 +74,10 @@ const MyProjects = () => {
     });
   };
 
-  const handleDownloadFile = (filePath) => {
-    if (!filePath) return;
-    const downloadUrl = `${api.defaults.baseURL}/admin/projects/download?path=${encodeURIComponent(filePath)}`;
-    window.location.href = downloadUrl;
-  };
+  const handleDownloadFile = (fileUrl) => {
+  if (!fileUrl) return;
+  window.open(fileUrl, "_blank");
+};
 
   const handleDownloadAllAsZIP = (projectId) => {
     const downloadUrl = `${api.defaults.baseURL}/user/projects/download-all/${projectId}`;

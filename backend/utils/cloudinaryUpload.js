@@ -1,4 +1,4 @@
-const cloudinary = require('../config/cloudinary');
+const cloudinary = require('../cloudinary');
 const fs = require('fs');
 
 /**

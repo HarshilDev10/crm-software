@@ -67,7 +67,6 @@ app.use(express.json());
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 app.use(cookieParser())
-app.use("/uploads", express.static("uploads"));
 
 
 
@@ -134,8 +133,6 @@ const uploadTaskFiles = multer({ storage: tempStorage });
 const uploadProjectFiles = multer({ storage: tempStorage });
 const uploadProjectReportFiles = multer({ storage: tempStorage });
 
-// NOTE: /uploads static serving will be removed after migration
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 //REGISTER USERS
 app.post("/register", upload.single("image"), async (req, res) => {
