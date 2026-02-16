@@ -2766,8 +2766,7 @@ app.get('/user/projects', verifyToken, (req, res) => {
       u2.name AS assigned_by_name,
       d.name AS assigned_by_designation,
       pr.status AS running_status,
-      p.completion_description,
-      p.file_paths
+      p.completion_desc AS completion_description
     FROM projects p
     LEFT JOIN users u2 ON p.assigned_by = u2.id
     LEFT JOIN designations d ON u2.designation = d.id

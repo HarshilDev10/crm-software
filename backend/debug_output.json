@@ -1,0 +1,46 @@
+{
+  "users": [
+    {
+      "id": 1,
+      "name": "Harshil Patel",
+      "email": "harshiluser@gmail.com"
+    },
+    {
+      "id": 2,
+      "name": "Harshil Patel",
+      "email": "harshiladmin@gmail.com"
+    },
+    {
+      "id": 4,
+      "name": "Jay Patel",
+      "email": "jay@gmail.com"
+    },
+    {
+      "id": 5,
+      "name": "Jash Dhimmar",
+      "email": "dhimmarjash26@gmail.com"
+    },
+    {
+      "id": 6,
+      "name": "Sujal Patel",
+      "email": "sujal123@gmail.com"
+    },
+    {
+      "id": 9,
+      "name": "Carloz Sainz",
+      "email": "carlos@gmail.com"
+    }
+  ],
+  "projects": [
+    {
+      "project_id": 14,
+      "project_name": "CRM Software",
+      "assigned_to": 1
+    },
+    {
+      "project_id": 15,
+      "project_name": "Test",
+      "assigned_to": 1
+    }
+  ]
+}
