@@ -3210,54 +3210,32 @@ app.put("/user/projects/complete/:id", verifyToken, uploadProjectFiles.array("at
   }
 
   try {
-    const newFiles = [];
+    let newFiles = [];
     if (req.files && req.files.length > 0) {
-      const projectName = req.headers["x-project-name"] || "project";
-      const safeProjectName = projectName.replace(/[^a-z0-9]/gi, "_").toLowerCase();
-
-      for (const f of req.files) {
-        if (path.extname(f.path).toLowerCase() !== '.zip') {
-          const zipPath = path.join(path.dirname(f.path), `${safeProjectName}.zip`);
-          const output = fs.createWriteStream(zipPath);
-          const archive = archiver('zip', { zlib: { level: 9 } });
-
-          await new Promise((resolve, reject) => {
-            output.on('close', resolve);
-            archive.on('error', reject);
-            archive.pipe(output);
-            archive.file(f.path, { name: path.basename(f.path) }); // Keep original filename inside
-            archive.finalize();
-          });
-
-          // Delete original
-          if (fs.existsSync(f.path)) fs.unlinkSync(f.path);
-
-          let rel = path.relative(__dirname, zipPath).replace(/\\/g, "/");
-          newFiles.push(rel.startsWith("/") ? rel : "/" + rel);
-        } else {
-          let rel = path.relative(__dirname, f.path).replace(/\\/g, "/");
-          newFiles.push(rel.startsWith("/") ? rel : "/" + rel);
-        }
-      }
+      // Upload to Cloudinary with project ID context
+      newFiles = await uploadMultipleToCloudinary(req.files, `crm_uploads/projects/completed/${id}`);
     }
 
     const finalFiles = [...existingFilesList, ...newFiles];
+    const finalFilesJson = JSON.stringify(finalFiles);
 
     const sql = "UPDATE projects SET status = 'COMPLETED', attachments = ?, completion_desc = ? WHERE project_id = ? AND assigned_to = ?";
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ error: "Project not found or not assigned to you" });
-    }
 
-    db.query(sql, [JSON.stringify(finalFiles), description, id, req.user.id], (err, result) => {
+    db.query(sql, [finalFilesJson, description, id, req.user.id], (err, result) => {
       if (err) {
         console.error("Complete project error:", err);
         return res.status(500).json({ error: "Failed to complete project" });
       }
+
+      if (result.affectedRows === 0) {
+        return res.status(404).json({ error: "Project not found or not assigned to you" });
+      }
+
       res.json({ success: true, message: "Project marked as completed" });
     });
-  } catch (zipErr) {
-    console.error("Zipping error:", zipErr);
-    res.status(500).json({ error: "Error processing attachments" });
+  } catch (uploadErr) {
+    console.error("Upload error:", uploadErr);
+    res.status(500).json({ error: "Error uploading files" });
   }
 });
 
