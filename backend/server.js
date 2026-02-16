@@ -3123,20 +3123,16 @@ app.post('/user/projects/start', verifyToken, (req, res) => {
 
 
 //CLOSE PROJECT
-app.post('/user/projects/close', verifyToken, uploadProjectReportFiles.array("attachments", 5), (req, res) => {
+app.post('/user/projects/close', verifyToken, uploadProjectReportFiles.array("attachments", 5), async (req, res) => {
   const { project_id, description } = req.body;
-  const attachments = req.files ? req.files.map(f => {
-    let relativePath = path.relative(__dirname, f.path).replace(/\\/g, "/");
-    if (!relativePath.startsWith("/")) {
-      relativePath = "/" + relativePath;
-    }
-    return relativePath;
-  }) : [];
+
+  // Handle existing attachments if any (from previous incomplete attempts?) - usually for close it's new files
+  // But let's stick to just uploading new files for now as per original logic
 
   console.log("--- PROJECT CLOSE REQUEST ---");
   console.log("Project ID:", project_id);
   console.log("Description:", description);
-  console.log("Attachments count:", attachments.length);
+  console.log("Files count:", req.files ? req.files.length : 0);
 
   if (!project_id) {
     console.error("Project close failed: project_id is missing");
@@ -3149,52 +3145,61 @@ app.post('/user/projects/close', verifyToken, uploadProjectReportFiles.array("at
     return res.status(400).json({ error: "Work update is required" });
   }
 
-  // Direct SQL update instead of stored procedure
-  const updateSql = `
-    UPDATE project_reports
-    SET 
-        end_time = NOW(),
-      close_description = ?,
-      status = 'CLOSED'
-    WHERE project_id = ?
-      AND user_id = ?
-        AND status = 'STARTED'
-      AND end_time IS NULL
-      `;
-
-  db.query(updateSql, [description || null, project_id, req.user.id], (err, result) => {
-    if (err) {
-      console.error("Close Project Error:", err);
-      return res.status(500).json({ error: "Failed to close project" });
+  try {
+    let attachments = [];
+    if (req.files && req.files.length > 0) {
+      // Use project_id in folder path to organize
+      attachments = await uploadMultipleToCloudinary(req.files, `crm_uploads/reports/${project_id}`);
     }
 
-    if (result.affectedRows === 0) {
-      // Either no project found, or not in STARTED state
-      // We can check if it was not found or if already closed, but for generic handling:
-      return res.status(400).json({ error: "No active session found to close" });
-    }
+    // Direct SQL update instead of stored procedure
+    const updateSql = `
+        UPDATE project_reports
+        SET 
+            end_time = NOW(),
+          close_description = ?,
+          status = 'CLOSED'
+        WHERE project_id = ?
+          AND user_id = ?
+            AND status = 'STARTED'
+          AND end_time IS NULL
+          `;
 
-    // ✅ If attachments provided, update the closed report (same logic as before, but reliable now)
-    if (attachments.length > 0) {
-      const attachSql = `
-        UPDATE project_reports 
-        SET attachments = ?
-      WHERE project_id = ?
-        AND user_id = ?
-          AND status = 'CLOSED'
-        ORDER BY end_time DESC 
-        LIMIT 1
-      `;
-      db.query(attachSql, [JSON.stringify(attachments), project_id, req.user.id], (updErr) => {
-        if (updErr) console.error("Error updating session attachments:", updErr);
+    db.query(updateSql, [description || null, project_id, req.user.id], (err, result) => {
+      if (err) {
+        console.error("Close Project Error:", err);
+        return res.status(500).json({ error: "Failed to close project" });
+      }
+
+      if (result.affectedRows === 0) {
+        return res.status(400).json({ error: "No active session found to close" });
+      }
+
+      // ✅ If attachments provided, update the closed report
+      if (attachments.length > 0) {
+        const attachSql = `
+            UPDATE project_reports 
+            SET attachments = ?
+          WHERE project_id = ?
+            AND user_id = ?
+              AND status = 'CLOSED'
+            ORDER BY end_time DESC 
+            LIMIT 1
+          `;
+        db.query(attachSql, [JSON.stringify(attachments), project_id, req.user.id], (updErr) => {
+          if (updErr) console.error("Error updating session attachments:", updErr);
+        });
+      }
+
+      res.json({
+        success: true,
+        message: "Project closed successfully"
       });
-    }
-
-    res.json({
-      success: true,
-      message: "Project closed successfully"
     });
-  });
+  } catch (error) {
+    console.error("Project Close Upload Error:", error);
+    res.status(500).json({ error: "Failed to upload files and close project" });
+  }
 });
 
 // COMPLETE PROJECT (User)
@@ -3292,7 +3297,7 @@ app.get("/admin/reports/download/:reportId", verifyToken, async (req, res) => {
       JOIN projects p ON pr.project_id = p.project_id 
       WHERE pr.report_id = ?
       `;
-    db.query(sql, [reportId], (err, result) => {
+    db.query(sql, [reportId], async (err, result) => {
       if (err || result.length === 0) {
         return res.status(404).json({ error: "Report not found" });
       }
@@ -3311,20 +3316,53 @@ app.get("/admin/reports/download/:reportId", verifyToken, async (req, res) => {
         return res.status(400).json({ error: "No files available" });
       }
 
+      // If single file and it's a URL, redirect to it? 
+      // User requested "projects report only the file name as it was before uploading"
+      // If we redirect, the browser saves it as the Cloudinary filename.
+      // Better to use streams and zip even for single file, or set Content-Disposition.
+      // Zip is safer for multiple files.
+
       const archive = archiver("zip", { zlib: { level: 9 } });
-      res.attachment(`${safeProjectName}.zip`);
+      res.attachment(`${safeProjectName}_Report.zip`);
       archive.pipe(res);
 
-      files.forEach((filePath) => {
-        let cleanPath = filePath;
-        if (cleanPath.startsWith("/uploads/")) {
-          cleanPath = cleanPath.replace("/uploads/", "");
+      const https = require('https');
+
+      for (const filePath of files) {
+        if (filePath.startsWith("http")) {
+          // It's a Cloudinary URL
+          // Extract filename
+          const urlObj = new URL(filePath);
+          const filename = path.basename(urlObj.pathname);
+
+          await new Promise((resolve, reject) => {
+            https.get(filePath, (response) => {
+              if (response.statusCode === 200) {
+                archive.append(response, { name: filename });
+                resolve();
+              } else {
+                // Fail silently or log
+                console.error(`Failed to fetch file from Cloudinary: ${filePath}, Status: ${response.statusCode}`);
+                resolve(); // Continue to next file
+              }
+            }).on('error', (e) => {
+              console.error(`Error downloading file: ${filePath}`, e);
+              resolve();
+            });
+          });
+
+        } else {
+          // Local file (legacy)
+          let cleanPath = filePath;
+          if (cleanPath.startsWith("/uploads/")) {
+            cleanPath = cleanPath.replace("/uploads/", "");
+          }
+          const fullPath = path.join(__dirname, "uploads", cleanPath);
+          if (fs.existsSync(fullPath)) {
+            archive.file(fullPath, { name: path.basename(fullPath) });
+          }
         }
-        const fullPath = path.join(__dirname, "uploads", cleanPath);
-        if (fs.existsSync(fullPath)) {
-          archive.file(fullPath, { name: path.basename(fullPath) });
-        }
-      });
+      }
 
       archive.finalize();
     });
