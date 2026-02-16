@@ -108,13 +108,8 @@ const Tasks = () => {
   };
 
   const handleDownloadTaskFile = (fileUrl) => {
-  if (!fileUrl) return;
-  window.open(fileUrl, "_blank");
-};
-
-    const filename = filePath.split('/').pop();
-    const downloadUrl = `${api.defaults.baseURL}/tasks/download/${encodeURIComponent(filename)}`;
-    window.location.href = downloadUrl;
+    if (!fileUrl) return;
+    window.open(fileUrl, "_blank");
   };
 
   const isOverdue = (dueDate) => {
