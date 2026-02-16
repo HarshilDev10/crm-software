@@ -3158,14 +3158,17 @@ app.post('/user/projects/close', verifyToken, uploadProjectReportFiles.array("at
         SET 
             end_time = NOW(),
           close_description = ?,
-          status = 'CLOSED'
+          status = 'CLOSED',
+          attachments = ?
         WHERE project_id = ?
           AND user_id = ?
             AND status = 'STARTED'
           AND end_time IS NULL
           `;
 
-    db.query(updateSql, [description || null, project_id, req.user.id], (err, result) => {
+    const attachmentsJson = JSON.stringify(attachments);
+
+    db.query(updateSql, [description || null, attachmentsJson, project_id, req.user.id], (err, result) => {
       if (err) {
         console.error("Close Project Error:", err);
         return res.status(500).json({ error: "Failed to close project" });
@@ -3175,25 +3178,9 @@ app.post('/user/projects/close', verifyToken, uploadProjectReportFiles.array("at
         return res.status(400).json({ error: "No active session found to close" });
       }
 
-      // ✅ If attachments provided, update the closed report
-      if (attachments.length > 0) {
-        const attachSql = `
-            UPDATE project_reports 
-            SET attachments = ?
-          WHERE project_id = ?
-            AND user_id = ?
-              AND status = 'CLOSED'
-            ORDER BY end_time DESC 
-            LIMIT 1
-          `;
-        db.query(attachSql, [JSON.stringify(attachments), project_id, req.user.id], (updErr) => {
-          if (updErr) console.error("Error updating session attachments:", updErr);
-        });
-      }
-
       res.json({
         success: true,
-        message: "Project closed successfully"
+        message: "Project closed and files saved successfully"
       });
     });
   } catch (error) {
