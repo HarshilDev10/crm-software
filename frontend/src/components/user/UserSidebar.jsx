@@ -2,19 +2,19 @@ import { Link, useLocation } from "react-router-dom";
 import { useState, useEffect } from "react";
 import {
   RiMenu2Fill,
-  RiUserSmileLine,
-  RiUserStarLine,
+  RiDashboardLine,
+  RiGroupLine,
   RiTaskLine,
   RiCloseFill,
-  RiFolder2Line,
-  RiRepeat2Line,
-  RiCalendarLine,
-  RiVideoChatLine,
-  RiLogoutBoxRLine,
+  RiBriefcaseLine,
+  RiRepeatLine,
+  RiTeamLine,
+  RiCalendarEventLine,
   RiPhoneLine,
-  RiChatVoiceLine,
+  RiMessage2Line,
   RiFingerprintLine,
-  RiDashboardLine,
+  RiUserSmileLine,
+  RiLogoutBoxRLine,
 } from "react-icons/ri";
 
 import logo from "../../assets/logo.png";
@@ -28,21 +28,17 @@ const UserSidebar = () => {
   }, [location.pathname]);
 
   const menu = [
-    { name: "Profile", path: "/user/profile", icon: <RiUser3Line /> },
     { name: "Dashboard", path: "/user/dashboard", icon: <RiDashboardLine /> },
     { name: "My Leads", path: "/user/leads", icon: <RiGroupLine /> },
-    { name: "Profile", path: "/user/profile", icon: <RiUserSmileLine /> },
-    { name: "My Leads", path: "/user/leads", icon: <RiUserStarLine /> },
     { name: "My Tasks", path: "/user/tasks", icon: <RiTaskLine /> },
-    { name: "My Projects", path: "/user/projects", icon: <RiFolder2Line /> },
-    { name: "Follow-Ups", path: "/user/followups", icon: <RiRepeat2Line /> },
-    { name: "Meetings", path: "/user/meetings", icon: <RiVideoChatLine /> },
-    { name: "Calendar", path: "/user/calendar", icon: <RiCalendarLine /> },
+    { name: "My Projects", path: "/user/projects", icon: <RiBriefcaseLine /> },
+    { name: "Follow-Ups", path: "/user/followups", icon: <RiRepeatLine /> },
+    { name: "Meetings", path: "/user/meetings", icon: <RiTeamLine /> },
+    { name: "Calendar", path: "/user/calendar", icon: <RiCalendarEventLine /> },
     { name: "Call History", path: "/user/callhistory", icon: <RiPhoneLine /> },
     { name: "SMS History", path: "/user/smslogs", icon: <RiMessage2Line /> },
-    { name: "My Attendance", path: "/user/attendance", icon: <RiCalendar2Line /> },
-    { name: "SMS History", path: "/user/smslogs", icon: <RiChatVoiceLine /> },
     { name: "My Attendance", path: "/user/attendance", icon: <RiFingerprintLine /> },
+    { name: "Profile", path: "/user/profile", icon: <RiUserSmileLine /> },
   ];
 
   return (

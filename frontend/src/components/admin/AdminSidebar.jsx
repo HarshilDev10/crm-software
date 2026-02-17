@@ -14,6 +14,12 @@ import {
     RiMessage2Line,
     RiUser3Line,
     RiSettings4Line,
+    RiTeamLine,
+    RiCalendarEventLine,
+    RiFingerprintLine,
+    RiStackLine,
+    RiAwardLine,
+    RiFileChartLine,
 } from "react-icons/ri";
 
 import logo from "../../assets/logo.png";
@@ -33,14 +39,14 @@ const AdminSidebar = () => {
         { name: "Tasks", path: "/admin/tasks", icon: <RiTaskLine /> },
         { name: "Projects", path: "/admin/projects", icon: <RiBriefcaseLine /> },
         { name: "Follow-Ups", path: "/admin/followups", icon: <RiRepeatLine /> },
-        { name: "Meetings", path: "/admin/meetings", icon: <RiCalendar2Line /> },
-        { name: "Calendar", path: "/admin/calendar", icon: <RiCalendar2Line /> },
+        { name: "Meetings", path: "/admin/meetings", icon: <RiTeamLine /> },
+        { name: "Calendar", path: "/admin/calendar", icon: <RiCalendarEventLine /> },
         { name: "Call History", path: "/admin/callhistory", icon: <RiPhoneLine /> },
         { name: "SMS History", path: "/admin/smshistory", icon: <RiMessage2Line /> },
-        { name: "Attendance", path: "/admin/attendance", icon: <RiCalendar2Line /> },
-        { name: "Departments", path: "/admin/departments", icon: <RiSettings4Line /> },
-        { name: "Designations", path: "/admin/designations", icon: <RiSettings4Line /> },
-        { name: "Report", path: "/admin/report", icon: <RiTaskLine /> },
+        { name: "Attendance", path: "/admin/attendance", icon: <RiFingerprintLine /> },
+        { name: "Departments", path: "/admin/departments", icon: <RiStackLine /> },
+        { name: "Designations", path: "/admin/designations", icon: <RiAwardLine /> },
+        { name: "Report", path: "/admin/report", icon: <RiFileChartLine /> },
     ];
 
     return (
