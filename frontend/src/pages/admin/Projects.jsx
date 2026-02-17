@@ -44,6 +44,10 @@ const Projects = () => {
   const [editErrors, setEditErrors] = useState({});
 
 
+  const fetchProjects = async () => {
+    try { const response = await api.get('/admin/projects'); setProjects(response.data); } catch (err) { console.log(err); }
+  }
+
   const fetchUsers = async () => {
     try { const res = await api.get('/admin/users'); setUsers(res.data); } catch (err) { console.log(err); toast.error('Failed to load users!'); }
   }
@@ -58,10 +62,6 @@ const Projects = () => {
     fetchProjects();
     fetchUsers(); // Fetch users on mount for assignment dropdown
   }, []);
-
-  const fetchProjects = async () => {
-    try { const response = await api.get('/admin/projects'); setProjects(response.data); } catch (err) { console.log(err); }
-  }
 
   const handleDownloadFile = (filePath) => {
     if (filePath.startsWith("http")) {
