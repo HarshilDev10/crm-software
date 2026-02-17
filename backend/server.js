@@ -669,7 +669,7 @@ app.delete(
 
 //GET LEADS TODAY
 app.get("/leads/today", verifyToken, authorize('admin'), (req, res) => {
-  const today = new Date().toISOString().split("T")[0];
+  const today = new Date(new Date().getTime() + (5.5 * 60 * 60 * 1000)).toISOString().split("T")[0];
 
   const sql = "SELECT COUNT(*) AS total FROM leads WHERE DATE(created_at) = ?";
 
@@ -2399,7 +2399,7 @@ const calculateDistance = (lat1, lon1, lat2, lon2) => {
 // GET ATTENDANCE STATUS
 app.get('/attendance/status', verifyToken, (req, res) => {
   const userId = req.user.id;
-  const today = new Date().toISOString().split('T')[0];
+  const today = new Date(new Date().getTime() + (5.5 * 60 * 60 * 1000)).toISOString().split('T')[0];
 
   const sql = "SELECT * FROM attendance WHERE user_id = ? AND date = ?";
   db.query(sql, [userId, today], (err, result) => {
@@ -2419,11 +2419,35 @@ app.get('/attendance/my-logs', verifyToken, (req, res) => {
   });
 });
 
+// GET MY ATTENDANCE SUMMARY (MONTHLY)
+app.get('/attendance/my-summary', verifyToken, (req, res) => {
+  const userId = req.user.id;
+  const now = new Date(new Date().getTime() + (5.5 * 60 * 60 * 1000));
+  const month = now.getUTCMonth() + 1;
+  const year = now.getUTCFullYear();
+
+  const sql = `
+    SELECT 
+      COUNT(*) as total_recorded_days,
+      SUM(CASE WHEN status = 'PRESENT' THEN 1 ELSE 0 END) as present,
+      SUM(CASE WHEN status = 'LATE' THEN 1 ELSE 0 END) as late,
+      SUM(CASE WHEN status = 'HALF_DAY' THEN 1 ELSE 0 END) as half_day,
+      SUM(CASE WHEN status = 'OVERTIME' THEN 1 ELSE 0 END) as overtime
+    FROM attendance 
+    WHERE user_id = ? AND MONTH(date) = ? AND YEAR(date) = ?
+  `;
+
+  db.query(sql, [userId, month, year], (err, result) => {
+    if (err) return res.status(500).json({ error: "DB Error" });
+    res.json(result[0] || { total_recorded_days: 0, present: 0, late: 0, half_day: 0, overtime: 0 });
+  });
+});
+
 // CHECK IN
 app.post('/attendance/check-in', verifyToken, (req, res) => {
   const userId = req.user.id;
   const { latitude, longitude } = req.body;
-  const today = new Date().toISOString().split('T')[0];
+  const today = new Date(new Date().getTime() + (5.5 * 60 * 60 * 1000)).toISOString().split('T')[0];
 
   // Geolocation Check
   if (!latitude || !longitude) {
@@ -2471,7 +2495,7 @@ app.post('/attendance/check-in', verifyToken, (req, res) => {
 // CHECK OUT
 app.post('/attendance/check-out', verifyToken, (req, res) => {
   const userId = req.user.id;
-  const today = new Date().toISOString().split('T')[0];
+  const today = new Date(new Date().getTime() + (5.5 * 60 * 60 * 1000)).toISOString().split('T')[0];
 
   db.query("SELECT id, check_in FROM attendance WHERE user_id = ? AND date = ? AND check_out IS NULL", [userId, today], (err, result) => {
     if (err) return res.status(500).json({ error: "DB Error" });
@@ -2516,7 +2540,7 @@ app.post('/attendance/check-out', verifyToken, (req, res) => {
 // ADMIN: GET DAILY ATTENDANCE
 app.get('/admin/attendance', verifyToken, authorize('admin'), (req, res) => {
   const { date } = req.query;
-  const targetDate = date || new Date().toISOString().split('T')[0];
+  const targetDate = date || new Date(new Date().getTime() + (5.5 * 60 * 60 * 1000)).toISOString().split('T')[0];
 
   const sql = `
     SELECT u.id, u.name, u.role, a.check_in, a.check_out, a.total_hours, a.status 
@@ -2567,13 +2591,22 @@ app.post('/leave-requests', verifyToken, (req, res) => {
 
 // ADMIN: GET ALL LEAVE REQUESTS
 app.get('/admin/leave-requests', verifyToken, authorize('admin'), (req, res) => {
-  const sql = `
+  const { date } = req.query;
+  let sql = `
     SELECT lr.*, u.name as user_name 
     FROM leave_requests lr 
     JOIN users u ON lr.user_id = u.id 
-    ORDER BY lr.applied_at DESC
   `;
-  db.query(sql, (err, result) => {
+  let params = [];
+
+  if (date) {
+    sql += " WHERE ? BETWEEN DATE(lr.start_date) AND DATE(lr.end_date) ";
+    params.push(date);
+  }
+
+  sql += " ORDER BY lr.applied_at DESC";
+
+  db.query(sql, params, (err, result) => {
     if (err) return res.status(500).json({ error: "DB Error" });
     res.json(result);
   });
@@ -2584,13 +2617,13 @@ app.put('/admin/leave-requests/:id', verifyToken, authorize('admin'), (req, res)
   const { id: taskIdInParams } = req.params;
   const { status } = req.body;
 
-  db.query("UPDATE leave_requests SET status = ? WHERE id = ?", [status, id], (err) => {
+  db.query("UPDATE leave_requests SET status = ? WHERE id = ?", [status, taskIdInParams], (err) => {
     if (err) return res.status(500).json({ error: "Update failed" });
 
     // ✅ Emit socket event
     req.io.emit("leave:updated", {
       type: "updated",
-      id: id,
+      id: taskIdInParams,
       status: status,
       timestamp: new Date().toISOString()
     });

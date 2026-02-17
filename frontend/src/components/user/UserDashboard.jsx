@@ -14,17 +14,26 @@ const UserDashboard = () => {
   });
   const [recentLeads, setRecentLeads] = useState([]);
   const [recentTasks, setRecentTasks] = useState([]);
+  const [attendanceSummary, setAttendanceSummary] = useState({
+    present: 0,
+    late: 0,
+    half_day: 0,
+    overtime: 0,
+    total_recorded_days: 0,
+    absent: 0
+  });
   const [loading, setLoading] = useState(true);
 
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [leadsRes, tasksRes, projectsRes, meetingsRes, followupsRes] = await Promise.all([
+      const [leadsRes, tasksRes, projectsRes, meetingsRes, followupsRes, summaryRes] = await Promise.all([
         api.get("/user/leads"),
         api.get("/user/tasks"),
         api.get("/user/projects"),
         api.get("/user/meetings"),
-        api.get("/user/followups")
+        api.get("/user/followups"),
+        api.get("/attendance/my-summary")
       ]);
 
       const leads = leadsRes.data || [];
@@ -43,6 +52,13 @@ const UserDashboard = () => {
 
       setRecentLeads(leads.slice(0, 5));
       setRecentTasks(tasks.filter(t => t.status !== "COMPLETED").slice(0, 5));
+
+      const summary = summaryRes.data;
+      // Calculate absent days based on IST
+      const today = new Date(new Date().getTime() + (5.5 * 60 * 60 * 1000));
+      const dayOfMonth = today.getUTCDate();
+      summary.absent = Math.max(0, dayOfMonth - summary.total_recorded_days);
+      setAttendanceSummary(summary);
     } catch (err) {
       console.error("Error fetching dashboard data:", err);
     } finally {
@@ -72,6 +88,7 @@ const UserDashboard = () => {
   useSocket("meeting:deleted", fetchData);
 
   useSocket("followup:created", fetchData);
+  useSocket("attendance:updated", fetchData);
 
   const StatCard = ({ title, value, icon: Icon, color, link }) => (
     <Link to={link || "#"} className="glass-card p-6 rounded-2xl border border-white/50 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02] group">
@@ -99,11 +116,12 @@ const UserDashboard = () => {
       </div>
 
       {/* STATS GRID */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
         <StatCard title="My Leads" value={stats.totalLeads} icon={FiUsers} color="blue" link="/user/leads" />
         <StatCard title="Active Tasks" value={stats.activeTasks} icon={FiCheckCircle} color="emerald" link="/user/tasks" />
         <StatCard title="Working Projects" value={stats.runningProjects} icon={FiBriefcase} color="indigo" link="/user/projects" />
-        <StatCard title="Upcoming Meetings" value={stats.upcomingMeetings} icon={FiCalendar} color="amber" link="/user/meetings" />
+        <StatCard title="Meetings" value={stats.upcomingMeetings} icon={FiCalendar} color="amber" link="/user/meetings" />
+        <StatCard title="Followups" value={stats.pendingFollowups} icon={FiTrendingUp} color="rose" link="/user/followups" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -166,6 +184,35 @@ const UserDashboard = () => {
             )) : (
               <p className="text-center text-slate-400 py-10 italic">No active tasks.</p>
             )}
+          </div>
+        </div>
+      </div>
+
+      {/* ATTENDANCE SUMMARY */}
+      <div className="mt-8 glass-card p-6 rounded-2xl border border-white/50 shadow-lg">
+        <h2 className="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2">
+          <FiCalendar className="text-blue-600" /> Monthly Attendance Summary
+        </h2>
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-100">
+            <p className="text-emerald-600 text-[10px] font-bold uppercase mb-1">Present</p>
+            <h3 className="text-2xl font-bold text-emerald-700">{attendanceSummary.present}</h3>
+          </div>
+          <div className="p-4 rounded-xl bg-amber-50 border border-amber-100">
+            <p className="text-amber-600 text-[10px] font-bold uppercase mb-1">Late</p>
+            <h3 className="text-2xl font-bold text-amber-700">{attendanceSummary.late}</h3>
+          </div>
+          <div className="p-4 rounded-xl bg-orange-50 border border-orange-100">
+            <p className="text-orange-600 text-[10px] font-bold uppercase mb-1">Half Day</p>
+            <h3 className="text-2xl font-bold text-orange-700">{attendanceSummary.half_day}</h3>
+          </div>
+          <div className="p-4 rounded-xl bg-rose-50 border border-rose-100">
+            <p className="text-rose-600 text-[10px] font-bold uppercase mb-1">Absent</p>
+            <h3 className="text-2xl font-bold text-rose-700">{attendanceSummary.absent}</h3>
+          </div>
+          <div className="p-4 rounded-xl bg-blue-50 border border-blue-100">
+            <p className="text-blue-600 text-[10px] font-bold uppercase mb-1">Total Logs</p>
+            <h3 className="text-2xl font-bold text-blue-700">{attendanceSummary.total_recorded_days}</h3>
           </div>
         </div>
       </div>

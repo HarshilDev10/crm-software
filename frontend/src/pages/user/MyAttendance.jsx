@@ -11,6 +11,7 @@ const MyAttendance = () => {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('attendance');
   const [leaveModal, setLeaveModal] = useState(false);
+  const [checkingIn, setCheckingIn] = useState(false);
 
   // Leave Form State
   const [leaveForm, setLeaveForm] = useState({
@@ -21,8 +22,7 @@ const MyAttendance = () => {
   });
 
   // Date Filter State
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [selectedDate, setSelectedDate] = useState('');
 
   const fetchData = async () => {
     try {
@@ -61,11 +61,14 @@ const MyAttendance = () => {
     navigator.geolocation.getCurrentPosition(async (position) => {
       const { latitude, longitude } = position.coords;
       try {
+        setCheckingIn(true);
         await api.post('/attendance/check-in', { latitude, longitude });
         toast.success("Checked in successfully!", { id: 'geo' });
         fetchData();
       } catch (err) {
         toast.error(err.response?.data?.error || "Failed to check in", { id: 'geo' });
+      } finally {
+        setCheckingIn(false);
       }
     }, (error) => {
       let msg = "Location access denied. Please allow location to check in.";
@@ -132,8 +135,12 @@ const MyAttendance = () => {
         </div>
         <div className="flex gap-4">
           {!status?.check_in ? (
-            <button onClick={handleCheckIn} className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-xl font-bold shadow-lg shadow-blue-100 hover:scale-105 transition-transform">
-              <FiCheckCircle /> Check In
+            <button
+              onClick={handleCheckIn}
+              disabled={checkingIn}
+              className={`flex items-center gap-2 px-6 py-3 text-white rounded-xl font-bold shadow-lg transition-all ${checkingIn ? 'bg-slate-400 cursor-not-allowed' : 'bg-blue-600 shadow-blue-100 hover:scale-105'}`}
+            >
+              <FiCheckCircle /> {checkingIn ? "Checking..." : "Check In"}
             </button>
           ) : !status?.check_out ? (
             <button onClick={handleCheckOut} className="flex items-center gap-2 px-6 py-3 bg-rose-600 text-white rounded-xl font-bold shadow-lg shadow-rose-100 hover:scale-105 transition-transform">
@@ -156,28 +163,22 @@ const MyAttendance = () => {
       {/* FILTERS */}
       <div className="flex flex-wrap items-end gap-4 mb-8 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
         <div>
-          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2 px-1">From Date</label>
-          <input
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            className="p-3 rounded-xl bg-slate-50 border border-slate-100 outline-none focus:ring-2 focus:ring-blue-100 font-bold text-slate-600 text-sm"
-          />
-        </div>
-        <div>
-          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2 px-1">To Date</label>
-          <input
-            type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            className="p-3 rounded-xl bg-slate-50 border border-slate-100 outline-none focus:ring-2 focus:ring-blue-100 font-bold text-slate-600 text-sm"
-          />
+          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2 px-1">Filter by Date</label>
+          <div className="flex items-center gap-3 bg-slate-50 p-1.1 rounded-xl border border-slate-100 px-3">
+            <FiCalendar className="text-slate-400" />
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="p-2.5 bg-transparent outline-none font-bold text-slate-600 text-sm cursor-pointer"
+            />
+          </div>
         </div>
         <button
-          onClick={() => { setStartDate(''); setEndDate(''); }}
+          onClick={() => { setSelectedDate(''); }}
           className="px-6 py-3 bg-slate-100 text-slate-500 rounded-xl font-bold text-sm hover:bg-slate-200 transition-colors"
         >
-          Clear Filters
+          Reset
         </button>
       </div>
 
@@ -196,26 +197,18 @@ const MyAttendance = () => {
             <tbody>
               {logs
                 .filter(log => {
-                  if (!startDate && !endDate) return true;
-                  const logDate = new Date(log.date).setHours(0, 0, 0, 0);
-                  const start = startDate ? new Date(startDate).setHours(0, 0, 0, 0) : null;
-                  const end = endDate ? new Date(endDate).setHours(23, 59, 59, 999) : null;
-                  if (start && logDate < start) return false;
-                  if (end && logDate > end) return false;
-                  return true;
+                  if (!selectedDate) return true;
+                  const logDate = new Date(log.date).toISOString().split('T')[0];
+                  return logDate === selectedDate;
                 })
                 .length === 0 ? (
                 <tr><td colSpan="5" className="p-10 text-center text-slate-400 italic">No attendance records found for the selected range.</td></tr>
               ) : (
                 logs
                   .filter(log => {
-                    if (!startDate && !endDate) return true;
-                    const logDate = new Date(log.date).setHours(0, 0, 0, 0);
-                    const start = startDate ? new Date(startDate).setHours(0, 0, 0, 0) : null;
-                    const end = endDate ? new Date(endDate).setHours(23, 59, 59, 999) : null;
-                    if (start && logDate < start) return false;
-                    if (end && logDate > end) return false;
-                    return true;
+                    if (!selectedDate) return true;
+                    const logDate = new Date(log.date).toISOString().split('T')[0];
+                    return logDate === selectedDate;
                   })
                   .map((log) => (
                     <tr key={log.id} className="border-b border-slate-50 hover:bg-slate-50/50 transition-colors">
@@ -247,30 +240,20 @@ const MyAttendance = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {leaveRequests
               .filter(req => {
-                if (!startDate && !endDate) return true;
-                const reqStart = new Date(req.start_date).setHours(0, 0, 0, 0);
-                const reqEnd = new Date(req.end_date).setHours(23, 59, 59, 999);
-                const start = startDate ? new Date(startDate).setHours(0, 0, 0, 0) : null;
-                const end = endDate ? new Date(endDate).setHours(23, 59, 59, 999) : null;
-
-                // Show if the leave period overlaps with the filter range
-                if (start && reqEnd < start) return false;
-                if (end && reqStart > end) return false;
-                return true;
+                if (!selectedDate) return true;
+                const reqStart = new Date(req.start_date).toISOString().split('T')[0];
+                const reqEnd = new Date(req.end_date).toISOString().split('T')[0];
+                return selectedDate >= reqStart && selectedDate <= reqEnd;
               })
               .length === 0 ? (
               <div className="col-span-full p-10 text-center text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">No leave requests found for the selected range.</div>
             ) : (
               leaveRequests
                 .filter(req => {
-                  if (!startDate && !endDate) return true;
-                  const reqStart = new Date(req.start_date).setHours(0, 0, 0, 0);
-                  const reqEnd = new Date(req.end_date).setHours(23, 59, 59, 999);
-                  const start = startDate ? new Date(startDate).setHours(0, 0, 0, 0) : null;
-                  const end = endDate ? new Date(endDate).setHours(23, 59, 59, 999) : null;
-                  if (start && reqEnd < start) return false;
-                  if (end && reqStart > end) return false;
-                  return true;
+                  if (!selectedDate) return true;
+                  const reqStart = new Date(req.start_date).toISOString().split('T')[0];
+                  const reqEnd = new Date(req.end_date).toISOString().split('T')[0];
+                  return selectedDate >= reqStart && selectedDate <= reqEnd;
                 })
                 .map((req) => (
                   <div key={req.id} className="glass-card p-6 rounded-2xl border border-slate-100 hover:shadow-md transition-shadow">

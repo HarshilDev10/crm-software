@@ -16,7 +16,7 @@ const Attendance = () => {
       setLoading(true);
       const [attRes, leavesRes] = await Promise.all([
         api.get(`/admin/attendance?date=${selectedDate}`),
-        api.get('/admin/leave-requests')
+        api.get(`/admin/leave-requests?date=${selectedDate}`)
       ]);
       setAttendance(attRes.data);
       setLeaveRequests(leavesRes.data);
@@ -85,7 +85,7 @@ const Attendance = () => {
           <button onClick={() => setActiveTab('leaves')} className={`px-6 py-2 rounded-lg font-bold text-sm transition-all ${activeTab === 'leaves' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>Leave Requests</button>
         </div>
 
-        {activeTab === 'attendance' && (
+        <div className="flex items-center gap-3">
           <div className="flex items-center gap-3 bg-white p-2 rounded-xl border border-slate-200">
             <FiCalendar className="text-slate-400 ml-2" />
             <input
@@ -95,7 +95,7 @@ const Attendance = () => {
               className="outline-none font-bold text-slate-600 cursor-pointer"
             />
           </div>
-        )}
+        </div>
       </div>
 
       {activeTab === 'attendance' ? (
@@ -148,7 +148,7 @@ const Attendance = () => {
           {leaveRequests.length === 0 ? (
             <div className="col-span-full p-20 text-center text-slate-400 bg-slate-50 rounded-3xl border border-dashed border-slate-200">
               <FiInfo className="mx-auto mb-4 text-slate-300" size={48} />
-              <p className="font-bold italic">Clear as a summer sky! No pending leave requests.</p>
+              <p className="font-bold italic">No leave requests found for this date.</p>
             </div>
           ) : (
             leaveRequests.map((req) => (
