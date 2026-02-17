@@ -45,13 +45,13 @@ const UserDashboard = () => {
       setStats({
         totalLeads: leads.length,
         activeTasks: tasks.filter(t => t.status !== "COMPLETED").length,
-        runningProjects: projects.filter(p => p.running_status === "STARTED").length,
+        runningProjects: projects.filter(p => p.status !== "COMPLETED").length,
         upcomingMeetings: meetings.filter(m => new Date(m.meeting_date) >= new Date()).length,
         pendingFollowups: followups.length // Or filter by date if needed
       });
 
-      setRecentLeads(leads.slice(0, 5));
-      setRecentTasks(tasks.filter(t => t.status !== "COMPLETED").slice(0, 5));
+      setRecentLeads(leads.slice(0, 4));
+      setRecentTasks(tasks.filter(t => t.status !== "COMPLETED").slice(0, 4));
 
       const summary = summaryRes.data;
       // Calculate absent days based on IST
@@ -116,12 +116,11 @@ const UserDashboard = () => {
       </div>
 
       {/* STATS GRID */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <StatCard title="My Leads" value={stats.totalLeads} icon={FiUsers} color="blue" link="/user/leads" />
         <StatCard title="Active Tasks" value={stats.activeTasks} icon={FiCheckCircle} color="emerald" link="/user/tasks" />
         <StatCard title="Working Projects" value={stats.runningProjects} icon={FiBriefcase} color="indigo" link="/user/projects" />
         <StatCard title="Meetings" value={stats.upcomingMeetings} icon={FiCalendar} color="amber" link="/user/meetings" />
-        <StatCard title="Followups" value={stats.pendingFollowups} icon={FiTrendingUp} color="rose" link="/user/followups" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
