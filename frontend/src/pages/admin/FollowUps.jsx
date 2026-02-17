@@ -114,97 +114,164 @@ const FollowUps = () => {
         </div>
       </div>
 
-      {/* TABLE CARD */}
-      <div className="bg-white rounded-2xl shadow-lg border-gray-200 overflow-x-auto">
+      {/* TABLE / CARD VIEW */}
+      <div className="bg-white rounded-2xl shadow-lg border-gray-200 overflow-hidden">
+        {/* DESKTOP TABLE */}
+        <div className="hidden md:block overflow-x-auto">
 
-        <table className="w-full text-sm text-left">
+          <table className="w-full text-sm text-left">
 
-          {/* HEADER */}
-          <thead className="bg-gray-100 text-gray-700 sticky top-0 z-10">
-            <tr>
-              <th className="px-4 py-3 font-semibold">ID</th>
-              <th className="px-4 py-3 font-semibold">Lead ID</th>
-              <th className="px-4 py-3 font-semibold">Lead Name</th>
-              <th className="px-4 py-3 font-semibold">Company</th>
-              <th className="px-4 py-3 font-semibold">Type</th>
-              <th className="px-4 py-3 font-semibold">Assigned To</th>
-              <th className="px-4 py-3 font-semibold">Follow Up Date</th>
-              <th className="px-4 py-3 font-semibold">Next Date</th>
-              <th className="px-4 py-3 font-semibold">Notes</th>
-              <th className="px-4 py-3 font-semibold text-center">Status</th>
-              <th className="px-4 py-3 font-semibold text-center">Actions</th>
-            </tr>
-          </thead>
+            {/* HEADER */}
+            <thead className="bg-gray-100 text-gray-700 sticky top-0 z-10">
+              <tr>
+                <th className="px-4 py-3 font-semibold">ID</th>
+                <th className="px-4 py-3 font-semibold">Lead ID</th>
+                <th className="px-4 py-3 font-semibold">Lead Name</th>
+                <th className="px-4 py-3 font-semibold">Company</th>
+                <th className="px-4 py-3 font-semibold">Type</th>
+                <th className="px-4 py-3 font-semibold">Assigned To</th>
+                <th className="px-4 py-3 font-semibold">Follow Up Date</th>
+                <th className="px-4 py-3 font-semibold">Next Date</th>
+                <th className="px-4 py-3 font-semibold">Notes</th>
+                <th className="px-4 py-3 font-semibold text-center">Status</th>
+                <th className="px-4 py-3 font-semibold text-center">Actions</th>
+              </tr>
+            </thead>
 
-          {/* BODY */}
-          <tbody>
-            {filteredFollowUps.length > 0 ? (
-              filteredFollowUps.map((item, index) => (
-                <tr
-                  key={item.id}
-                  className={` transition
+            {/* BODY */}
+            <tbody>
+              {filteredFollowUps.length > 0 ? (
+                filteredFollowUps.map((item, index) => (
+                  <tr
+                    key={item.id}
+                    className={` transition
                 ${index % 2 === 0 ? "bg-white" : "bg-gray-50"}
                 hover:bg-blue-50`}
-                >
-                  <td className="px-4 py-3">{item.id}</td>
-                  <td className="px-4 py-3">{item.lead_id}</td>
-                  <td className="px-4 py-3 font-medium text-gray-800">
-                    {item.lead_name}
-                  </td>
-                  <td className="px-4 py-3">
-                    {item.company || "-"}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="px-2 py-1 rounded-full bg-indigo-100 text-indigo-700 text-xs font-medium">
-                      {item.followup_type}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    {item.assigned_user_name || "-"}
-                  </td>
-                  <td className="px-4 py-3">
-                    {formatDate(item.followup_date)}
-                  </td>
-                  <td className="px-4 py-3">
-                    {item.next_followup_date
-                      ? formatDate(item.next_followup_date)
-                      : "-"}
-                  </td>
-                  <td className="px-4 py-3 max-w-[280px] truncate text-gray-600">
-                    {item.notes}
-                  </td>
-                  <td className="px-4 py-3 text-center">
-                    <span
-                      className={`px-3 py-1 rounded-full text-xs font-semibold
+                  >
+                    <td className="px-4 py-3">{item.id}</td>
+                    <td className="px-4 py-3">{item.lead_id}</td>
+                    <td className="px-4 py-3 font-medium text-gray-800">
+                      {item.lead_name}
+                    </td>
+                    <td className="px-4 py-3">
+                      {item.company || "-"}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="px-2 py-1 rounded-full bg-indigo-100 text-indigo-700 text-xs font-medium">
+                        {item.followup_type}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      {item.assigned_user_name || "-"}
+                    </td>
+                    <td className="px-4 py-3">
+                      {formatDate(item.followup_date)}
+                    </td>
+                    <td className="px-4 py-3">
+                      {item.next_followup_date
+                        ? formatDate(item.next_followup_date)
+                        : "-"}
+                    </td>
+                    <td className="px-4 py-3 max-w-[280px] truncate text-gray-600">
+                      {item.notes}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-semibold
                     ${item.lead_status === "CONVERTED"
-                          ? "bg-green-100 text-green-700"
-                          : item.lead_status === "LOST"
-                            ? "bg-red-100 text-red-700"
-                            : item.lead_status === "IN_PROGRESS"
-                              ? "bg-yellow-100 text-yellow-700"
-                              : "bg-blue-100 text-blue-700"
-                        }`}
-                    >
-                      {item.lead_status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <button onClick={() => handleMessage(item.id, item.assigned_to)} className='bg-green-100 text-green-600 hover:cursor-pointer hover:bg-green-600 rounded-lg p-2 text-xs hover:text-white'>Request Followup</button>
+                            ? "bg-green-100 text-green-700"
+                            : item.lead_status === "LOST"
+                              ? "bg-red-100 text-red-700"
+                              : item.lead_status === "IN_PROGRESS"
+                                ? "bg-yellow-100 text-yellow-700"
+                                : "bg-blue-100 text-blue-700"
+                          }`}
+                      >
+                        {item.lead_status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <button onClick={() => handleMessage(item.id, item.assigned_to)} className='bg-green-100 text-green-600 hover:cursor-pointer hover:bg-green-600 rounded-lg p-2 text-xs hover:text-white'>Request Followup</button>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td
+                    colSpan="9"
+                    className="px-6 py-10 text-center text-gray-500"
+                  >
+                    No follow-ups found
                   </td>
                 </tr>
-              ))
-            ) : (
-              <tr>
-                <td
-                  colSpan="9"
-                  className="px-6 py-10 text-center text-gray-500"
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* MOBILE CARDS */}
+        <div className="md:hidden grid grid-cols-1 gap-4 p-4 bg-gray-50">
+          {filteredFollowUps.length > 0 ? (
+            filteredFollowUps.map((item) => (
+              <div key={item.id} className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 animate-fadeInUp">
+                <div className="flex justify-between items-start mb-4">
+                  <div>
+                    <h3 className="font-bold text-slate-800 text-lg">{item.lead_name}</h3>
+                    <div className="flex gap-2 items-center mt-1">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">ID: {item.id}</span>
+                      <span className="w-1 h-1 rounded-full bg-slate-300"></span>
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Lead: {item.lead_id}</span>
+                    </div>
+                  </div>
+                  <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${item.lead_status === "CONVERTED" ? "bg-emerald-100 text-emerald-700" :
+                      item.lead_status === "LOST" ? "bg-rose-100 text-rose-700" :
+                        item.lead_status === "IN_PROGRESS" ? "bg-amber-100 text-amber-700" : "bg-blue-100 text-blue-700"
+                    }`}>
+                    {item.lead_status}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4 mb-4">
+                  <div className="bg-slate-50 p-3 rounded-xl">
+                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-tighter mb-1">Followup Type</p>
+                    <p className="text-xs font-bold text-indigo-600">{item.followup_type}</p>
+                  </div>
+                  <div className="bg-slate-50 p-3 rounded-xl">
+                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-tighter mb-1">Assigned To</p>
+                    <p className="text-xs font-bold text-slate-700 truncate">{item.assigned_user_name || "N/A"}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4 text-xs font-bold text-slate-500 mb-4 px-1">
+                  <div className="flex items-center gap-1.5 flex-1">
+                    <FiCalendar className="text-slate-300" />
+                    <span>{formatDate(item.followup_date)}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-1 text-indigo-500">
+                    <FiCalendar className="text-indigo-300" />
+                    <span>Next: {item.next_followup_date ? formatDate(item.next_followup_date) : "N/A"}</span>
+                  </div>
+                </div>
+
+                <div className="bg-slate-50/50 p-3 rounded-xl border border-dashed border-slate-200 mb-5">
+                  <p className="text-[9px] font-black text-slate-400 uppercase tracking-tighter mb-1">Notes</p>
+                  <p className="text-xs text-slate-600 leading-relaxed italic line-clamp-2">"{item.notes}"</p>
+                </div>
+
+                <button
+                  onClick={() => handleMessage(item.id, item.assigned_to)}
+                  className="w-full py-3 bg-emerald-600 text-white font-bold rounded-xl shadow-lg shadow-emerald-50 hover:bg-emerald-700 active:scale-95 transition-all text-xs flex items-center justify-center gap-2"
                 >
-                  No follow-ups found
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+                  Request Followup
+                </button>
+              </div>
+            ))
+          ) : (
+            <div className="p-10 text-center text-slate-400 italic bg-white rounded-2xl border border-dashed border-slate-200">
+              No follow-ups found
+            </div>
+          )}
+        </div>
       </div>
 
     </div>

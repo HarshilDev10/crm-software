@@ -99,49 +99,102 @@ const Attendance = () => {
       </div>
 
       {activeTab === 'attendance' ? (
-        <div className="glass-card rounded-3xl overflow-hidden border border-slate-100 shadow-sm">
-          <table className="w-full text-left">
-            <thead className="bg-slate-50 border-b border-slate-100">
-              <tr>
-                <th className="p-4 text-xs font-bold text-slate-400 uppercase">Employee</th>
-                <th className="p-4 text-xs font-bold text-slate-400 uppercase text-center">Check In</th>
-                <th className="p-4 text-xs font-bold text-slate-400 uppercase text-center">Check Out</th>
-                <th className="p-4 text-xs font-bold text-slate-400 uppercase text-center">Total Hours</th>
-                <th className="p-4 text-xs font-bold text-slate-400 uppercase text-center">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {attendance.length === 0 ? (
-                <tr><td colSpan="5" className="p-10 text-center text-slate-400 italic">No attendance records for this date.</td></tr>
-              ) : (
-                attendance.map((user) => (
-                  <tr key={user.id} className="border-b border-slate-50 hover:bg-slate-50/50 transition-colors">
-                    <td className="p-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 font-bold border border-blue-100 uppercase">
-                          {user.name.charAt(0)}
+        <div className="glass-card rounded-3xl overflow-hidden border border-slate-100 shadow-sm transition-all animate-fadeInUp">
+          {/* DESKTOP TABLE */}
+          <div className="hidden md:block">
+            <table className="w-full text-left">
+              <thead className="bg-slate-50 border-b border-slate-100">
+                <tr>
+                  <th className="p-4 text-xs font-bold text-slate-400 uppercase">Employee</th>
+                  <th className="p-4 text-xs font-bold text-slate-400 uppercase text-center">Check In</th>
+                  <th className="p-4 text-xs font-bold text-slate-400 uppercase text-center">Check Out</th>
+                  <th className="p-4 text-xs font-bold text-slate-400 uppercase text-center">Total Hours</th>
+                  <th className="p-4 text-xs font-bold text-slate-400 uppercase text-center">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {attendance.length === 0 ? (
+                  <tr><td colSpan="5" className="p-10 text-center text-slate-400 italic">No attendance records for this date.</td></tr>
+                ) : (
+                  attendance.map((user) => (
+                    <tr key={user.id} className="border-b border-slate-50 hover:bg-slate-50/50 transition-colors">
+                      <td className="p-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 font-bold border border-blue-100 uppercase">
+                            {user.name.charAt(0)}
+                          </div>
+                          <div>
+                            <div className="font-bold text-slate-700">{user.name}</div>
+                            <div className="text-[10px] text-slate-400 uppercase tracking-widest font-bold">{user.role}</div>
+                          </div>
                         </div>
-                        <div>
-                          <div className="font-bold text-slate-700">{user.name}</div>
-                          <div className="text-[10px] text-slate-400 uppercase tracking-widest font-bold">{user.role}</div>
-                        </div>
+                      </td>
+                      <td className="p-4 text-center text-slate-600 font-medium">{formatTime(user.check_in)}</td>
+                      <td className="p-4 text-center text-slate-600 font-medium">{formatTime(user.check_out)}</td>
+                      <td className="p-4 text-center">
+                        <span className="px-2.5 py-1 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold">{user.total_hours || '0.00'} hrs</span>
+                      </td>
+                      <td className="p-4 text-center">
+                        <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase ${user.check_in ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'}`}>
+                          {user.check_in ? (user.status || 'PRESENT') : 'ABSENT'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* MOBILE CARDS */}
+          <div className="md:hidden grid grid-cols-1 gap-4 p-4 bg-slate-50/50">
+            {attendance.length === 0 ? (
+              <div className="p-10 text-center text-slate-400 italic bg-white rounded-2xl border border-dashed border-slate-200">
+                No attendance records found.
+              </div>
+            ) : (
+              attendance.map((user) => (
+                <div key={user.id} className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex flex-col gap-4 animate-fadeInUp">
+                  <div className="flex justify-between items-center">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 font-bold border border-blue-100 uppercase text-sm">
+                        {user.name.charAt(0)}
                       </div>
-                    </td>
-                    <td className="p-4 text-center text-slate-600 font-medium">{formatTime(user.check_in)}</td>
-                    <td className="p-4 text-center text-slate-600 font-medium">{formatTime(user.check_out)}</td>
-                    <td className="p-4 text-center">
-                      <span className="px-2.5 py-1 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold">{user.total_hours || '0.00'} hrs</span>
-                    </td>
-                    <td className="p-4 text-center">
-                      <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase ${user.check_in ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'}`}>
-                        {user.check_in ? (user.status || 'PRESENT') : 'ABSENT'}
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                      <div>
+                        <div className="font-bold text-slate-700">{user.name}</div>
+                        <div className="text-[9px] text-slate-400 uppercase tracking-widest font-black">{user.role}</div>
+                      </div>
+                    </div>
+                    <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-tighter ${user.check_in ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'
+                      }`}>
+                      {user.check_in ? (user.status || 'PRESENT') : 'ABSENT'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100">
+                      <p className="text-[9px] font-black text-slate-400 uppercase tracking-tighter mb-1">Check In</p>
+                      <p className="text-sm font-bold text-slate-600">{formatTime(user.check_in)}</p>
+                    </div>
+                    <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100">
+                      <p className="text-[9px] font-black text-slate-400 uppercase tracking-tighter mb-1">Check Out</p>
+                      <p className="text-sm font-bold text-slate-600">{formatTime(user.check_out)}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between px-1">
+                    <div className="flex items-center gap-2">
+                      <FiClock className="text-blue-500" />
+                      <span className="text-xs font-bold text-slate-500">Total Hours</span>
+                    </div>
+                    <span className="px-3 py-1 bg-blue-50 text-blue-600 rounded-xl text-xs font-black shadow-sm">
+                      {user.total_hours || '0.00'} hrs
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

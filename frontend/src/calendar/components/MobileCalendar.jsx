@@ -1,8 +1,10 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { FiChevronLeft, FiChevronRight, FiClock, FiCalendar, FiSearch, FiMenu } from 'react-icons/fi';
 import { isSameDay, isToday } from '../../utils/dateUtils';
 
 const MobileCalendar = ({ currentMonth, days, selectedDate, onDateClick, onMonthChange, events = [] }) => {
+    const navigate = useNavigate();
     const monthName = currentMonth.toLocaleString('default', { month: 'long' });
     const year = currentMonth.getFullYear();
 
@@ -113,8 +115,24 @@ const MobileCalendar = ({ currentMonth, days, selectedDate, onDateClick, onMonth
                                 hour12: true
                             }) : "All Day";
 
+                            const getNavigationPath = () => {
+                                const type = (event.event_type || "").toLowerCase();
+                                if (type.includes("lead")) return "/user/leads";
+                                if (type.includes("task")) return "/user/tasks";
+                                if (type.includes("project")) return "/user/projects";
+                                if (type.includes("meeting")) return "/user/meetings";
+                                if (type.includes("followup")) return "/user/followups";
+                                return null;
+                            };
+
+                            const navPath = getNavigationPath();
+
                             return (
-                                <div key={i} className="group bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-blue-100 transition-all flex flex-col gap-3">
+                                <div
+                                    key={i}
+                                    onClick={() => navPath && navigate(navPath)}
+                                    className={`group bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-blue-100 transition-all flex flex-col gap-3 ${navPath ? 'cursor-pointer active:scale-95' : ''}`}
+                                >
                                     <div className="flex justify-between items-start">
                                         <h4 className="font-bold text-slate-800 leading-tight flex-1 group-hover:text-blue-600 transition-colors uppercase">{event.title}</h4>
                                         <span className={`text-[10px] font-black tracking-widest ml-4 px-2 py-0.5 rounded bg-slate-50 text-slate-400 border border-slate-100 uppercase`}>
@@ -127,6 +145,11 @@ const MobileCalendar = ({ currentMonth, days, selectedDate, onDateClick, onMonth
                                             <FiClock className="text-slate-300" />
                                             <span>{timeStr}</span>
                                         </div>
+                                        {navPath && (
+                                            <div className="ml-auto text-[9px] text-blue-500 font-black uppercase tracking-widest bg-blue-50 px-2 py-1 rounded">
+                                                Go to {navPath.split('/').pop()}
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
                             );

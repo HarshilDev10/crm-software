@@ -183,51 +183,111 @@ const MyAttendance = () => {
       </div>
 
       {activeTab === 'attendance' ? (
-        <div className="glass-card rounded-2xl overflow-hidden border border-slate-100 shadow-sm">
-          <table className="w-full text-left">
-            <thead className="bg-slate-50 border-b border-slate-100">
-              <tr>
-                <th className="p-4 text-xs font-bold text-slate-400 uppercase">Date</th>
-                <th className="p-4 text-xs font-bold text-slate-400 uppercase text-center">Check In</th>
-                <th className="p-4 text-xs font-bold text-slate-400 uppercase text-center">Check Out</th>
-                <th className="p-4 text-xs font-bold text-slate-400 uppercase text-center">Total Hours</th>
-                <th className="p-4 text-xs font-bold text-slate-400 uppercase text-center">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {logs
-                .filter(log => {
-                  if (!selectedDate) return true;
-                  const logDate = new Date(log.date).toISOString().split('T')[0];
-                  return logDate === selectedDate;
-                })
-                .length === 0 ? (
-                <tr><td colSpan="5" className="p-10 text-center text-slate-400 italic">No attendance records found for the selected range.</td></tr>
-              ) : (
-                logs
+        <div className="glass-card rounded-2xl overflow-hidden border border-slate-100 shadow-sm transition-all animate-fadeInUp">
+          {/* DESKTOP TABLE */}
+          <div className="hidden md:block">
+            <table className="w-full text-left">
+              <thead className="bg-slate-50 border-b border-slate-100">
+                <tr>
+                  <th className="p-4 text-xs font-bold text-slate-400 uppercase">Date</th>
+                  <th className="p-4 text-xs font-bold text-slate-400 uppercase text-center">Check In</th>
+                  <th className="p-4 text-xs font-bold text-slate-400 uppercase text-center">Check Out</th>
+                  <th className="p-4 text-xs font-bold text-slate-400 uppercase text-center">Total Hours</th>
+                  <th className="p-4 text-xs font-bold text-slate-400 uppercase text-center">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {logs
                   .filter(log => {
                     if (!selectedDate) return true;
                     const logDate = new Date(log.date).toISOString().split('T')[0];
                     return logDate === selectedDate;
                   })
-                  .map((log) => (
-                    <tr key={log.id} className="border-b border-slate-50 hover:bg-slate-50/50 transition-colors">
-                      <td className="p-4 font-bold text-slate-700">{formatDate(log.date)}</td>
-                      <td className="p-4 text-center text-slate-600 font-medium">{formatTime(log.check_in)}</td>
-                      <td className="p-4 text-center text-slate-600 font-medium">{formatTime(log.check_out)}</td>
-                      <td className="p-4 text-center">
-                        <span className="px-2.5 py-1 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold">{log.total_hours || '0.00'} hrs</span>
-                      </td>
-                      <td className="p-4 text-center">
-                        <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase ${log.status === 'PRESENT' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
-                          {log.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))
-              )}
-            </tbody>
-          </table>
+                  .length === 0 ? (
+                  <tr><td colSpan="5" className="p-10 text-center text-slate-400 italic">No attendance records found for the selected range.</td></tr>
+                ) : (
+                  logs
+                    .filter(log => {
+                      if (!selectedDate) return true;
+                      const logDate = new Date(log.date).toISOString().split('T')[0];
+                      return logDate === selectedDate;
+                    })
+                    .map((log) => (
+                      <tr key={log.id} className="border-b border-slate-50 hover:bg-slate-50/50 transition-colors">
+                        <td className="p-4 font-bold text-slate-700">{formatDate(log.date)}</td>
+                        <td className="p-4 text-center text-slate-600 font-medium">{formatTime(log.check_in)}</td>
+                        <td className="p-4 text-center text-slate-600 font-medium">{formatTime(log.check_out)}</td>
+                        <td className="p-4 text-center">
+                          <span className="px-2.5 py-1 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold">{log.total_hours || '0.00'} hrs</span>
+                        </td>
+                        <td className="p-4 text-center">
+                          <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase ${log.status === 'PRESENT' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
+                            {log.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* MOBILE CARDS */}
+          <div className="md:hidden grid grid-cols-1 gap-4 p-4 bg-slate-50/50">
+            {logs
+              .filter(log => {
+                if (!selectedDate) return true;
+                const logDate = new Date(log.date).toISOString().split('T')[0];
+                return logDate === selectedDate;
+              })
+              .length === 0 ? (
+              <div className="p-10 text-center text-slate-400 italic bg-white rounded-2xl border border-dashed border-slate-200">
+                No attendance records found.
+              </div>
+            ) : (
+              logs
+                .filter(log => {
+                  if (!selectedDate) return true;
+                  const logDate = new Date(log.date).toISOString().split('T')[0];
+                  return logDate === selectedDate;
+                })
+                .map((log) => (
+                  <div key={log.id} className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex flex-col gap-4 animate-fadeInUp">
+                    <div className="flex justify-between items-center">
+                      <div className="flex flex-col">
+                        <span className="text-sm font-bold text-slate-700">{formatDate(log.date)}</span>
+                        <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest mt-0.5">Logged Log</span>
+                      </div>
+                      <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-tighter ${log.status === 'PRESENT' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'
+                        }`}>
+                        {log.status}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-tighter mb-1">Check In</p>
+                        <p className="text-sm font-bold text-slate-600">{formatTime(log.check_in)}</p>
+                      </div>
+                      <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-tighter mb-1">Check Out</p>
+                        <p className="text-sm font-bold text-slate-600">{formatTime(log.check_out)}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between px-1">
+                      <div className="flex items-center gap-2">
+                        <FiClock className="text-blue-500" />
+                        <span className="text-xs font-bold text-slate-500">Duration</span>
+                      </div>
+                      <span className="px-3 py-1 bg-blue-50 text-blue-600 rounded-lg text-xs font-black">
+                        {log.total_hours || '0.00'} hrs
+                      </span>
+                    </div>
+                  </div>
+                ))
+            )}
+          </div>
         </div>
       ) : (
         <div className="space-y-6">

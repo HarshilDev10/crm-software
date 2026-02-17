@@ -189,18 +189,18 @@ const Reports = () => {
         {filteredReports.map((item, index) => (
           <div
             key={item.report_id}
-            className="glass-card p-5 rounded-xl border border-slate-100 shadow-sm animate-fadeInUp"
+            className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm animate-fadeInUp flex flex-col gap-4"
             style={{ animationDelay: `${index * 0.05}s` }}
           >
-            <div className="flex justify-between items-start mb-3">
+            <div className="flex justify-between items-start">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-600">
+                <div className="w-10 h-10 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600 border border-indigo-100 shadow-sm">
                   <FiFileText size={20} />
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-800 line-clamp-1">{item.project_name}</h3>
                   <div className="flex gap-1.5 mt-0.5">
-                    <p className="text-[10px] text-slate-500 font-bold uppercase">#{item.project_id}</p>
+                    <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest">#{item.project_id}</p>
                     {item.project_status === 'COMPLETED' && (
                       <span className="text-[9px] font-black text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 uppercase tracking-tighter">Completed</span>
                     )}
@@ -208,35 +208,37 @@ const Reports = () => {
                 </div>
               </div>
               <span
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider ${item.report_status === "WORKING"
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-tighter ${item.report_status === "WORKING"
                   ? "bg-emerald-100 text-emerald-700"
-                  : "bg-slate-200 text-slate-600"
+                  : "bg-slate-100 text-slate-400"
                   }`}
               >
                 {item.report_status}
               </span>
             </div>
 
-            <p className="text-sm text-slate-600 mb-4 bg-slate-50 p-2 rounded-lg font-medium">User: <span className="text-slate-800">{item.user_name}</span></p>
+            <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100">
+              <p className="text-[9px] font-black text-slate-400 uppercase tracking-tighter mb-1">Assigned Employee</p>
+              <p className="text-sm font-bold text-slate-700">{item.user_name}</p>
+            </div>
 
-            <div className="space-y-2 text-xs text-slate-500 mb-4">
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1"><FiClock /> Started:</span>
-                <span className="font-mono">{formatDateTime(item.started_at)}</span>
+            <div className="grid grid-cols-1 gap-2 text-[11px] font-bold text-slate-500 mb-2 px-1">
+              <div className="flex items-center justify-between py-1 border-b border-slate-50">
+                <span className="flex items-center gap-1.5"><FiClock className="text-emerald-500" /> Start:</span>
+                <span className="text-slate-700">{formatDateTime(item.started_at)}</span>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1"><FiCheckCircle /> Closed:</span>
-                <span className="font-mono">{formatDateTime(item.closed_at)}</span>
+              <div className="flex items-center justify-between py-1">
+                <span className="flex items-center gap-1.5"><FiCheckCircle className="text-slate-300" /> Close:</span>
+                <span className="text-slate-700">{formatDateTime(item.closed_at)}</span>
               </div>
             </div>
 
-
-            <div className="flex gap-2 pt-3 border-t border-slate-50">
+            <div className="flex gap-2 pt-1 mt-auto">
               <button
                 onClick={() => openViewModal(item)}
-                className="flex-1 py-2 rounded-lg bg-slate-100 text-slate-600 font-medium hover:bg-slate-200 transition-colors flex items-center justify-center gap-2"
+                className="flex-1 py-3 rounded-2xl bg-slate-100 text-slate-600 font-black text-[10px] uppercase tracking-widest hover:bg-slate-200 transition-all flex items-center justify-center gap-2"
               >
-                <FiEye /> View
+                <FiEye size={14} /> View
               </button>
 
               {item.report_status === "CLOSED" && (
@@ -246,17 +248,18 @@ const Reports = () => {
                     setForm({ title: item.project_name, message: "" });
                     setModal(true);
                   }}
-                  className="flex-1 py-2 rounded-lg bg-indigo-50 text-indigo-600 font-medium hover:bg-indigo-100 transition-colors flex items-center justify-center gap-2"
+                  className="flex-1 py-3 rounded-2xl bg-indigo-50 text-indigo-600 font-black text-[10px] uppercase tracking-widest hover:bg-indigo-100 transition-all flex items-center justify-center gap-2 shadow-sm shadow-indigo-100"
                 >
-                  <FiMessageSquare /> Request
+                  <FiMessageSquare size={14} /> Request
                 </button>
               )}
               {item.report_status === "CLOSED" && (
                 <button
                   onClick={() => handleDownloadAllFilesAsZIP(item.report_id)}
-                  className="flex-1 py-2 rounded-lg bg-blue-50 text-blue-600 font-medium hover:bg-blue-600 hover:text-white transition-colors flex items-center justify-center gap-2"
+                  className="w-12 h-11 rounded-2xl bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 transition-all shadow-lg shadow-blue-100"
+                  title="Download All"
                 >
-                  <FiDownload /> Download
+                  <FiDownload size={18} />
                 </button>
               )}
             </div>
