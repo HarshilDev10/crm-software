@@ -322,7 +322,7 @@ const MyProjects = () => {
             </div>
             <div className="p-8">
               <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1.5 font-mono italic">Work Update</label>
-              <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={4} className="w-full p-4 rounded-2xl bg-slate-50 border border-slate-200 outline-none focus:ring-4 focus:ring-blue-100 text-sm font-medium text-slate-700 resize-none transition-allitalic" placeholder={actionType === 'START' ? "Describe what you are starting..." : "Enter what you have finished..."} />
+              <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={4} className="w-full p-4 rounded-2xl bg-slate-50 border border-slate-200 outline-none focus:ring-4 focus:ring-blue-100 text-sm font-medium text-slate-700 resize-none transition-all" placeholder={actionType === 'START' ? "Describe what you are starting..." : "Enter what you have finished..."} />
               <div className="mt-8 flex gap-4">
                 <button onClick={closeActionModal} className="flex-1 py-4 font-bold text-slate-500 rounded-2xl hover:bg-slate-50 transition-all">Cancel</button>
                 <button disabled={actionLoading} onClick={submitProjectAction} className={`flex-[2] py-4 text-white font-black uppercase tracking-widest rounded-2xl shadow-xl transition-all ${actionLoading ? "bg-slate-400" : actionType === "START" ? "bg-emerald-600 shadow-emerald-200" : "bg-rose-600 shadow-rose-200"}`}>{actionLoading ? "Processing..." : `Confirm ${actionType}`}</button>

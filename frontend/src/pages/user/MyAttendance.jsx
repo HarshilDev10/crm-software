@@ -20,6 +20,10 @@ const MyAttendance = () => {
     reason: ''
   });
 
+  // Date Filter State
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+
   const fetchData = async () => {
     try {
       setLoading(true);
@@ -64,7 +68,13 @@ const MyAttendance = () => {
         toast.error(err.response?.data?.error || "Failed to check in", { id: 'geo' });
       }
     }, (error) => {
-      toast.error("Location access denied. Please allow location to check in.", { id: 'geo' });
+      let msg = "Location access denied. Please allow location to check in.";
+      if (error.code === error.TIMEOUT) msg = "Location request timed out. Please try again.";
+      toast.error(msg, { id: 'geo' });
+    }, {
+      enableHighAccuracy: true,
+      timeout: 10000,
+      maximumAge: 0
     });
   };
 
@@ -143,6 +153,34 @@ const MyAttendance = () => {
         <button onClick={() => setActiveTab('leaves')} className={`px-6 py-2 rounded-lg font-bold text-sm transition-all ${activeTab === 'leaves' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>Leave Requests</button>
       </div>
 
+      {/* FILTERS */}
+      <div className="flex flex-wrap items-end gap-4 mb-8 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
+        <div>
+          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2 px-1">From Date</label>
+          <input
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            className="p-3 rounded-xl bg-slate-50 border border-slate-100 outline-none focus:ring-2 focus:ring-blue-100 font-bold text-slate-600 text-sm"
+          />
+        </div>
+        <div>
+          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2 px-1">To Date</label>
+          <input
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            className="p-3 rounded-xl bg-slate-50 border border-slate-100 outline-none focus:ring-2 focus:ring-blue-100 font-bold text-slate-600 text-sm"
+          />
+        </div>
+        <button
+          onClick={() => { setStartDate(''); setEndDate(''); }}
+          className="px-6 py-3 bg-slate-100 text-slate-500 rounded-xl font-bold text-sm hover:bg-slate-200 transition-colors"
+        >
+          Clear Filters
+        </button>
+      </div>
+
       {activeTab === 'attendance' ? (
         <div className="glass-card rounded-2xl overflow-hidden border border-slate-100 shadow-sm">
           <table className="w-full text-left">
@@ -156,24 +194,44 @@ const MyAttendance = () => {
               </tr>
             </thead>
             <tbody>
-              {logs.length === 0 ? (
-                <tr><td colSpan="5" className="p-10 text-center text-slate-400 italic">No attendance records found.</td></tr>
+              {logs
+                .filter(log => {
+                  if (!startDate && !endDate) return true;
+                  const logDate = new Date(log.date).setHours(0, 0, 0, 0);
+                  const start = startDate ? new Date(startDate).setHours(0, 0, 0, 0) : null;
+                  const end = endDate ? new Date(endDate).setHours(23, 59, 59, 999) : null;
+                  if (start && logDate < start) return false;
+                  if (end && logDate > end) return false;
+                  return true;
+                })
+                .length === 0 ? (
+                <tr><td colSpan="5" className="p-10 text-center text-slate-400 italic">No attendance records found for the selected range.</td></tr>
               ) : (
-                logs.map((log) => (
-                  <tr key={log.id} className="border-b border-slate-50 hover:bg-slate-50/50 transition-colors">
-                    <td className="p-4 font-bold text-slate-700">{formatDate(log.date)}</td>
-                    <td className="p-4 text-center text-slate-600 font-medium">{formatTime(log.check_in)}</td>
-                    <td className="p-4 text-center text-slate-600 font-medium">{formatTime(log.check_out)}</td>
-                    <td className="p-4 text-center">
-                      <span className="px-2.5 py-1 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold">{log.total_hours || '0.00'} hrs</span>
-                    </td>
-                    <td className="p-4 text-center">
-                      <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase ${log.status === 'PRESENT' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
-                        {log.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))
+                logs
+                  .filter(log => {
+                    if (!startDate && !endDate) return true;
+                    const logDate = new Date(log.date).setHours(0, 0, 0, 0);
+                    const start = startDate ? new Date(startDate).setHours(0, 0, 0, 0) : null;
+                    const end = endDate ? new Date(endDate).setHours(23, 59, 59, 999) : null;
+                    if (start && logDate < start) return false;
+                    if (end && logDate > end) return false;
+                    return true;
+                  })
+                  .map((log) => (
+                    <tr key={log.id} className="border-b border-slate-50 hover:bg-slate-50/50 transition-colors">
+                      <td className="p-4 font-bold text-slate-700">{formatDate(log.date)}</td>
+                      <td className="p-4 text-center text-slate-600 font-medium">{formatTime(log.check_in)}</td>
+                      <td className="p-4 text-center text-slate-600 font-medium">{formatTime(log.check_out)}</td>
+                      <td className="p-4 text-center">
+                        <span className="px-2.5 py-1 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold">{log.total_hours || '0.00'} hrs</span>
+                      </td>
+                      <td className="p-4 text-center">
+                        <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase ${log.status === 'PRESENT' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
+                          {log.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
               )}
             </tbody>
           </table>
@@ -187,22 +245,46 @@ const MyAttendance = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {leaveRequests.length === 0 ? (
-              <div className="col-span-full p-10 text-center text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">No leave requests yet.</div>
+            {leaveRequests
+              .filter(req => {
+                if (!startDate && !endDate) return true;
+                const reqStart = new Date(req.start_date).setHours(0, 0, 0, 0);
+                const reqEnd = new Date(req.end_date).setHours(23, 59, 59, 999);
+                const start = startDate ? new Date(startDate).setHours(0, 0, 0, 0) : null;
+                const end = endDate ? new Date(endDate).setHours(23, 59, 59, 999) : null;
+
+                // Show if the leave period overlaps with the filter range
+                if (start && reqEnd < start) return false;
+                if (end && reqStart > end) return false;
+                return true;
+              })
+              .length === 0 ? (
+              <div className="col-span-full p-10 text-center text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">No leave requests found for the selected range.</div>
             ) : (
-              leaveRequests.map((req) => (
-                <div key={req.id} className="glass-card p-6 rounded-2xl border border-slate-100 hover:shadow-md transition-shadow">
-                  <div className="flex justify-between items-start mb-4">
-                    <span className="px-2 py-1 bg-indigo-50 text-indigo-600 rounded text-[10px] font-bold uppercase">{req.leave_type}</span>
-                    <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase ${req.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-700' :
-                      req.status === 'REJECTED' ? 'bg-rose-100 text-rose-700' :
-                        'bg-orange-100 text-orange-700'
-                      }`}>{req.status}</span>
+              leaveRequests
+                .filter(req => {
+                  if (!startDate && !endDate) return true;
+                  const reqStart = new Date(req.start_date).setHours(0, 0, 0, 0);
+                  const reqEnd = new Date(req.end_date).setHours(23, 59, 59, 999);
+                  const start = startDate ? new Date(startDate).setHours(0, 0, 0, 0) : null;
+                  const end = endDate ? new Date(endDate).setHours(23, 59, 59, 999) : null;
+                  if (start && reqEnd < start) return false;
+                  if (end && reqStart > end) return false;
+                  return true;
+                })
+                .map((req) => (
+                  <div key={req.id} className="glass-card p-6 rounded-2xl border border-slate-100 hover:shadow-md transition-shadow">
+                    <div className="flex justify-between items-start mb-4">
+                      <span className="px-2 py-1 bg-indigo-50 text-indigo-600 rounded text-[10px] font-bold uppercase">{req.leave_type}</span>
+                      <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase ${req.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-700' :
+                        req.status === 'REJECTED' ? 'bg-rose-100 text-rose-700' :
+                          'bg-orange-100 text-orange-700'
+                        }`}>{req.status}</span>
+                    </div>
+                    <h3 className="font-bold text-slate-800 mb-1">{formatDate(req.start_date)} - {formatDate(req.end_date)}</h3>
+                    <p className="text-sm text-slate-500 line-clamp-2">{req.reason}</p>
                   </div>
-                  <h3 className="font-bold text-slate-800 mb-1">{formatDate(req.start_date)} - {formatDate(req.end_date)}</h3>
-                  <p className="text-sm text-slate-500 line-clamp-2">{req.reason}</p>
-                </div>
-              ))
+                ))
             )}
           </div>
         </div>

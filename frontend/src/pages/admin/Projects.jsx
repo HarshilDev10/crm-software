@@ -20,8 +20,12 @@ const Projects = () => {
     due_date: "",
     email: "",
     phone: "",
-    description: ""
+    description: "",
+    source: "",
+    assigned_to: ""
   });
+
+  const [existingAttachments, setExistingAttachments] = useState([]);
 
   const [addForm, setAddForm] = useState({
     project_name: "",

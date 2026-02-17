@@ -47,6 +47,7 @@ const io = new Server(httpServer, {
   cors: {
     origin: [
       process.env.FRONTEND_URL,
+      "https://scriptindia-crm.vercel.app", // ✅ VERCEL FRONTEND
       "https://crm-software-alpha.vercel.app",
       "http://localhost:5173"
     ],
@@ -76,6 +77,7 @@ app.use(
     origin: [
       process.env.FRONTEND_URL,
       "https://scriptindia-crm.vercel.app", // ✅ VERCEL FRONTEND
+      "https://crm-software-alpha.vercel.app", // ✅ OTHER VERCEL FRONTEND
       "http://localhost:5173" // ✅ LOCAL TESTING
     ],
     credentials: true,
@@ -3477,7 +3479,7 @@ app.put("/user/projects/complete/:id", verifyToken, uploadProjectFiles.array("at
     const finalFiles = [...existingFilesList, ...newFiles];
 
     const sql = "UPDATE projects SET status = 'COMPLETED', attachments = ?, completion_description = ? WHERE project_id = ? AND assigned_to = ?";
-    db.query(sql, [JSON.stringify(finalFiles), description, id, req.user.id], (err, result) => {
+    db.query(sql, [JSON.stringify(finalFiles), description, taskIdInParams, req.user.id], (err, result) => {
       if (err) {
         console.error("Complete project error:", err);
         return res.status(500).json({ error: "Failed to complete project" });
