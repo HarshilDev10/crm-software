@@ -61,7 +61,7 @@ const MyProfile = () => {
             <div className="w-28 h-28 rounded-full overflow-hidden border-4 border-white shadow-lg">
               {user.image ? (
                 <img
-src={`${import.meta.env.VITE_BACKEND_URL}${user.image}`}
+                  src={user.image.startsWith("http") ? user.image : `${import.meta.env.VITE_BACKEND_URL}${user.image}`}
                   alt="Profile"
                   className="w-full h-full object-cover"
                 />

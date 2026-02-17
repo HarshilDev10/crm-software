@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import api from "../../utils/RoutingApi";
 import toast from "react-hot-toast";
 import { FiPlus, FiEye, FiX, FiCalendar, FiClock, FiLink, FiUsers, FiVideo, FiCheckCircle, FiXCircle, FiTrendingUp } from "react-icons/fi";
+import useSocket from "../../hooks/useSocket";
 
 const Meetings = () => {
   const navigate = useNavigate();
@@ -67,15 +68,18 @@ const Meetings = () => {
     fetchUsers();
   }, []);
 
+  // ✅ Real-time Socket Updates
+  useSocket("meeting:created", fetchMeetings);
+  useSocket("meeting:updated", fetchMeetings);
+  useSocket("meeting:deleted", fetchMeetings);
+
   useEffect(() => {
     if (activeHighlight) {
       const timer = setTimeout(() => {
-        const elements = document.querySelectorAll('.blink-effect');
-        const visibleElement = Array.from(elements).find(el => el.offsetParent !== null);
-        if (visibleElement) {
-          visibleElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const element = document.getElementById(`meeting-${activeHighlight}`);
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
-        // Reset processed ref to allow highlighting the same item again if navigated back
         processedHighlight.current = null;
       }, 500);
       return () => clearTimeout(timer);
@@ -200,6 +204,7 @@ const Meetings = () => {
           meetings.map((m, index) => (
             <div
               key={m.id}
+              id={`meeting-${m.id}`}
               className={`glass-card p-5 rounded-xl border border-slate-100 shadow-sm animate-fadeInUp ${activeHighlight == m.id ? 'blink-effect' : ''}`}
               style={{ animationDelay: `${index * 0.05}s` }}
             >
@@ -307,7 +312,11 @@ const Meetings = () => {
                 </tr>
               ) : (
                 meetings.map((m, index) => (
-                  <tr key={m.id} className={`hover:bg-blue-50/40 transition-colors ${activeHighlight == m.id ? 'blink-effect' : ''}`}>
+                  <tr
+                    key={m.id}
+                    id={`meeting-${m.id}`}
+                    className={`hover:bg-blue-50/40 transition-colors ${activeHighlight == m.id ? 'blink-effect' : ''}`}
+                  >
                     <td className="p-4 ">
                       <span className="text-sm text-slate-500">#{m.id}</span>
                     </td>

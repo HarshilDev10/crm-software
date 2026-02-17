@@ -1,0 +1,36 @@
+﻿node : D:\Script Indi
+a\CRM\backend\server.
+js:3471
+At line:1 char:1
++ node --check 
+server.js 2>&1 | 
+Out-File -FilePath 
+check_full.txt -Enco 
+...
++ ~~~~~~~~~~~~~~~~~~~
+~~~~~~~~
+    + CategoryInfo   
+           : NotSpe  
+  cified: (D:\Scri   
+ pt India...\serv    
+er.js:3471:Strin    
+g) [], RemoteExc    
+eption
+    + FullyQualified 
+   ErrorId : Native  
+  CommandError
+ 
+        } catch 
+(error) {
+        ^
+
+SyntaxError: missing 
+) after argument list
+    at wrapSafe (node
+:internal/modules/cjs
+/loader:1472:18)
+    at checkSyntax (n
+ode:internal/main/che
+ck_syntax:78:3)
+
+Node.js v20.19.4

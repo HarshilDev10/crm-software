@@ -14,6 +14,7 @@ import {
   FiDownload
 } from "react-icons/fi";
 import api from "../../utils/RoutingApi";
+import useSocket from "../../hooks/useSocket";
 
 const Tasks = () => {
   const navigate = useNavigate();
@@ -35,6 +36,19 @@ const Tasks = () => {
       return () => clearTimeout(timer);
     }
   }, [highlightId, location.pathname, navigate]);
+
+  // ✅ Real-time Socket Updates
+  useSocket("task:created", () => {
+    fetchAllData();
+  });
+
+  useSocket("task:updated", () => {
+    fetchAllData();
+  });
+
+  useSocket("task:deleted", () => {
+    fetchAllData();
+  });
 
   const [totalTasks, setTotalTasks] = useState(0);
   const [completedTasks, setCompletedTasks] = useState(0);
@@ -105,11 +119,6 @@ const Tasks = () => {
     const downloadUrl = `${api.defaults.baseURL}/tasks/download-all/${taskId}`;
     window.location.href = downloadUrl;
     toast.success("Generating ZIP archive...");
-  };
-
-  const handleDownloadTaskFile = (fileUrl) => {
-    if (!fileUrl) return;
-    window.open(fileUrl, "_blank");
   };
 
   const isOverdue = (dueDate) => {

@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../../utils/RoutingApi";
+import useSocket from "../../hooks/useSocket";
 import { RiAlarmLine, RiChat1Line, RiPhoneLine } from "react-icons/ri";
 import { FiSearch, FiFilter, FiLayers, FiEye, FiX, FiEdit, FiSmartphone, FiMail } from "react-icons/fi";
 
@@ -71,6 +72,12 @@ const MyLeads = () => {
     fetchLeads();
     fetchActiveReports();
   }, []);
+
+  // ✅ Real-time Socket Updates
+  useSocket("lead:created", fetchLeads);
+  useSocket("lead:updated", fetchLeads);
+  useSocket("lead:deleted", fetchLeads);
+  useSocket("lead:assigned", fetchLeads);
 
   useEffect(() => {
     if (activeHighlight) {
@@ -326,8 +333,16 @@ const MyLeads = () => {
               </div>
 
               <div className="space-y-2 mb-4 pt-3 border-t border-slate-50">
-                <div className="flex items-center gap-2 text-xs text-slate-600">
-                  <FiSmartphone className="text-slate-400" /> {item.phone}
+                <div className="flex items-center gap-3 text-xs text-slate-600">
+                  <FiSmartphone className="text-slate-400" />
+                  <div className="flex gap-3">
+                    <a href={`tel:${item.phone}`} className="hover:text-blue-600 hover:underline transition-all">
+                      {item.phone}
+                    </a>
+                    <a href={`sms:${item.phone}`} className="text-purple-600 font-bold hover:underline md:hidden" title="Direct SMS">
+                      SMS
+                    </a>
+                  </div>
                 </div>
                 <div className="flex items-center gap-2 text-xs text-slate-600 truncate">
                   <FiMail className="text-slate-400" /> {item.email}
@@ -342,8 +357,11 @@ const MyLeads = () => {
                   <button onClick={() => handleCall(item)} className="p-2 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white transition-all shadow-sm" title="Call">
                     <RiPhoneLine size={18} />
                   </button>
-                  <button onClick={() => sendSms(item)} className="p-2 rounded-lg bg-purple-50 text-purple-600 hover:bg-purple-600 hover:text-white transition-all shadow-sm" title="SMS">
+                  <a href={`sms:${item.phone}`} className="p-2 rounded-lg bg-purple-50 text-purple-600 hover:bg-purple-600 hover:text-white transition-all shadow-sm md:hidden" title="Direct SMS">
                     <RiChat1Line size={18} />
+                  </a>
+                  <button onClick={() => sendSms(item)} className="hidden md:flex p-2 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white transition-all shadow-sm" title="API SMS">
+                    <FiMail size={18} />
                   </button>
                 </div>
                 <button onClick={() => handleView(item.id)} className="px-3 py-1.5 rounded-lg bg-slate-50 text-slate-600 font-bold text-xs flex items-center gap-1 hover:bg-blue-50 hover:text-blue-600 transition-all">
@@ -382,7 +400,14 @@ const MyLeads = () => {
                       <div className="text-xs text-slate-400">{item.company || "No Company"} • {item.lead_source}</div>
                     </td>
                     <td className="p-4">
-                      <div className="text-sm text-slate-700 font-medium">{item.phone}</div>
+                      <div className="flex items-center gap-2">
+                        <a href={`tel:${item.phone}`} className="text-sm text-slate-700 font-bold hover:text-blue-600 hover:underline">
+                          {item.phone}
+                        </a>
+                        <a href={`sms:${item.phone}`} className="text-[10px] font-black text-purple-600 hover:underline md:hidden">
+                          SMS
+                        </a>
+                      </div>
                       <div className="text-xs text-slate-400">{item.email}</div>
                     </td>
                     <td className="p-4 text-center">
@@ -405,7 +430,8 @@ const MyLeads = () => {
                       <div className="flex items-center justify-center gap-2">
                         <button onClick={() => openFollowModal(item)} className="p-2 text-blue-500 hover:bg-blue-50 rounded-lg transition-colors" title="Follow Up"><RiAlarmLine size={18} /></button>
                         <button onClick={() => handleCall(item)} className="p-2 text-emerald-500 hover:bg-emerald-50 rounded-lg transition-colors" title="Call"><RiPhoneLine size={18} /></button>
-                        <button onClick={() => sendSms(item)} className="p-2 text-purple-500 hover:bg-purple-50 rounded-lg transition-colors" title="SMS"><RiChat1Line size={18} /></button>
+                        <a href={`sms:${item.phone}`} className="md:hidden p-2 text-purple-500 hover:bg-purple-50 rounded-lg transition-colors" title="Direct SMS"><RiChat1Line size={18} /></a>
+                        <button onClick={() => sendSms(item)} className="hidden md:flex p-2 text-indigo-500 hover:bg-indigo-50 rounded-lg transition-colors" title="API SMS"><FiMail size={18} /></button>
                       </div>
                     </td>
                     <td className="p-4 text-center">
@@ -465,7 +491,14 @@ const MyLeads = () => {
                   <div className="grid grid-cols-2 gap-4">
                     <div className="p-4 rounded-xl border border-slate-100 bg-white">
                       <FiSmartphone className="text-blue-500 mb-2" />
-                      <p className="text-sm font-bold text-slate-700">{selectedLead.phone}</p>
+                      <div className="flex items-center gap-3">
+                        <a href={`tel:${selectedLead.phone}`} className="text-sm font-black text-slate-800 hover:underline hover:text-blue-600">
+                          {selectedLead.phone}
+                        </a>
+                        <a href={`sms:${selectedLead.phone}`} className="text-xs font-black text-purple-600 hover:underline md:hidden">
+                          SMS
+                        </a>
+                      </div>
                       <label className="text-[10px] font-bold text-slate-400 uppercase">Primary Contact</label>
                     </div>
                     <div className="p-4 rounded-xl border border-slate-100 bg-white">

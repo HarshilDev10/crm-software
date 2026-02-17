@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { FiUsers, FiTrendingUp, FiClock, FiActivity, FiBriefcase, FiCheckCircle, FiCalendar, FiExternalLink } from "react-icons/fi";
 import { Link } from "react-router-dom";
 import api from "../../utils/RoutingApi";
+import useSocket from "../../hooks/useSocket";
 
 const UserDashboard = () => {
   const [stats, setStats] = useState({
@@ -52,6 +53,25 @@ const UserDashboard = () => {
   useEffect(() => {
     fetchData();
   }, []);
+
+  // ✅ Real-time Socket Updates
+  useSocket("lead:created", fetchData);
+  useSocket("lead:updated", fetchData);
+  useSocket("lead:assigned", fetchData);
+
+  useSocket("task:created", fetchData);
+  useSocket("task:updated", fetchData);
+  useSocket("task:deleted", fetchData);
+
+  useSocket("project:created", fetchData);
+  useSocket("project:updated", fetchData);
+  // useSocket("project:assigned", fetchData); // If implemented
+
+  useSocket("meeting:created", fetchData);
+  useSocket("meeting:updated", fetchData);
+  useSocket("meeting:deleted", fetchData);
+
+  useSocket("followup:created", fetchData);
 
   const StatCard = ({ title, value, icon: Icon, color, link }) => (
     <Link to={link || "#"} className="glass-card p-6 rounded-2xl border border-white/50 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02] group">

@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import api from "../../utils/RoutingApi";
 import toast from "react-hot-toast";
+import useSocket from "../../hooks/useSocket";
 import { FiEye, FiX, FiCalendar, FiClock, FiVideo, FiCheckCircle, FiExternalLink } from "react-icons/fi";
 
 const MyMeetings = () => {
@@ -42,6 +43,11 @@ const MyMeetings = () => {
   useEffect(() => {
     fetchMyMeetings();
   }, []);
+
+  // ✅ Real-time Socket Updates
+  useSocket("meeting:created", fetchMyMeetings);
+  useSocket("meeting:updated", fetchMyMeetings);
+  useSocket("meeting:deleted", fetchMyMeetings);
 
   useEffect(() => {
     if (activeHighlight) {

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { FiClock, FiCalendar, FiUser, FiBriefcase, FiZap, FiActivity, FiSearch } from "react-icons/fi";
 import toast from "react-hot-toast";
 import api from "../../utils/RoutingApi";
+import useSocket from "../../hooks/useSocket";
 
 const MyFollowUps = () => {
   const [followups, setFollowUps] = useState([]);
@@ -20,6 +21,9 @@ const MyFollowUps = () => {
   useEffect(() => {
     fetchFollowUps();
   }, []);
+
+  // ✅ Real-time Socket Updates
+  useSocket("followup:created", fetchFollowUps);
 
   const formatDate = (dateString) => {
     if (!dateString) return "—";

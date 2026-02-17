@@ -85,40 +85,10 @@ const MobileCalendar = ({ currentMonth, days, selectedDate, onDateClick, onMonth
                                 >
                                     {day.getDate()}
 
-                                    {/* Color-coded Event Counters */}
-                                    {isCurrMonth && (() => {
-                                        const dayEvents = events.filter(e => isSameDay(new Date(e.due_date || e.start_date || e.date || e.start_datetime), day));
-                                        if (dayEvents.length === 0) return null;
-
-                                        // Group by type
-                                        const counts = dayEvents.reduce((acc, e) => {
-                                            const type = (e.event_type || 'task').toLowerCase();
-                                            acc[type] = (acc[type] || 0) + 1;
-                                            return acc;
-                                        }, {});
-
-                                        const typeColors = {
-                                            meeting: 'bg-blue-500',
-                                            task: 'bg-emerald-500',
-                                            followup: 'bg-amber-500',
-                                            reminder: 'bg-purple-500',
-                                            project: 'bg-indigo-500'
-                                        };
-
-                                        return (
-                                            <div className="absolute -bottom-1 flex gap-0.5 pointer-events-none">
-                                                {Object.entries(counts).map(([type, count]) => (
-                                                    <div
-                                                        key={type}
-                                                        className={`w-3 h-3 ${typeColors[type] || 'bg-slate-400'} rounded-full flex items-center justify-center text-[6px] font-black text-white border-[0.5px] border-white`}
-                                                        title={type}
-                                                    >
-                                                        {count}
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        );
-                                    })()}
+                                    {/* Subtle Event Indicator */}
+                                    {!isSel && isCurrMonth && events.some(e => isSameDay(new Date(e.due_date || e.start_date || e.date || e.start_datetime), day)) && (
+                                        <span className="absolute bottom-1 w-1 h-1 rounded-full bg-slate-200"></span>
+                                    )}
                                 </button>
                             </div>
                         );

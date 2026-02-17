@@ -6,6 +6,7 @@ import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend, Line
 } from "recharts";
+import useSocket from "../../hooks/useSocket";
 
 const Dashboard = () => {
   const [leadsToday, setLeadsToday] = useState(0);
@@ -38,7 +39,7 @@ const Dashboard = () => {
   const [overdueTasks, setOverdueTasks] = useState(0);
   const [monthlyTaskData, setMonthlyTaskData] = useState([]);
 
-  // Fetch logic
+  // Fetch logic helpers
   const fetchData = async (url, setter) => {
     try {
       const res = await api.get(url);
@@ -51,7 +52,7 @@ const Dashboard = () => {
     catch (err) { console.error(`Error fetching ${url}:`, err); }
   }
 
-  useEffect(() => {
+  const fetchLeadsStats = () => {
     fetchData('/leads/today', (data) => setLeadsToday(data));
     fetchData('/leads/converted', (data) => setConvertedLeads(data));
     fetchData('/leads/lost', (data) => setLostLeads(data));
@@ -64,14 +65,31 @@ const Dashboard = () => {
     fetchData('/leads/converted_percentage', (data) => setLeadsConvertedLastWeek(data));
     fetchData('/leads/lost_percentage', (data) => setLostLeadsLastWeek(data));
     fetchData('/leads/recent', setRecentLeads);
+  };
 
+  const fetchTasksStats = () => {
     fetchSpecific('/tasks/total', setTotalTasks, 'total');
     fetchSpecific('/tasks/todo', setTodoTasks, 'total');
     fetchSpecific('/tasks/in_progress', setInProgressTasks, 'in_progress');
     fetchSpecific('/tasks/completed', setCompletedTasks, 'completed');
     fetchSpecific('/tasks/overdues', setOverdueTasks, 'overdue');
     fetchData('/monthly/stats', setMonthlyTaskData);
+  };
+
+  useEffect(() => {
+    fetchLeadsStats();
+    fetchTasksStats();
   }, []);
+
+  // ✅ Real-time Socket Updates
+  useSocket("lead:created", fetchLeadsStats);
+  useSocket("lead:updated", fetchLeadsStats);
+  useSocket("lead:deleted", fetchLeadsStats);
+  useSocket("lead:assigned", fetchLeadsStats);
+
+  useSocket("task:created", fetchTasksStats);
+  useSocket("task:updated", fetchTasksStats);
+  useSocket("task:deleted", fetchTasksStats);
 
   // Modal Handlers
   const openModal = async (url, setData, setModal) => {

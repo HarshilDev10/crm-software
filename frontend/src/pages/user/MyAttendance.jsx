@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { FiCheckCircle, FiClock, FiCalendar, FiLogOut, FiPlus, FiAlertCircle } from 'react-icons/fi';
 import api from '../../utils/RoutingApi';
+import useSocket from '../../hooks/useSocket';
 import toast from 'react-hot-toast';
 
 const MyAttendance = () => {
@@ -20,89 +21,73 @@ const MyAttendance = () => {
   });
 
   const fetchData = async () => {
-    setLoading(true);
-
-    // Fetch individual parts with their own error handling
-    const fetchStatus = async () => {
-      try {
-        const res = await api.get('/attendance/status');
-        setStatus(res.data);
-      } catch (err) {
-        console.error("Status fetch error:", err);
-        // toast.error("Could not load today's status");
-      }
-    };
-
-    const fetchLogs = async () => {
-      try {
-        const res = await api.get('/attendance/my-logs');
-        setLogs(res.data);
-      } catch (err) {
-        console.error("Logs fetch error:", err);
-        toast.error("Could not load attendance logs");
-      }
-    };
-
-    const fetchLeaves = async () => {
-      try {
-        const res = await api.get('/leave-requests/my');
-        setLeaveRequests(res.data);
-      } catch (err) {
-        console.error("Leaves fetch error:", err);
-        toast.error("Could not load leave requests");
-      }
-    };
-
-    await Promise.allSettled([fetchStatus(), fetchLogs(), fetchLeaves()]);
-    setLoading(false);
+    try {
+      setLoading(true);
+      const [statusRes, logsRes, leavesRes] = await Promise.all([
+        api.get('/attendance/status'),
+        api.get('/attendance/my-logs'),
+        api.get('/leave-requests/my')
+      ]);
+      setStatus(statusRes.data);
+      setLogs(logsRes.data);
+      setLeaveRequests(leavesRes.data);
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to fetch attendance data");
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
     fetchData();
   }, []);
 
-  const handleAttendance = (endpoint) => {
+  // ✅ Real-time Socket Updates
+  useSocket("attendance:updated", fetchData);
+  useSocket("leave:updated", fetchData);
+
+  const handleCheckIn = async () => {
     if (!navigator.geolocation) {
-      return toast.error("GPS is not supported by your browser.");
+      return toast.error("Geolocation is not supported by your browser");
     }
 
-    const toastId = toast.loading("Requesting location access...");
+    toast.loading("Verifying location...", { id: 'geo' });
 
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        toast.loading("Verifying office location...", { id: toastId });
-        try {
-          const loc = {
-            lat: pos.coords.latitude,
-            lng: pos.coords.longitude
-          };
-          const res = await api.post(endpoint, loc);
-          toast.success(res.data.message || "Action successful!", { id: toastId });
-          fetchData();
-        } catch (err) {
-          const errMsg = err.response?.data?.error || "Connection error. Please try again.";
-          toast.error(errMsg, { id: toastId });
-        }
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 0
+    navigator.geolocation.getCurrentPosition(async (position) => {
+      const { latitude, longitude } = position.coords;
+      try {
+        await api.post('/attendance/check-in', { latitude, longitude });
+        toast.success("Checked in successfully!", { id: 'geo' });
+        fetchData();
+      } catch (err) {
+        toast.error(err.response?.data?.error || "Failed to check in", { id: 'geo' });
       }
-    );
+    }, (error) => {
+      toast.error("Location access denied. Please allow location to check in.", { id: 'geo' });
+    });
+  };
+
+  const handleCheckOut = async () => {
+    try {
+      await api.post('/attendance/check-out');
+      toast.success("Checked out successfully!");
+      fetchData();
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to check out");
+    }
   };
 
   const handleLeaveSubmit = async (e) => {
     e.preventDefault();
-    const submitToast = toast.loading("Submitting request...");
     try {
       await api.post('/leave-requests', leaveForm);
-      toast.success("Leave request submitted successfully!", { id: submitToast });
+      toast.success("Leave request submitted!");
       setLeaveModal(false);
       setLeaveForm({ leave_type: 'CASUAL', start_date: '', end_date: '', reason: '' });
       fetchData();
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to submit request", { id: submitToast });
+      toast.error(err.response?.data?.error || "Failed to submit leave request");
     }
   };
 
@@ -137,11 +122,11 @@ const MyAttendance = () => {
         </div>
         <div className="flex gap-4">
           {!status?.check_in ? (
-            <button onClick={() => handleAttendance('/attendance/check-in')} className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-xl font-bold shadow-lg shadow-blue-100 hover:scale-105 transition-transform">
+            <button onClick={handleCheckIn} className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-xl font-bold shadow-lg shadow-blue-100 hover:scale-105 transition-transform">
               <FiCheckCircle /> Check In
             </button>
           ) : !status?.check_out ? (
-            <button onClick={() => handleAttendance('/attendance/check-out')} className="flex items-center gap-2 px-6 py-3 bg-rose-600 text-white rounded-xl font-bold shadow-lg shadow-rose-100 hover:scale-105 transition-transform">
+            <button onClick={handleCheckOut} className="flex items-center gap-2 px-6 py-3 bg-rose-600 text-white rounded-xl font-bold shadow-lg shadow-rose-100 hover:scale-105 transition-transform">
               <FiLogOut /> Check Out
             </button>
           ) : (
@@ -183,16 +168,8 @@ const MyAttendance = () => {
                       <span className="px-2.5 py-1 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold">{log.total_hours || '0.00'} hrs</span>
                     </td>
                     <td className="p-4 text-center">
-                      <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase ${log.status === 'PRESENT' ? 'bg-emerald-100 text-emerald-700' :
-                        log.status === 'LATE' ? 'bg-amber-100 text-amber-700' :
-                          log.status === 'HALF_DAY' ? 'bg-orange-100 text-orange-700' :
-                            log.status === 'ON_LEAVE' ? 'bg-indigo-100 text-indigo-700' :
-                              'bg-red-100 text-red-700'
-                        }`}>
-                        {log.status === 'LATE' ? 'Arrived Late' :
-                          log.status === 'HALF_DAY' ? 'Half Day' :
-                            log.status === 'ON_LEAVE' ? 'On Leave' :
-                              log.status}
+                      <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase ${log.status === 'PRESENT' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
+                        {log.status}
                       </span>
                     </td>
                   </tr>

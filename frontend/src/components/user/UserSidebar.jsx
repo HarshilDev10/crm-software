@@ -28,6 +28,9 @@ const UserSidebar = () => {
   }, [location.pathname]);
 
   const menu = [
+    { name: "Profile", path: "/user/profile", icon: <RiUser3Line /> },
+    { name: "Dashboard", path: "/user/dashboard", icon: <RiDashboardLine /> },
+    { name: "My Leads", path: "/user/leads", icon: <RiGroupLine /> },
     { name: "Profile", path: "/user/profile", icon: <RiUserSmileLine /> },
     { name: "My Leads", path: "/user/leads", icon: <RiUserStarLine /> },
     { name: "My Tasks", path: "/user/tasks", icon: <RiTaskLine /> },
@@ -36,6 +39,8 @@ const UserSidebar = () => {
     { name: "Meetings", path: "/user/meetings", icon: <RiVideoChatLine /> },
     { name: "Calendar", path: "/user/calendar", icon: <RiCalendarLine /> },
     { name: "Call History", path: "/user/callhistory", icon: <RiPhoneLine /> },
+    { name: "SMS History", path: "/user/smslogs", icon: <RiMessage2Line /> },
+    { name: "My Attendance", path: "/user/attendance", icon: <RiCalendar2Line /> },
     { name: "SMS History", path: "/user/smslogs", icon: <RiChatVoiceLine /> },
     { name: "My Attendance", path: "/user/attendance", icon: <RiFingerprintLine /> },
   ];

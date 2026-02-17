@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { FiEdit, FiTrash, FiSearch, FiFilter, FiPlus, FiUser, FiMail, FiPhone, FiBriefcase, FiX, FiCheckCircle, FiInfo, FiTag, FiEye, FiCalendar } from "react-icons/fi";
 import toast from "react-hot-toast";
 import api from "../../utils/RoutingApi";
+import useSocket from "../../hooks/useSocket";
 import ExportToExcel from "../../components/admin/ExportToExcel";
 
 const Leads = () => {
@@ -300,6 +301,12 @@ const Leads = () => {
     fetchUsers();
   }, []);
 
+  // ✅ Real-time Socket Updates
+  useSocket("lead:created", fetchLeads);
+  useSocket("lead:updated", fetchLeads);
+  useSocket("lead:deleted", fetchLeads);
+  useSocket("lead:assigned", fetchLeads);
+
   useEffect(() => {
     if (activeHighlight) {
       const timer = setTimeout(() => {
@@ -426,7 +433,17 @@ const Leads = () => {
 
             <div className="space-y-2 mb-4">
               <p className="text-sm text-slate-600 flex items-center gap-2"><FiMail className="text-slate-400" /> {item.email}</p>
-              <p className="text-sm text-slate-600 flex items-center gap-2"><FiPhone className="text-slate-400" /> {item.phone}</p>
+              <div className="text-sm text-slate-600 flex items-center gap-3">
+                <FiPhone className="text-slate-400" />
+                <div className="flex gap-3">
+                  <a href={`tel:${item.phone}`} className="hover:text-blue-600 hover:underline transition-all">
+                    {item.phone}
+                  </a>
+                  <a href={`sms:${item.phone}`} className="text-purple-600 font-bold hover:underline md:hidden" title="Direct SMS">
+                    SMS
+                  </a>
+                </div>
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-2 mb-4">
@@ -538,7 +555,15 @@ const Leads = () => {
                   </td>
                   <td className="p-4">
                     <div className="text-sm text-slate-600 flex items-center gap-2 mb-1"><FiMail className="text-slate-400 text-xs" /> {item.email}</div>
-                    <div className="text-sm text-slate-600 flex items-center gap-2"><FiPhone className="text-slate-400 text-xs" /> {item.phone}</div>
+                    <div className="text-sm text-slate-600 flex items-center gap-2">
+                      <FiPhone className="text-slate-400 text-xs" />
+                      <a href={`tel:${item.phone}`} className="hover:text-blue-600 hover:underline transition-all">
+                        {item.phone}
+                      </a>
+                      <a href={`sms:${item.phone}`} className="text-[10px] font-bold text-purple-600 hover:underline md:hidden">
+                        SMS
+                      </a>
+                    </div>
                   </td>
                   <td className="p-4 text-center">
                     <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold uppercase ${item.lead_status === 'CONVERTED' ? 'bg-emerald-100 text-emerald-700' :
@@ -662,10 +687,10 @@ const Leads = () => {
                     className={`w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-50 border ${formErrors.lead_source ? 'border-red-500 ring-1 ring-red-100' : 'border-slate-200'} focus:ring-2 focus:ring-blue-100 outline-none transition-all text-slate-700`}>
                     <option value="">Select Source</option>
                     <option value="WEBSITE">Website</option>
-                    <option value="SOCIAL_MEDIA">Social Media</option>
-                    <option value="REFERRAL">Referral</option>
+                    <option value="SOCIAL">Social Media</option>
+                    <option value="EMAIL">Email</option>
                     <option value="CALL">Call</option>
-                    <option value="WHATSAPP">Whatsapp</option>
+                    <option value="OTHER">Other</option>
                   </select>
                   {formErrors.lead_source && <span className="text-red-500 text-[10px] mt-1 block">{formErrors.lead_source}</span>}
                 </div>
@@ -765,9 +790,15 @@ const Leads = () => {
                 </div>
                 <div className="space-y-1">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Phone Number</label>
-                  <p className="text-slate-700 font-medium flex items-center gap-2">
-                    <FiPhone className="text-blue-500" /> {viewLeadData.phone}
-                  </p>
+                  <div className="text-slate-700 font-medium flex items-center gap-3">
+                    <FiPhone className="text-blue-500" />
+                    <a href={`tel:${viewLeadData.phone}`} className="hover:text-blue-600 hover:underline">
+                      {viewLeadData.phone}
+                    </a>
+                    <a href={`sms:${viewLeadData.phone}`} className="text-xs font-bold text-purple-600 hover:underline md:hidden">
+                      SMS
+                    </a>
+                  </div>
                 </div>
                 <div className="space-y-1">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Lead Source</label>

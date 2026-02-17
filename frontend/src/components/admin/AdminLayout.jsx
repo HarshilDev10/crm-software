@@ -1,4 +1,4 @@
-import AdminSidebar from "../admin/AdminSidebar";
+import AdminSidebar from "./AdminSidebar";
 
 const AdminLayout = ({ children }) => {
   return (

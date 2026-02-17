@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { FiEdit, FiEye, FiSearch, FiClock, FiCheckCircle, FiAlertCircle, FiFilter, FiX, FiLayers, FiTrash, FiDownload } from "react-icons/fi";
 import api from "../../utils/RoutingApi";
+import useSocket from "../../hooks/useSocket";
 
 const TasksTable = () => {
   const navigate = useNavigate();
@@ -67,6 +68,12 @@ const TasksTable = () => {
     fetchTasks();
   }, []);
 
+  // ✅ Real-time Socket Updates
+  useSocket("task:created", fetchTasks);
+  useSocket("task:updated", fetchTasks);
+  useSocket("task:deleted", fetchTasks);
+  useSocket("task:assigned", fetchTasks);
+
   useEffect(() => {
     if (activeHighlight) {
       const timer = setTimeout(() => {
@@ -126,9 +133,14 @@ const TasksTable = () => {
   };
 
   const handleDownload = (fileUrl) => {
-  if (!fileUrl) return;
-  window.open(fileUrl, "_blank");
-};
+    if (fileUrl.startsWith("http")) {
+      window.open(fileUrl, "_blank");
+      return;
+    }
+    const rawFilename = fileUrl.split("/").pop();
+    const downloadUrl = `${api.defaults.baseURL}/tasks/download/${rawFilename}`;
+    window.open(downloadUrl, "_blank");
+  };
 
   const handleDownloadAllAsZIP = (taskId) => {
     if (!taskId) {

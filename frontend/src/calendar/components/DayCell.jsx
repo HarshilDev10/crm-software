@@ -62,6 +62,9 @@ const DayCell = ({ date, dayEvents, isTodayProp, isCurrentMonth, isAdmin }) => {
         return "bg-amber-50 text-amber-700 border-amber-100 shadow-[0_0_10px_rgba(245,158,11,0.05)]";
       case "reminder":
         return "bg-purple-50 text-purple-700 border-purple-100 shadow-[0_0_10px_rgba(168,85,247,0.05)]";
+      case "project":
+      case "projects":
+        return "bg-indigo-50 text-indigo-700 border-indigo-100 shadow-[0_0_10px_rgba(79,70,229,0.05)]";
       default:
         return "bg-rose-50 text-rose-700 border-rose-100";
     }
@@ -75,6 +78,8 @@ const DayCell = ({ date, dayEvents, isTodayProp, isCurrentMonth, isAdmin }) => {
       case "followup":
       case "follow-up": return "bg-amber-500";
       case "reminder": return "bg-purple-500";
+      case "project":
+      case "projects": return "bg-indigo-500";
       default: return "bg-rose-500";
     }
   };

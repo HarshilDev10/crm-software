@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import api from '../../utils/RoutingApi';
+import useSocket from '../../hooks/useSocket';
 import { FiEdit, FiEye, FiSearch, FiBriefcase, FiCalendar, FiUser, FiX, FiCheckCircle, FiDelete, FiTrash, FiDownload, FiPaperclip } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 
@@ -34,7 +35,6 @@ const Projects = () => {
   });
 
   const [selectedFiles, setSelectedFiles] = useState([]);
-  const [existingAttachments, setExistingAttachments] = useState([]);
 
   const [addErrors, setAddErrors] = useState({});
   const [editErrors, setEditErrors] = useState({});
@@ -43,6 +43,12 @@ const Projects = () => {
   const fetchUsers = async () => {
     try { const res = await api.get('/admin/users'); setUsers(res.data); } catch (err) { console.log(err); toast.error('Failed to load users!'); }
   }
+
+  // ✅ Real-time Socket Updates
+  useSocket("project:created", fetchProjects);
+  useSocket("project:updated", fetchProjects);
+  useSocket("project:deleted", fetchProjects);
+  useSocket("project:assigned", fetchProjects);
 
   useEffect(() => {
     fetchProjects();
@@ -53,17 +59,26 @@ const Projects = () => {
     try { const response = await api.get('/admin/projects'); setProjects(response.data); } catch (err) { console.log(err); }
   }
 
-  const handleDownloadFile = (fileUrl) => {
-  if (!fileUrl) return;
-  window.open(fileUrl, "_blank");
-};
+  const handleDownloadFile = (filePath) => {
+    if (filePath.startsWith("http")) {
+      window.open(filePath, "_blank");
+      return;
+    }
+    const downloadUrl = `${api.defaults.baseURL}/admin/projects/download?path=${encodeURIComponent(filePath)}`;
+    window.location.href = downloadUrl;
+  };
 
 
   // Download all files for a project as a ZIP
-  const handleDownloadAllAsZIP = async (projectId) => {
-  const res = await api.get(`/admin/projects/download-all/${projectId}`);
-  res.data.files.forEach(url => window.open(url, "_blank"));
-};
+  const handleDownloadAllAsZIP = (projectId) => {
+    if (!projectId) {
+      toast.error('No project selected');
+      return;
+    }
+    const downloadUrl = `${api.defaults.baseURL}/admin/projects/download-all/${projectId}`;
+    window.location.href = downloadUrl;
+    toast.success("Generating ZIP archive...");
+  };
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
@@ -223,7 +238,6 @@ const Projects = () => {
       formData.append("description", editForm.description);
       formData.append("source", editForm.source || "");
       formData.append("assigned_to", editForm.assigned_to || "");
-      formData.append("existingAttachments", JSON.stringify(existingAttachments));
 
       // Append new files
       selectedFiles.forEach((file) => {
@@ -522,17 +536,6 @@ const Projects = () => {
                   {selectedProject.description}
                 </div>
               </div>
-
-              {selectedProject.status === 'COMPLETED' && selectedProject.completion_description && (
-                <div className="col-span-1 md:col-span-2">
-                  <label className="text-xs font-bold text-emerald-600 uppercase tracking-wide flex items-center gap-1.5">
-                    <FiCheckCircle size={14} /> Completion Progress Note
-                  </label>
-                  <div className="mt-2 p-4 bg-emerald-50 rounded-xl border border-emerald-100 text-slate-700 italic text-sm">
-                    {selectedProject.completion_description}
-                  </div>
-                </div>
-              )}
 
               {(() => {
                 const filePaths = selectedProject.file_paths
@@ -843,27 +846,6 @@ const Projects = () => {
                 {editErrors.description && <span className="text-red-500 text-xs mt-1 block">{editErrors.description}</span>}
               </div>
 
-              {/* EXISTING ATTACHMENTS */}
-              {existingAttachments.length > 0 && (
-                <div className="col-span-1 md:col-span-2">
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Existing Attachments</label>
-                  <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {existingAttachments.map((path, idx) => (
-                      <div key={idx} className="flex items-center justify-between p-3 bg-slate-50 border border-slate-100 rounded-xl group">
-                        <span className="text-xs font-medium text-slate-600 truncate max-w-[180px]">{path.split('/').pop()}</span>
-                        <button
-                          type="button"
-                          onClick={() => setExistingAttachments(prev => prev.filter((_, i) => i !== idx))}
-                          className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all"
-                        >
-                          <FiX size={14} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               <div className="col-span-1 md:col-span-2">
                 <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Add New Attachments</label>
                 <div className="mt-1 p-4 bg-slate-50 border border-slate-200 border-dashed rounded-xl text-center cursor-pointer hover:bg-slate-100 transition-colors relative">
@@ -879,14 +861,9 @@ const Projects = () => {
                   </div>
                 </div>
                 {selectedFiles.length > 0 && (
-                  <div className="mt-3 space-y-2">
-                    {selectedFiles.map((file, i) => (
-                      <div key={i} className="flex items-center justify-between p-2 bg-blue-50 rounded-lg text-xs text-blue-700 font-bold border border-blue-100">
-                        <span className="truncate max-w-[200px]">{file.name}</span>
-                        <button type="button" onClick={() => setSelectedFiles(selectedFiles.filter((_, idx) => idx !== i))} className="text-red-500 hover:text-red-700">
-                          <FiX />
-                        </button>
-                      </div>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {selectedFiles.map((file, idx) => (
+                      <span key={idx} className="text-[10px] bg-blue-100 text-blue-700 px-2 py-1 rounded-md border border-blue-200">{file.name}</span>
                     ))}
                   </div>
                 )}

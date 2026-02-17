@@ -7,7 +7,7 @@ axios.defaults.withCredentials = true;
 
 
 createRoot(document.getElementById('root')).render(
-  <>
-    <App />
-  </>,
+    <StrictMode>
+        <App />
+    </StrictMode>,
 )
