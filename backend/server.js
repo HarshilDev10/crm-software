@@ -2636,8 +2636,8 @@ app.put('/admin/leave-requests/:id', verifyToken, authorize('admin'), (req, res)
 // TASKS
 //-------------------------
 
-//GET ALL TASKS
-app.get('/tasks/:id', verifyToken, (req, res) => {
+//GET USER TASKS
+app.get('/user/tasks', verifyToken, (req, res) => {
   const userId = req.user.id;
 
   const sql = `

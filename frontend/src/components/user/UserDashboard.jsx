@@ -28,12 +28,12 @@ const UserDashboard = () => {
     try {
       setLoading(true);
       const [leadsRes, tasksRes, projectsRes, meetingsRes, followupsRes, summaryRes] = await Promise.all([
-        api.get("/user/leads"),
-        api.get("/user/tasks"),
-        api.get("/user/projects"),
-        api.get("/user/meetings"),
-        api.get("/user/followups"),
-        api.get("/attendance/my-summary")
+        api.get("/user/leads").catch(err => ({ data: [] })),
+        api.get("/user/tasks").catch(err => ({ data: [] })),
+        api.get("/user/projects").catch(err => ({ data: [] })),
+        api.get("/user/meetings").catch(err => ({ data: [] })),
+        api.get("/user/followups").catch(err => ({ data: [] })),
+        api.get("/attendance/my-summary").catch(err => ({ data: { total_recorded_days: 0, present: 0, late: 0, half_day: 0, overtime: 0 } }))
       ]);
 
       const leads = leadsRes.data || [];
