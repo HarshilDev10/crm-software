@@ -258,6 +258,7 @@ const Tasks = () => {
       await api.post("/tasks/add", formData, {
         headers: {
           "Content-Type": "multipart/form-data",
+          "x-task-title": addTask.title
         },
       });
 
@@ -294,6 +295,7 @@ const Tasks = () => {
       await api.put(`/tasks/edit/${editTask.id}`, formData, {
         headers: {
           "Content-Type": "multipart/form-data",
+          "x-task-title": editTask.title
         },
       });
 

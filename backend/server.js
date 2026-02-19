@@ -161,10 +161,7 @@ const storage = new CloudinaryStorage({
 
 const upload = multer({ storage });
 
-/* ✅ TASK FILE STORAGE */
-/* ✅ TASK FILE STORAGE */
-/* ✅ TASK FILE STORAGE */
-/* ✅ TASK FILE STORAGE */
+
 const taskStorage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
@@ -172,9 +169,7 @@ const taskStorage = new CloudinaryStorage({
       const taskTitle = (req.body.title || req.headers["x-task-title"] || "general").replace(/\s+/g, "_");
       return `uploads/tasks/${taskTitle}`;
     },
-    format: async (req, file) => path.extname(file.originalname).substring(1),
     public_id: (req, file) => {
-      // Use original name but add timestamp to avoid collisions
       const originalName = path.parse(file.originalname).name;
       return `${Date.now()}_${originalName}`;
     },
@@ -193,21 +188,19 @@ const projectStorage = new CloudinaryStorage({
     format: async (req, file) => path.extname(file.originalname).substring(1),
     public_id: (req, file) => {
       const originalName = path.parse(file.originalname).name;
-      return `${Date.now()}_${originalName}`;
+      return `${originalName}`;
     },
   },
 });
 
 const uploadProjectFiles = multer({ storage: projectStorage });
 
-/* ✅ PROJECT REPORT FILE STORAGE (FOR SESSION CLOSURES) */
 const projectReportStorage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
     folder: "uploads/project_reports",
     format: async (req, file) => path.extname(file.originalname).substring(1),
     public_id: (req, file) => {
-      // KEEP ORIGINAL FILENAME PER USER REQUEST
       return path.parse(file.originalname).name;
     },
   },
