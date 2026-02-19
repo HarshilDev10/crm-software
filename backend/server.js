@@ -165,10 +165,12 @@ const upload = multer({ storage });
 const taskStorage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
+    resource_type: 'auto',
     folder: (req, file) => {
       const taskTitle = (req.body.title || req.headers["x-task-title"] || "general").replace(/\s+/g, "_");
       return `uploads/tasks/${taskTitle}`;
     },
+    format: async (req, file) => path.extname(file.originalname).substring(1),
     public_id: (req, file) => {
       const originalName = path.parse(file.originalname).name;
       return `${Date.now()}_${originalName}`;

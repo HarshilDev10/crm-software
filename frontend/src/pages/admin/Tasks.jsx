@@ -286,7 +286,6 @@ const Tasks = () => {
       formData.append("assigned_to", editTask.assigned_to);
       formData.append("existingAttachments", JSON.stringify(safeAttachments(editTask.attachments)));
 
-      // ✅ Append New Files (if selected)
       taskFiles.forEach((file) => {
         formData.append("attachments", file);
       });
