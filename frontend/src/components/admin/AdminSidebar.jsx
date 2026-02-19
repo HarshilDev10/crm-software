@@ -23,6 +23,7 @@ import {
 } from "react-icons/ri";
 
 import logo from "../../assets/logo.png";
+import NotificationPanel from "../ui/NotificationPanel";
 
 const AdminSidebar = () => {
     const location = useLocation();
@@ -88,13 +89,16 @@ const AdminSidebar = () => {
                         <img src={logo} alt="logo" className="h-8 object-contain" />
                     </Link>
 
-                    {/* CLOSE BUTTON MOBILE */}
-                    <button
-                        className="lg:hidden text-slate-400 hover:text-white transition-colors relative z-10"
-                        onClick={() => setOpen(false)}
-                    >
-                        <RiCloseFill size={24} />
-                    </button>
+                    <div className="flex items-center gap-2 relative z-10">
+                        <NotificationPanel dark />
+                        {/* CLOSE BUTTON MOBILE */}
+                        <button
+                            className="lg:hidden text-slate-400 hover:text-white transition-colors"
+                            onClick={() => setOpen(false)}
+                        >
+                            <RiCloseFill size={24} />
+                        </button>
+                    </div>
                 </div>
 
                 {/* MENU ITEMS - SCROLLABLE */}
