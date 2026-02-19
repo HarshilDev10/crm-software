@@ -3284,7 +3284,7 @@ app.put("/admin/projects/edit/:id", verifyToken, authorize("admin"), uploadProje
     source,
     JSON.stringify(projectEditAttachments),
     assigned_to || null,
-    id
+    taskIdInParams
   ], (err) => {
 
     if (err) return res.status(500).json({ error: err.message });
@@ -3307,7 +3307,7 @@ app.put("/admin/projects/edit/:id", verifyToken, authorize("admin"), uploadProje
           formattedDueDate,
           formattedDueDate,
           assigned_to || req.user.id,
-          id
+          taskIdInParams
         ]);
       } else {
         // Create if missing
@@ -3317,7 +3317,7 @@ app.put("/admin/projects/edit/:id", verifyToken, authorize("admin"), uploadProje
           end_datetime: formattedDueDate,
           event_type: "project",
           user_id: assigned_to || req.user.id,
-          reference_id: id,
+          reference_id: taskIdInParams,
           reference_type: "projects"
         });
       }
@@ -3362,7 +3362,7 @@ app.delete("/admin/projects/:id", verifyToken, authorize("admin"), (req, res) =>
     // ✅ Emit socket event for real-time updates
     req.io.emit("project:deleted", {
       type: "deleted",
-      id: id,
+      id: taskIdInParams,
       timestamp: new Date().toISOString()
     });
 
@@ -3514,10 +3514,6 @@ app.put("/user/projects/complete/:id", verifyToken, uploadProjectFiles.array("at
 
   const existingFilesList = JSON.parse(req.body.existingAttachments || "[]");
 
-  if (!description || !description.trim()) {
-    return res.status(400).json({ error: "Completion description is required" });
-  }
-
   if ((!req.files || req.files.length === 0) && existingFilesList.length === 0) {
     return res.status(400).json({ error: "At least one file is required for completion" });
   }
@@ -3556,8 +3552,8 @@ app.put("/user/projects/complete/:id", verifyToken, uploadProjectFiles.array("at
 
     const finalFiles = [...existingFilesList, ...newFiles];
 
-    const sql = "UPDATE projects SET status = 'COMPLETED', attachments = ?, completion_description = ? WHERE project_id = ? AND assigned_to = ?";
-    db.query(sql, [JSON.stringify(finalFiles), description, id, req.user.id], (err, result) => {
+    const sql = "UPDATE projects SET status = 'COMPLETED', attachments = ?, completion_desc = ? WHERE project_id = ? AND assigned_to = ?";
+    db.query(sql, [JSON.stringify(finalFiles), description || null, id, req.user.id], (err, result) => {
       if (err) {
         console.error("Complete project error:", err);
         return res.status(500).json({ error: "Failed to complete project" });
