@@ -110,6 +110,7 @@ const TasksTable = () => {
 
       const formData = new FormData();
       formData.append("status", statusValue);
+      formData.append("title", editTask.title); // ✅ Added title for correct Cloudinary folder
       formData.append("description", updateDescription);
       formData.append("existingAttachments", JSON.stringify(existingattachmentsList));
       taskFiles.forEach(file => formData.append("attachments", file));

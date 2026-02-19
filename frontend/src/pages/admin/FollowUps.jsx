@@ -69,29 +69,29 @@ const FollowUps = () => {
 
       {/* TITLE */}
       <div className="mb-8">
-        <h1 className="text-4xl font-bold text-gray-900">Follow Ups</h1>
-        <p className="text-gray-500 mt-1">
+        <h1 className="text-3xl sm:text-4xl font-bold text-gray-900">Follow Ups</h1>
+        <p className="text-gray-500 mt-1 text-sm sm:text-base">
           View and track work follow ups based on leads and assignments.
         </p>
-        <div className='flex justify-between'>
-          <div className="relative w-80 mt-5">
+        <div className='flex flex-col lg:flex-row lg:justify-between lg:items-end gap-4 mt-5'>
+          <div className="relative w-full lg:w-80">
             <FiSearch className="absolute left-3 top-3 text-gray-400 text-lg" />
             <input
               type="search"
               placeholder="Search leads..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 rounded-2xl bg-white focus:ring-0 focus:ring-gray-400 shadow-sm 
-                             transition hover:shadow-md"
+              className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-gray-200 focus:ring-2 focus:ring-blue-100 shadow-sm 
+                             transition hover:shadow-md outline-none"
             />
           </div>
           {/* STATUS FILTER */}
-          <div className='space-x-4'>
+          <div className='grid grid-cols-2 lg:flex lg:space-x-4 gap-2 lg:gap-0'>
 
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-4 py-2 rounded-lg bg-white shadow-md hover:cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-white border border-gray-200 shadow-sm hover:cursor-pointer outline-none focus:ring-2 focus:ring-blue-100 text-sm font-medium"
             >
               <option value="all">All Status</option>
               <option value="NEW">New</option>
@@ -102,7 +102,7 @@ const FollowUps = () => {
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="px-4 py-2 rounded-lg bg-white shadow-md hover:cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-white border border-gray-200 shadow-sm hover:cursor-pointer outline-none focus:ring-2 focus:ring-blue-100 text-sm font-medium"
             >
               <option value="all">All Types</option>
               <option value="CALL">Call</option>
@@ -224,8 +224,8 @@ const FollowUps = () => {
                     </div>
                   </div>
                   <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${item.lead_status === "CONVERTED" ? "bg-emerald-100 text-emerald-700" :
-                      item.lead_status === "LOST" ? "bg-rose-100 text-rose-700" :
-                        item.lead_status === "IN_PROGRESS" ? "bg-amber-100 text-amber-700" : "bg-blue-100 text-blue-700"
+                    item.lead_status === "LOST" ? "bg-rose-100 text-rose-700" :
+                      item.lead_status === "IN_PROGRESS" ? "bg-amber-100 text-amber-700" : "bg-blue-100 text-blue-700"
                     }`}>
                     {item.lead_status}
                   </span>

@@ -111,6 +111,17 @@ const Tasks = () => {
     setErrors({});
   };
 
+  const handleDownload = (fileUrl) => {
+    if (!fileUrl) return;
+    if (fileUrl.startsWith("http")) {
+      window.open(fileUrl, "_blank");
+      return;
+    }
+    const rawFilename = fileUrl.split("/").pop();
+    const downloadUrl = `${api.defaults.baseURL}/tasks/download/${rawFilename}`;
+    window.open(downloadUrl, "_blank");
+  };
+
   const handleDownloadAllAsZIP = (taskId) => {
     if (!taskId) {
       toast.error('No task selected');
@@ -592,7 +603,7 @@ const Tasks = () => {
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
-                              onClick={() => handleDownloadTaskFile(file)}
+                              onClick={() => handleDownload(file)}
                               className="p-1.5 text-blue-600 hover:bg-blue-100 rounded-lg transition-colors"
                               title="Download File"
                             >

@@ -168,7 +168,10 @@ const upload = multer({ storage });
 const taskStorage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
-    folder: "uploads/tasks",
+    folder: (req, file) => {
+      const taskTitle = (req.body.title || req.headers["x-task-title"] || "general").replace(/\s+/g, "_");
+      return `uploads/tasks/${taskTitle}`;
+    },
     format: async (req, file) => path.extname(file.originalname).substring(1),
     public_id: (req, file) => {
       // Use original name but add timestamp to avoid collisions
@@ -1954,17 +1957,9 @@ app.put(
     } = req.body;
 
     try {
-      // ✅ Uploaded Files
-      let newAttachments = [];
-      if (req.files && req.files.length > 0) {
-        newAttachments = await uploadMultipleToCloudinary(req.files, "crm_uploads/tasks");
-      }
-
-
-      // ✅ Define existingAttachments properly
+      // ✅ Merge existing and new files (already uploaded by middleware)
+      const newAttachments = req.files ? req.files.map((file) => file.path) : [];
       const existingAttachments = JSON.parse(req.body.existingAttachments || "[]");
-
-      // ✅ Merge existing and new files
       const taskEditAttachments = [...existingAttachments, ...newAttachments];
 
       const attachmentsJson = JSON.stringify(taskEditAttachments);
