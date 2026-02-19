@@ -46,9 +46,21 @@ const TasksTable = () => {
     setTaskFiles(taskFiles.filter((_, i) => i !== index));
   };
 
+  const safeAttachments = (attachments) => {
+    if (!attachments) return [];
+    if (Array.isArray(attachments)) return attachments;
+    try {
+      const parsed = typeof attachments === 'string' ? JSON.parse(attachments) : attachments;
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      console.error("Failed to parse attachments:", e);
+      return [];
+    }
+  };
+
   const removeExistingAttachment = (index) => {
     setEditTask(prev => {
-      const attachments = typeof prev.attachments === 'string' ? JSON.parse(prev.attachments || "[]") : (prev.attachments || []);
+      const attachments = safeAttachments(prev.attachments);
       const updated = attachments.filter((_, i) => i !== index);
       return { ...prev, attachments: JSON.stringify(updated) };
     });
@@ -101,7 +113,7 @@ const TasksTable = () => {
         return;
       }
 
-      const existingattachmentsList = typeof editTask.attachments === 'string' ? JSON.parse(editTask.attachments || "[]") : (editTask.attachments || []);
+      const existingattachmentsList = safeAttachments(editTask.attachments);
 
       if (statusValue === "COMPLETED" && taskFiles.length === 0 && existingattachmentsList.length === 0) {
         toast.error("At least one file is required for completion");
@@ -287,7 +299,7 @@ const TasksTable = () => {
                   </div>
                 </div>
                 <div className="flex gap-2">
-                  {task.attachments && JSON.parse(typeof task.attachments === 'string' ? task.attachments : JSON.stringify(task.attachments)).length > 0 && (
+                  {safeAttachments(task.attachments).length > 0 && (
                     <button onClick={() => handleDownloadAllAsZIP(task.id)} className="p-2 bg-emerald-50 text-emerald-600 rounded-lg hover:bg-emerald-600 hover:text-white transition-all" title="Download All (ZIP)"><FiDownload size={16} /></button>
                   )}
                   <button onClick={() => { setEditTask(task); setStatusValue(task.status); setUpdateDescription(""); setUpdateTaskModal(true); }} className="p-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-600 hover:text-white transition-all" title="Edit Status"><FiEdit size={16} /></button>
@@ -338,7 +350,7 @@ const TasksTable = () => {
                   </td>
                   <td className="p-4">
                     <div className="flex items-center justify-center gap-2">
-                      {task.attachments && JSON.parse(typeof task.attachments === 'string' ? task.attachments : JSON.stringify(task.attachments)).length > 0 && (
+                      {safeAttachments(task.attachments).length > 0 && (
                         <button onClick={() => handleDownloadAllAsZIP(task.id)} className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Download All (ZIP)"><FiDownload size={18} /></button>
                       )}
                       {task.status !== "COMPLETED" && (
@@ -407,31 +419,35 @@ const TasksTable = () => {
                 )}
 
                 {/* ✅ Task Attachments */}
-                {viewTasks.attachments && JSON.parse(viewTasks.attachments).length > 0 && (
-                  <div>
-                    <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-3">Task Attachments</label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {JSON.parse(viewTasks.attachments).map((file, idx) => (
-                        <div key={idx} className="flex items-center justify-between p-3 bg-white border border-slate-100 rounded-xl shadow-sm hover:shadow-md transition-all group">
-                          <button
-                            onClick={() => handleDownload(file)}
-                            className="text-xs font-bold text-slate-600 truncate max-w-[180px] hover:text-blue-600 hover:underline transition-colors"
-                          >
-                            {file.split("/").pop().replace(/^\d+_/, "")}
-                          </button>
-                          <button
-                            onClick={() => handleDownload(file)}
-                            className="p-2 text-blue-500 hover:bg-blue-50 rounded-lg transition-colors flex items-center gap-1.5"
-                            title="Download File"
-                          >
-                            <FiDownload size={16} />
-                            <span className="text-[10px] font-bold">Download</span>
-                          </button>
-                        </div>
-                      ))}
+                {(() => {
+                  const attachments = safeAttachments(viewTasks.attachments);
+                  if (attachments.length === 0) return null;
+                  return (
+                    <div>
+                      <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-3">Task Attachments</label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {attachments.map((file, idx) => (
+                          <div key={idx} className="flex items-center justify-between p-3 bg-white border border-slate-100 rounded-xl shadow-sm hover:shadow-md transition-all group">
+                            <button
+                              onClick={() => handleDownload(file)}
+                              className="text-xs font-bold text-slate-600 truncate max-w-[180px] hover:text-blue-600 hover:underline transition-colors"
+                            >
+                              {file.split("/").pop().replace(/^\d+_/, "")}
+                            </button>
+                            <button
+                              onClick={() => handleDownload(file)}
+                              className="p-2 text-blue-500 hover:bg-blue-50 rounded-lg transition-colors flex items-center gap-1.5"
+                              title="Download File"
+                            >
+                              <FiDownload size={16} />
+                              <span className="text-[10px] font-bold">Download</span>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
                 <div className="flex gap-8 border-t border-slate-100 pt-6">
                   <div>
                     <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Initiated</label>
@@ -506,23 +522,20 @@ const TasksTable = () => {
                     </div>
                   )}
 
-                  {/* EXISTING FILES */}
-                  {editTask && editTask.attachments && (() => {
-                    try {
-                      const files = typeof editTask.attachments === 'string' ? JSON.parse(editTask.attachments || "[]") : (editTask.attachments || []);
-                      if (files.length === 0) return null;
-                      return (
-                        <div className="space-y-2">
-                          <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Active Intelligence</p>
-                          {files.map((file, index) => (
-                            <div key={index} className="flex justify-between items-center bg-white px-4 py-2 rounded-xl border border-slate-100 shadow-sm">
-                              <span className="text-[10px] font-bold text-slate-600 truncate">{file.split("/").pop().replace(/^\d+_/, "")}</span>
-                              <button type="button" onClick={() => removeExistingAttachment(index)} className="text-rose-500 hover:text-rose-700 font-bold">❌</button>
-                            </div>
-                          ))}
-                        </div>
-                      );
-                    } catch (e) { return null; }
+                  {editTask && (() => {
+                    const files = safeAttachments(editTask.attachments);
+                    if (files.length === 0) return null;
+                    return (
+                      <div className="space-y-2">
+                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Active Intelligence</p>
+                        {files.map((file, index) => (
+                          <div key={index} className="flex justify-between items-center bg-white px-4 py-2 rounded-xl border border-slate-100 shadow-sm">
+                            <span className="text-[10px] font-bold text-slate-600 truncate">{file.split("/").pop().replace(/^\d+_/, "")}</span>
+                            <button type="button" onClick={() => removeExistingAttachment(index)} className="text-rose-500 hover:text-rose-700 font-bold">❌</button>
+                          </div>
+                        ))}
+                      </div>
+                    );
                   })()}
                 </div>
               </div>

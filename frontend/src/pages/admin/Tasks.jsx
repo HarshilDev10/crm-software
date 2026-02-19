@@ -76,11 +76,24 @@ const Tasks = () => {
     setTaskFiles(updatedFiles);
   };
 
+  const safeAttachments = (attachments) => {
+    if (!attachments) return [];
+    if (Array.isArray(attachments)) return attachments;
+    try {
+      const parsed = typeof attachments === 'string' ? JSON.parse(attachments) : attachments;
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      console.error("Failed to parse attachments:", e);
+      return [];
+    }
+  };
+
   const removeExistingAttachment = (index) => {
-    setEditTask(prev => ({
-      ...prev,
-      attachments: JSON.parse(prev.attachments || "[]").filter((_, i) => i !== index)
-    }));
+    setEditTask(prev => {
+      const attachments = safeAttachments(prev.attachments);
+      const updated = attachments.filter((_, i) => i !== index);
+      return { ...prev, attachments: JSON.stringify(updated) };
+    });
   };
 
 
@@ -271,7 +284,7 @@ const Tasks = () => {
       formData.append("priority", editTask.priority);
       formData.append("due_date", editTask.due_date);
       formData.append("assigned_to", editTask.assigned_to);
-      formData.append("existingAttachments", typeof editTask.attachments === 'string' ? editTask.attachments : JSON.stringify(editTask.attachments || []));
+      formData.append("existingAttachments", JSON.stringify(safeAttachments(editTask.attachments)));
 
       // ✅ Append New Files (if selected)
       taskFiles.forEach((file) => {
@@ -335,7 +348,7 @@ const Tasks = () => {
       <div className="flex justify-between items-start mb-2 pl-3">
         <h4 className="font-bold text-slate-800 line-clamp-1 text-lg">{item.title}</h4>
         <div className="flex gap-2 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
-          {item.attachments && JSON.parse(typeof item.attachments === 'string' ? item.attachments : JSON.stringify(item.attachments)).length > 0 && (
+          {safeAttachments(item.attachments).length > 0 && (
             <button
               onClick={() => handleDownloadAllAsZIP(item.id)}
               className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg"
@@ -585,44 +598,48 @@ const Tasks = () => {
                 )}
 
                 {/* ✅ SHOW EXISTING ATTACHMENTS (In Edit Mode) */}
-                {editModal && editTask.attachments && JSON.parse(typeof editTask.attachments === 'string' ? editTask.attachments : JSON.stringify(editTask.attachments)).length > 0 && (
-                  <div className="mt-4 space-y-2">
-                    <p className="text-xs font-bold text-slate-400 uppercase">
-                      Existing Attachments:
-                    </p>
-                    {JSON.parse(typeof editTask.attachments === 'string' ? editTask.attachments : JSON.stringify(editTask.attachments)).map((file, index) => (
-                      <div
-                        key={index}
-                        className="flex flex-col gap-2 p-3 bg-blue-50 rounded-xl border border-blue-100 group"
-                      >
-                        <div className="flex justify-between items-center gap-3">
-                          <p className="text-sm font-bold text-slate-700 truncate flex-1">
-                            {file.split('/').pop().split('-').slice(1).join('-') || file.split('/').pop()}
-                          </p>
+                {editModal && (() => {
+                  const attachments = safeAttachments(editTask.attachments);
+                  if (attachments.length === 0) return null;
+                  return (
+                    <div className="mt-4 space-y-2">
+                      <p className="text-xs font-bold text-slate-400 uppercase">
+                        Existing Attachments:
+                      </p>
+                      {attachments.map((file, index) => (
+                        <div
+                          key={index}
+                          className="flex flex-col gap-2 p-3 bg-blue-50 rounded-xl border border-blue-100 group"
+                        >
+                          <div className="flex justify-between items-center gap-3">
+                            <p className="text-sm font-bold text-slate-700 truncate flex-1">
+                              {file.split('/').pop().split('-').slice(1).join('-') || file.split('/').pop()}
+                            </p>
 
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => handleDownload(file)}
-                              className="p-1.5 text-blue-600 hover:bg-blue-100 rounded-lg transition-colors"
-                              title="Download File"
-                            >
-                              <FiDownload size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => removeExistingAttachment(index)}
-                              className="p-1.5 text-rose-500 hover:bg-rose-100 rounded-lg transition-colors"
-                              title="Remove existing file"
-                            >
-                              <FiTrash size={14} />
-                            </button>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleDownload(file)}
+                                className="p-1.5 text-blue-600 hover:bg-blue-100 rounded-lg transition-colors"
+                                title="Download File"
+                              >
+                                <FiDownload size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeExistingAttachment(index)}
+                                className="p-1.5 text-rose-500 hover:bg-rose-100 rounded-lg transition-colors"
+                                title="Remove existing file"
+                              >
+                                <FiTrash size={14} />
+                              </button>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
 
               {editModal && editTask.completion_description && (
