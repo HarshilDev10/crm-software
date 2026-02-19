@@ -59,7 +59,7 @@ const MyProjects = () => {
 
   const filteredProjects = projects.filter((project) => {
     if (workFilter === "working") return project.running_status === "STARTED";
-    if (workFilter === "not_working") return project.running_status === null;
+    if (workFilter === "not_working") return !project.running_status && project.status !== "COMPLETED";
     return true;
   });
 
@@ -528,10 +528,10 @@ const MyProjects = () => {
                     disabled={actionLoading}
                     onClick={submitProjectAction}
                     className={`flex-[2] py-4 text-white font-black uppercase tracking-widest rounded-2xl shadow-xl transition-all hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-2 ${actionLoading
-                        ? "bg-slate-400 cursor-not-allowed"
-                        : actionType === "START"
-                          ? "bg-emerald-600 shadow-emerald-200 hover:bg-emerald-700"
-                          : "bg-rose-600 shadow-rose-200 hover:bg-rose-700"
+                      ? "bg-slate-400 cursor-not-allowed"
+                      : actionType === "START"
+                        ? "bg-emerald-600 shadow-emerald-200 hover:bg-emerald-700"
+                        : "bg-rose-600 shadow-rose-200 hover:bg-rose-700"
                       }`}
                   >
                     {actionLoading && <FiClock className="animate-spin" />}

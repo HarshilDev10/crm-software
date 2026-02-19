@@ -3058,20 +3058,27 @@ app.get('/user/projects', verifyToken, (req, res) => {
       p.source,
       p.status,
       p.attachments,
+      p.file_paths,
       u2.name AS assigned_by_name,
       d.name AS assigned_by_designation,
-      pr.status AS running_status,
-      p.completion_desc AS completion_description
+      p.completion_desc AS completion_description,
+      (
+        SELECT pr.status 
+        FROM project_reports pr 
+        WHERE pr.project_id = p.project_id 
+          AND pr.user_id = ?
+          AND pr.end_time IS NULL 
+        ORDER BY pr.report_id DESC 
+        LIMIT 1
+      ) AS running_status
     FROM projects p
     LEFT JOIN users u2 ON p.assigned_by = u2.id
     LEFT JOIN designations d ON u2.designation = d.id
-    LEFT JOIN project_reports pr
-      ON p.project_id = pr.project_id
-      AND pr.end_time IS NULL
     WHERE p.assigned_to = ?
-      `;
+    ORDER BY p.project_id DESC
+  `;
 
-  db.query(sql, [userId], (err, result) => {
+  db.query(sql, [userId, userId], (err, result) => {
     if (err) {
       console.log(err);
       return res.status(500).json({ error: 'Error fetching projects!' });
