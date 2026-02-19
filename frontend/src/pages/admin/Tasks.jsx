@@ -64,6 +64,8 @@ const Tasks = () => {
   const [errors, setErrors] = useState({});
 
   const [taskFiles, setTaskFiles] = useState([]);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [isUploading, setIsUploading] = useState(false);
 
   const handleFileChange = (e) => {
     const selectedFiles = Array.from(e.target.files);
@@ -239,12 +241,11 @@ const Tasks = () => {
   const handleAdd = async (e) => {
     e.preventDefault();
     const validationErrors = validateTaskForm(addTask);
-if (Object.keys(validationErrors).length > 0) {
-  setErrors(validationErrors);
-  toast.error("Please fix form errors");
-  return;
-}
-
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      toast.error("Please fix form errors");
+      return;
+    }
 
     try {
       const formData = new FormData();
@@ -260,11 +261,15 @@ if (Object.keys(validationErrors).length > 0) {
         formData.append("attachments", file);
       });
 
-      await api.post("/tasks/add", formData, {
-        headers: {
-  "x-task-title": addTask.title
-},
+      setIsUploading(true);
+      setUploadProgress(0);
 
+      await api.post("/tasks/add", formData, {
+        headers: { "x-task-title": addTask.title },
+        onUploadProgress: (progressEvent) => {
+          const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+          setUploadProgress(percent);
+        },
       });
 
       toast.success("Task Created Successfully!");
@@ -272,9 +277,12 @@ if (Object.keys(validationErrors).length > 0) {
       setTaskFiles([]);
       fetchAllData();
     } catch (err) {
-  console.log("CREATE TASK ERROR:", err.response?.data || err);
-  toast.error(err.response?.data?.error || "Failed to Create Task!");
-}
+      console.log("CREATE TASK ERROR:", err.response?.data || err);
+      toast.error(err.response?.data?.error || "Failed to Create Task!");
+    } finally {
+      setIsUploading(false);
+      setUploadProgress(0);
+    }
 
   };
 
@@ -297,10 +305,17 @@ if (Object.keys(validationErrors).length > 0) {
         formData.append("attachments", file);
       });
 
+      setIsUploading(true);
+      setUploadProgress(0);
+
       await api.put(`/tasks/edit/${editTask.id}`, formData, {
         headers: {
           "Content-Type": "multipart/form-data",
           "x-task-title": editTask.title
+        },
+        onUploadProgress: (progressEvent) => {
+          const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+          setUploadProgress(percent);
         },
       });
 
@@ -311,6 +326,9 @@ if (Object.keys(validationErrors).length > 0) {
     } catch (err) {
       console.log(err);
       toast.error("Failed to Update Task!");
+    } finally {
+      setIsUploading(false);
+      setUploadProgress(0);
     }
   };
 
@@ -661,12 +679,30 @@ if (Object.keys(validationErrors).length > 0) {
               )}
 
 
+              {/* ✅ UPLOAD PROGRESS BAR */}
+              {isUploading && (
+                <div className="space-y-1.5 pt-2">
+                  <div className="flex justify-between items-center">
+                    <p className="text-xs font-bold text-blue-600 uppercase animate-pulse">
+                      ☁️ Uploading to Cloud...
+                    </p>
+                    <span className="text-xs font-bold text-blue-700">{uploadProgress}%</span>
+                  </div>
+                  <div className="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+                    <div
+                      className="h-2.5 rounded-full bg-gradient-to-r from-blue-500 to-indigo-600 transition-all duration-300 ease-out"
+                      style={{ width: `${uploadProgress}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
               <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
-                <button type="button" onClick={() => { setModal(false); setEditModal(false); setEditTask(null); setTaskFiles([]) }} className="px-5 py-2 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors">
+                <button type="button" onClick={() => { setModal(false); setEditModal(false); setEditTask(null); setTaskFiles([]) }} disabled={isUploading} className="px-5 py-2 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
                   Cancel
                 </button>
-                <button type="submit" className="px-6 py-2 rounded-xl bg-blue-600 text-white font-bold shadow-lg hover:bg-blue-800 hover:scale-105 active:scale-95 transition-all">
-                  {editModal ? "Save Changes" : "Create Task"}
+                <button type="submit" disabled={isUploading} className="px-6 py-2 rounded-xl bg-blue-600 text-white font-bold shadow-lg hover:bg-blue-800 hover:scale-105 active:scale-95 transition-all disabled:opacity-70 disabled:cursor-not-allowed disabled:scale-100">
+                  {isUploading ? `Uploading ${uploadProgress}%...` : (editModal ? "Save Changes" : "Create Task")}
                 </button>
               </div>
             </form>
