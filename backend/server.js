@@ -71,7 +71,7 @@ app.use((req, res, next) => {
   next();
 });
 
-app.set("trust proxy", 1);
+app.set("trust proxy", 1); // ✅ Must be before any middleware/routes to correctly identify secure protocol
 app.use(
   cors({
     origin: [
@@ -317,14 +317,15 @@ app.post('/login', (req, res) => {
 
     res.cookie("token", token, {
       httpOnly: true,
-      secure: true,
-      sameSite: "None",
-      maxAge: 7 * 24 * 60 * 60 * 1000
+      secure: true, // ✅ Required for SameSite=None
+      sameSite: "None", // ✅ Required for cross-origin (Vercel -> Render)
+      path: "/", 
+      maxAge: 24 * 60 * 60 * 1000 // ✅ 1 Day (matches JWT)
     });
 
 
 
-    app.set("trust proxy", 1);
+
 
 
     console.log(token)
