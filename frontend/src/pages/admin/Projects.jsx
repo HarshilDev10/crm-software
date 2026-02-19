@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import api from '../../utils/RoutingApi';
-import useSocket from '../../hooks/useSocket';
 import { FiEdit, FiEye, FiSearch, FiBriefcase, FiCalendar, FiUser, FiX, FiCheckCircle, FiDelete, FiTrash, FiDownload, FiPaperclip } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 
@@ -20,12 +19,8 @@ const Projects = () => {
     due_date: "",
     email: "",
     phone: "",
-    description: "",
-    source: "",
-    assigned_to: ""
+    description: ""
   });
-
-  const [existingAttachments, setExistingAttachments] = useState([]);
 
   const [addForm, setAddForm] = useState({
     project_name: "",
@@ -44,30 +39,20 @@ const Projects = () => {
   const [editErrors, setEditErrors] = useState({});
 
 
-  const fetchProjects = async () => {
-    try { const response = await api.get('/admin/projects'); setProjects(response.data); } catch (err) { console.log(err); }
-  }
-
   const fetchUsers = async () => {
     try { const res = await api.get('/admin/users'); setUsers(res.data); } catch (err) { console.log(err); toast.error('Failed to load users!'); }
   }
-
-  // ✅ Real-time Socket Updates
-  useSocket("project:created", fetchProjects);
-  useSocket("project:updated", fetchProjects);
-  useSocket("project:deleted", fetchProjects);
-  useSocket("project:assigned", fetchProjects);
 
   useEffect(() => {
     fetchProjects();
     fetchUsers(); // Fetch users on mount for assignment dropdown
   }, []);
 
+  const fetchProjects = async () => {
+    try { const response = await api.get('/admin/projects'); setProjects(response.data); } catch (err) { console.log(err); }
+  }
+
   const handleDownloadFile = (filePath) => {
-    if (filePath.startsWith("http")) {
-      window.open(filePath, "_blank");
-      return;
-    }
     const downloadUrl = `${api.defaults.baseURL}/admin/projects/download?path=${encodeURIComponent(filePath)}`;
     window.location.href = downloadUrl;
   };
@@ -301,18 +286,6 @@ const Projects = () => {
       description: project.description || "",
       assigned_to: project.assigned_to || ""
     });
-
-    try {
-      const files = project.file_paths
-        ? JSON.parse(project.file_paths || "[]")
-        : (typeof project.attachments === 'string'
-          ? JSON.parse(project.attachments || "[]")
-          : (project.attachments || []));
-      setExistingAttachments(Array.isArray(files) ? files : []);
-    } catch (e) {
-      setExistingAttachments([]);
-    }
-
     setEditModal(true);
   };
 

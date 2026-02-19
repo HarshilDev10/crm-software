@@ -3,6 +3,7 @@ import { FiMail, FiBell, FiX, FiCheckCircle, FiTrash2, FiClock } from "react-ico
 import axios from "axios";
 import toast from "react-hot-toast";
 
+
 const BadgeMax = () => {
   const [mailCount, setMailCount] = useState(0);
   const [modal, setModal] = useState(false);

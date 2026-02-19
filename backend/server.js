@@ -317,10 +317,10 @@ app.post('/login', (req, res) => {
 
     res.cookie("token", token, {
       httpOnly: true,
-      secure: true, // ✅ Required for SameSite=None
-      sameSite: "None", // ✅ Required for cross-origin (Vercel -> Render)
-      path: "/", 
-      maxAge: 24 * 60 * 60 * 1000 // ✅ 1 Day (matches JWT)
+      secure: true,
+      sameSite: "None",
+      path: "/",
+      maxAge: 24 * 60 * 60 * 1000
     });
 
 
@@ -1417,7 +1417,7 @@ app.post("/leads/followups", verifyToken, (req, res) => {
     lead_status || null
   ].map(val => (val === "" ? null : val));
 
-  const sql = `CALL sp_create_followup(?,?,?,?,?,?,?,?,?)`;
+  const sql = `INSERT INTO followups (lead_id, lead_name, company, followup_type, assigned_to, followup_date, next_followup_date, notes, lead_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
   db.query(sql, values, (err) => {
     if (err) {
@@ -2328,9 +2328,9 @@ app.put('/leads/status/:id', verifyToken, (req, res) => {
   const { id: taskIdInParams } = req.params;
   const { status } = req.body;
 
-  const sql = `CALL sp_update_lead_status(?, ?)`;
+  const sql = `UPDATE leads SET lead_status = ? WHERE id = ?`;
 
-  db.query(sql, [id, status], (err) => {
+  db.query(sql, [status, taskIdInParams], (err) => {
     if (err) {
       console.log(err);
       return res.status(500).json({ error: err.message });
@@ -3394,10 +3394,10 @@ app.post('/user/projects/start', verifyToken, (req, res) => {
   const checkSql = `
     SELECT report_id 
     FROM project_reports 
-    WHERE project_id = ? 
-      AND user_id = ? 
-      AND status = 'STARTED'
-  `;
+    WHERE project_id = ?
+      AND user_id = ?
+        AND status = 'STARTED'
+          `;
 
   db.query(checkSql, [project_id, userId], (checkErr, checkResult) => {
     if (checkErr) {
@@ -3412,26 +3412,15 @@ app.post('/user/projects/start', verifyToken, (req, res) => {
 
     // 2. Insert new report
     const insertSql = `
-      INSERT INTO project_reports (project_id, user_id, start_time, start_description, status)
-      VALUES (?, ?, NOW(), ?, 'STARTED')
-    `;
+      INSERT INTO project_reports(project_id, user_id, start_time, start_description, status)
+      VALUES(?, ?, NOW(), ?, 'STARTED')
+        `;
 
     db.query(insertSql, [project_id, userId, description || null], (insertErr) => {
       if (insertErr) {
         console.error("Start Project Insert Error:", insertErr);
         return res.status(500).json({ error: "Failed to start project" });
       }
-
-      req.io.emit("project:updated", {
-        type: "work_started",
-        data: {
-          id: project_id,
-          status: "IN_PROGRESS",
-          running_status: "STARTED"
-        },
-        userId: userId,
-        timestamp: new Date().toISOString()
-      });
 
       res.json({ success: true, message: "Project started" });
     });
@@ -3446,12 +3435,18 @@ app.post('/user/projects/start', verifyToken, (req, res) => {
 //CLOSE PROJECT
 app.post('/user/projects/close', verifyToken, uploadProjectReportFiles.array("attachments", 5), (req, res) => {
   const { project_id, description } = req.body;
-  const attachments = req.files ? req.files.map(f => f.path) : [];
+  const attachments = req.files ? req.files.map(f => {
+    let relativePath = path.relative(__dirname, f.path).replace(/\\/g, "/");
+    if (!relativePath.startsWith("/")) {
+      relativePath = "/" + relativePath;
+    }
+    return relativePath;
+  }) : [];
 
   console.log("--- PROJECT CLOSE REQUEST ---");
   console.log("Project ID:", project_id);
   console.log("Description:", description);
-  console.log("Files count:", req.files ? req.files.length : 0);
+  console.log("Attachments count:", attachments.length);
 
   if (!project_id) {
     console.error("Project close failed: project_id is missing");
@@ -3469,13 +3464,13 @@ app.post('/user/projects/close', verifyToken, uploadProjectReportFiles.array("at
     UPDATE project_reports
     SET 
         end_time = NOW(),
-        close_description = ?,
-        status = 'CLOSED'
+      close_description = ?,
+      status = 'CLOSED'
     WHERE project_id = ?
       AND user_id = ?
-      AND status = 'STARTED'
+        AND status = 'STARTED'
       AND end_time IS NULL
-  `;
+      `;
 
   db.query(updateSql, [description || null, project_id, req.user.id], (err, result) => {
     if (err) {
@@ -3493,10 +3488,10 @@ app.post('/user/projects/close', verifyToken, uploadProjectReportFiles.array("at
     if (attachments.length > 0) {
       const attachSql = `
         UPDATE project_reports 
-        SET attachments = ? 
-        WHERE project_id = ? 
-        AND user_id = ? 
-        AND status = 'CLOSED'
+        SET attachments = ?
+      WHERE project_id = ?
+        AND user_id = ?
+          AND status = 'CLOSED'
         ORDER BY end_time DESC 
         LIMIT 1
       `;
@@ -3504,17 +3499,6 @@ app.post('/user/projects/close', verifyToken, uploadProjectReportFiles.array("at
         if (updErr) console.error("Error updating session attachments:", updErr);
       });
     }
-
-    req.io.emit("project:updated", {
-      type: "work_stopped",
-      data: {
-        id: project_id,
-        status: "IN_PROGRESS",
-        running_status: "CLOSED"
-      },
-      userId: req.user.id,
-      timestamp: new Date().toISOString()
-    });
 
     res.json({
       success: true,
@@ -3525,7 +3509,7 @@ app.post('/user/projects/close', verifyToken, uploadProjectReportFiles.array("at
 
 // COMPLETE PROJECT (User)
 app.put("/user/projects/complete/:id", verifyToken, uploadProjectFiles.array("attachments", 5), async (req, res) => {
-  const { id: taskIdInParams } = req.params;
+  const { id } = req.params;
   const { description } = req.body;
 
   const existingFilesList = JSON.parse(req.body.existingAttachments || "[]");
@@ -3539,52 +3523,62 @@ app.put("/user/projects/complete/:id", verifyToken, uploadProjectFiles.array("at
   }
 
   try {
-    const newFiles = req.files ? req.files.map((file) => file.path) : [];
+    const newFiles = [];
+    if (req.files && req.files.length > 0) {
+      const projectName = req.headers["x-project-name"] || "project";
+      const safeProjectName = projectName.replace(/[^a-z0-9]/gi, "_").toLowerCase();
+
+      for (const f of req.files) {
+        if (path.extname(f.path).toLowerCase() !== '.zip') {
+          const zipPath = path.join(path.dirname(f.path), `${safeProjectName}.zip`);
+          const output = fs.createWriteStream(zipPath);
+          const archive = archiver('zip', { zlib: { level: 9 } });
+
+          await new Promise((resolve, reject) => {
+            output.on('close', resolve);
+            archive.on('error', reject);
+            archive.pipe(output);
+            archive.file(f.path, { name: path.basename(f.path) }); // Keep original filename inside
+            archive.finalize();
+          });
+
+          // Delete original
+          if (fs.existsSync(f.path)) fs.unlinkSync(f.path);
+
+          let rel = path.relative(__dirname, zipPath).replace(/\\/g, "/");
+          newFiles.push(rel.startsWith("/") ? rel : "/" + rel);
+        } else {
+          let rel = path.relative(__dirname, f.path).replace(/\\/g, "/");
+          newFiles.push(rel.startsWith("/") ? rel : "/" + rel);
+        }
+      }
+    }
+
     const finalFiles = [...existingFilesList, ...newFiles];
 
     const sql = "UPDATE projects SET status = 'COMPLETED', attachments = ?, completion_description = ? WHERE project_id = ? AND assigned_to = ?";
-    db.query(sql, [JSON.stringify(finalFiles), description, taskIdInParams, req.user.id], (err, result) => {
+    db.query(sql, [JSON.stringify(finalFiles), description, id, req.user.id], (err, result) => {
       if (err) {
         console.error("Complete project error:", err);
         return res.status(500).json({ error: "Failed to complete project" });
       }
-      req.io.emit("project:updated", {
-        type: "completed",
-        data: {
-          id: id,
-          status: "COMPLETED"
-        },
-        userId: req.user.id,
-        timestamp: new Date().toISOString()
-      });
-
       res.json({ success: true, message: "Project marked as completed" });
     });
-  } catch (err) {
-    console.error("Complete project error:", err);
-    res.status(500).json({ error: "Failed to process update" });
+  } catch (zipErr) {
+    console.error("Zipping error:", zipErr);
+    res.status(500).json({ error: "Error processing attachments" });
   }
 });
 
 // REOPEN PROJECT (User)
 app.put("/user/projects/reopen/:id", verifyToken, (req, res) => {
-  const { id: taskIdInParams } = req.params;
+  const { id } = req.params;
   const sql = "UPDATE projects SET status = 'IN_PROGRESS' WHERE project_id = ? AND assigned_to = ?";
   db.query(sql, [id, req.user.id], (err, result) => {
     if (err) {
       console.error("Reopen project error:", err);
       return res.status(500).json({ error: "Failed to reopen project" });
     }
-    req.io.emit("project:updated", {
-      type: "reopened",
-      data: {
-        id: id,
-        status: "IN_PROGRESS"
-      },
-      userId: req.user.id,
-      timestamp: new Date().toISOString()
-    });
-
     res.json({ success: true, message: "Project reopened successfully" });
   });
 });
@@ -3598,8 +3592,8 @@ app.get("/admin/reports/download/:reportId", verifyToken, async (req, res) => {
       FROM project_reports pr 
       JOIN projects p ON pr.project_id = p.project_id 
       WHERE pr.report_id = ?
-    `;
-    db.query(sql, [reportId], async (err, result) => {
+      `;
+    db.query(sql, [reportId], (err, result) => {
       if (err || result.length === 0) {
         return res.status(404).json({ error: "Report not found" });
       }
@@ -3609,10 +3603,8 @@ app.get("/admin/reports/download/:reportId", verifyToken, async (req, res) => {
 
       let files = [];
       try {
-        files = (typeof result[0].attachments === "string")
-          ? JSON.parse(result[0].attachments || "[]")
-          : (result[0].attachments || []);
-      } catch (e) {
+        files = result[0].attachments ? JSON.parse(result[0].attachments) : [];
+      } catch {
         files = [];
       }
 
@@ -3624,9 +3616,16 @@ app.get("/admin/reports/download/:reportId", verifyToken, async (req, res) => {
       res.attachment(`${safeProjectName}.zip`);
       archive.pipe(res);
 
-      for (const filePath of files) {
-        await addFileToArchive(archive, filePath, path.basename(filePath));
-      }
+      files.forEach((filePath) => {
+        let cleanPath = filePath;
+        if (cleanPath.startsWith("/uploads/")) {
+          cleanPath = cleanPath.replace("/uploads/", "");
+        }
+        const fullPath = path.join(__dirname, "uploads", cleanPath);
+        if (fs.existsSync(fullPath)) {
+          archive.file(fullPath, { name: path.basename(fullPath) });
+        }
+      });
 
       archive.finalize();
     });
