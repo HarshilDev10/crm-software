@@ -168,7 +168,9 @@ const taskTempStorage = multer.diskStorage({
     cb(null, tmpDir);
   },
   filename: (req, file, cb) => {
-    cb(null, `${Date.now()}_${file.originalname}`);
+    // Sanitize filename: replace spaces and special chars to avoid path issues
+    const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+    cb(null, `${Date.now()}_${safeName}`);
   },
 });
 
@@ -1853,17 +1855,20 @@ app.post(
       // ✅ Upload temp files to Cloudinary manually (supports ALL file types)
       const attachments = [];
       if (req.files && req.files.length > 0) {
-        const taskFolder = `uploads/tasks/${(title || "general").replace(/\s+/g, "_")}`;
+        const taskFolder = `uploads/tasks/${(title || "general").replace(/[^a-zA-Z0-9]/g, "_")}`;
         for (const file of req.files) {
           try {
+            console.log("📤 Uploading to Cloudinary:", file.path, "| Original:", file.originalname);
+            const safeName = path.parse(file.originalname).name.replace(/[^a-zA-Z0-9]/g, '_');
             const result = await cloudinary.uploader.upload(file.path, {
               resource_type: "auto",
               folder: taskFolder,
-              public_id: `${Date.now()}_${path.parse(file.originalname).name}`,
+              public_id: `${Date.now()}_${safeName}`,
             });
+            console.log("✅ Cloudinary upload success:", result.secure_url);
             attachments.push(result.secure_url);
           } catch (uploadErr) {
-            console.error("Cloudinary upload error for file:", file.originalname, uploadErr);
+            console.error("❌ Cloudinary upload error for file:", file.originalname, uploadErr?.message || uploadErr);
           } finally {
             // Clean up temp file
             if (fs.existsSync(file.path)) {
@@ -1965,17 +1970,20 @@ app.put(
       // ✅ Upload new files to Cloudinary manually
       const newAttachments = [];
       if (req.files && req.files.length > 0) {
-        const taskFolder = `uploads/tasks/${(title || "general").replace(/\s+/g, "_")}`;
+        const taskFolder = `uploads/tasks/${(title || "general").replace(/[^a-zA-Z0-9]/g, "_")}`;
         for (const file of req.files) {
           try {
+            console.log("📤 Uploading to Cloudinary (edit):", file.path, "| Original:", file.originalname);
+            const safeName = path.parse(file.originalname).name.replace(/[^a-zA-Z0-9]/g, '_');
             const result = await cloudinary.uploader.upload(file.path, {
               resource_type: "auto",
               folder: taskFolder,
-              public_id: `${Date.now()}_${path.parse(file.originalname).name}`,
+              public_id: `${Date.now()}_${safeName}`,
             });
+            console.log("✅ Cloudinary upload success (edit):", result.secure_url);
             newAttachments.push(result.secure_url);
           } catch (uploadErr) {
-            console.error("Cloudinary upload error for file:", file.originalname, uploadErr);
+            console.error("❌ Cloudinary upload error for file:", file.originalname, uploadErr?.message || uploadErr);
           } finally {
             if (fs.existsSync(file.path)) {
               fs.unlinkSync(file.path);
