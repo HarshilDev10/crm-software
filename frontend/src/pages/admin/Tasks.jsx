@@ -240,7 +240,6 @@ const Tasks = () => {
     e.preventDefault();
 
     try {
-      // ✅ FormData is required for files
       const formData = new FormData();
 
       formData.append("title", addTask.title);
@@ -250,7 +249,6 @@ const Tasks = () => {
       formData.append("due_date", addTask.due_date);
       formData.append("assigned_to", addTask.assigned_to);
 
-      // ✅ Append Multiple Files
       taskFiles.forEach((file) => {
         formData.append("attachments", file);
       });
@@ -267,9 +265,10 @@ const Tasks = () => {
       setTaskFiles([]);
       fetchAllData();
     } catch (err) {
-      console.log(err);
-      toast.error("Failed to Create Task!");
-    }
+  console.log("CREATE TASK ERROR:", err.response?.data || err);
+  toast.error(err.response?.data?.error || "Failed to Create Task!");
+}
+
   };
 
 
