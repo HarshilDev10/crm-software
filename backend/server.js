@@ -179,32 +179,9 @@ const uploadTaskFiles = multer({ storage: taskTempStorage });
 /* ✅ PROJECT FILE STORAGE (PLATFORM SAFE) */
 
 
-const projectStorage = new CloudinaryStorage({
-  cloudinary: cloudinary,
-  params: {
-    folder: "uploads/projects",
-    format: async (req, file) => path.extname(file.originalname).substring(1),
-    public_id: (req, file) => {
-      const originalName = path.parse(file.originalname).name;
-      return `${originalName}`;
-    },
-  },
-});
+const uploadProjectFiles = multer({ storage: taskTempStorage });
 
-const uploadProjectFiles = multer({ storage: projectStorage });
-
-const projectReportStorage = new CloudinaryStorage({
-  cloudinary: cloudinary,
-  params: {
-    folder: "uploads/project_reports",
-    format: async (req, file) => path.extname(file.originalname).substring(1),
-    public_id: (req, file) => {
-      return path.parse(file.originalname).name;
-    },
-  },
-});
-
-const uploadProjectReportFiles = multer({ storage: projectReportStorage });
+const uploadProjectReportFiles = multer({ storage: taskTempStorage });
 
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
@@ -417,6 +394,38 @@ const syncCalendarEvent = (data, callback) => {
       console.log("✅ Calendar event created successfully! Event ID:", result.insertId);
     }
     if (callback) callback(err, result);
+  });
+};
+
+const addNotification = (data, io) => {
+  const { user_id, title, message, reference_type, reference_id } = data;
+
+  if (!user_id) return;
+
+  const sql = `
+    INSERT INTO notifications 
+    (user_id, title, message, status, reference_type, reference_id)
+    VALUES (?, ?, ?, 'UNREAD', ?, ?)
+  `;
+
+  db.query(sql, [user_id, title, message, reference_type, reference_id], (err, result) => {
+    if (err) {
+      console.error("❌ Notification Error:", err);
+    } else {
+      console.log(`🔔 Notification persisted for user ${user_id}`);
+      if (io) {
+        io.emit("notification:new", {
+          id: result.insertId,
+          user_id,
+          title,
+          message,
+          reference_type,
+          reference_id,
+          status: 'UNREAD',
+          created_at: new Date()
+        });
+      }
+    }
   });
 };
 
@@ -1368,12 +1377,26 @@ app.put("/leads/assign/:id", verifyToken, authorize('admin'), (req, res) => {
 
   const sql = 'UPDATE leads SET assigned_to = ? WHERE id = ?'
 
-  db.query(sql, [assigned_to, id], (err, result) => {
+  db.query(sql, [assigned_to, taskIdInParams], (err, result) => {
     if (err) {
-      console.log('Error returning user!', err)
-      return res.status(500).json({ error: 'Error assigning user!' })
+      console.log(err);
+      return res.status(500).json({ error: 'Assignment Error!' });
     }
-    // ✅ Emit socket event for real-time updates
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Lead not found!' });
+    }
+
+    // ✅ Notification: Notify the assigned user
+    addNotification({
+      user_id: assigned_to,
+      title: "New Lead Assigned",
+      message: `You have been assigned a new lead: ID #${taskIdInParams}`,
+      reference_type: "LEAD",
+      reference_id: taskIdInParams
+    }, req.io);
+
+    // ✅ Emit socket event
     req.io.emit("lead:assigned", {
       type: "assigned",
       data: {
@@ -1384,8 +1407,8 @@ app.put("/leads/assign/:id", verifyToken, authorize('admin'), (req, res) => {
       timestamp: new Date().toISOString()
     });
 
-    res.json({ message: 'User Assigned Successfully!' });
-  })
+    res.json({ success: true, message: 'Lead assigned successfully' });
+  });
 })
 
 // ---------------------
@@ -1544,21 +1567,14 @@ app.post(
                 return res.status(500).json({ error: "Insert failed" });
               }
 
-              // 4️⃣ OPTIONAL: notify assigned user immediately
-              db.query(
-                `
-  INSERT INTO notifications
-  (user_id, title, message, status, reference_type, reference_id)
-  VALUES (?, ?, ?, 'UNREAD', ?, ?)
-  `,
-                [
-                  assigned_to,                 // WHO gets notification
-                  "Follow-up Request",          // TITLE
-                  message,                      // MESSAGE
-                  "FOLLOWUP",                   // reference_type
-                  followup_id                  // reference_id
-                ]
-              );
+              // 4️⃣ Notify assigned user immediately
+              addNotification({
+                user_id: assigned_to,
+                title: "Follow-up Request",
+                message: message,
+                reference_type: "FOLLOWUP",
+                reference_id: followup_id
+              }, req.io);
 
 
               res.json({ success: true });
@@ -1936,6 +1952,17 @@ app.post(
             timestamp: new Date().toISOString()
           });
 
+          // ✅ Notification: Notify the assigned user
+          if (assigned_to) {
+            addNotification({
+              user_id: assigned_to,
+              title: "New Task Assigned",
+              message: `Task: "${title}" has been assigned to you.`,
+              reference_type: "TASK",
+              reference_id: taskId
+            }, req.io);
+          }
+
           res.json({
             success: true,
             message: "Task added successfully",
@@ -2082,6 +2109,17 @@ app.put(
           userId: assigned_to,
           timestamp: new Date().toISOString()
         });
+
+        // ✅ Notification: Notify the assigned user
+        if (assigned_to) {
+          addNotification({
+            user_id: assigned_to,
+            title: "Task Updated",
+            message: `Task: "${title}" has been updated or reassigned to you.`,
+            reference_type: "TASK",
+            reference_id: taskIdInParams
+          }, req.io);
+        }
 
         res.json({
           success: true,
@@ -2335,6 +2373,22 @@ app.put('/leads/status/:id', verifyToken, (req, res) => {
       console.log(err);
       return res.status(500).json({ error: err.message });
     }
+
+    // ✅ Notify assigned user
+    db.query(`SELECT assigned_to, name FROM leads WHERE id = ?`, [taskIdInParams], (leadErr, leadResult) => {
+      if (!leadErr && leadResult.length > 0) {
+        const { assigned_to, name: leadName } = leadResult[0];
+        if (assigned_to) {
+          addNotification({
+            user_id: assigned_to,
+            title: "Lead Status Updated",
+            message: `Lead "${leadName}" status has been changed to ${status}.`,
+            reference_type: 'LEAD',
+            reference_id: taskIdInParams
+          }, req.io);
+        }
+      }
+    });
 
     // ✅ Emit socket event
     req.io.emit("lead:updated", {
@@ -2906,32 +2960,31 @@ app.post(
   (req, res) => {
     const { report_id, title, message } = req.body;
 
-    console.log("BODY:", req.body);
-    console.log("USER:", req.user);
-
     if (!report_id || !title || !message) {
       return res.status(400).json({ error: "Missing required fields" });
     }
 
-    const sql = `
-      INSERT INTO notifications
-      (user_id, title, message, reference_type, reference_id, status)
-      SELECT 
-        p.assigned_to, ?, ?, 'PROJECT_REPORT', pr.report_id, 'UNREAD'
+    const selectSql = `
+      SELECT p.assigned_to 
       FROM project_reports pr
       JOIN projects p ON pr.project_id = p.project_id
       WHERE pr.report_id = ?
-      `;
+    `;
 
-    db.query(sql, [title, message, report_id], (err, result) => {
-      if (err) {
-        console.error("Notification insert error:", err);
-        return res.status(500).json({ error: "Notification insert failed" });
+    db.query(selectSql, [report_id], (err, selectResult) => {
+      if (err || selectResult.length === 0) {
+        return res.status(400).json({ error: "Invalid report_id or project not found" });
       }
 
-      if (result.affectedRows === 0) {
-        return res.status(400).json({ error: "Invalid report_id" });
-      }
+      const assigned_to = selectResult[0].assigned_to;
+
+      addNotification({
+        user_id: assigned_to,
+        title: title,
+        message: message,
+        reference_type: 'PROJECT_REPORT',
+        reference_id: report_id
+      }, req.io);
 
       res.json({ success: true });
     });
@@ -3118,7 +3171,7 @@ app.get("/user/projects/download-all/:projectId", verifyToken, async (req, res) 
   }
 });
 
-app.post("/admin/projects/add", verifyToken, authorize("admin"), uploadProjectFiles.array("attachments", 5), (req, res) => {
+app.post("/admin/projects/add", verifyToken, authorize("admin"), uploadProjectFiles.array("attachments", 5), async (req, res) => {
 
   const {
     project_name,
@@ -3133,10 +3186,30 @@ app.post("/admin/projects/add", verifyToken, authorize("admin"), uploadProjectFi
 
   const assigned_by = req.user.id;
 
-  // ✅ Handle uploaded files
-  const attachments = req.files
-    ? req.files.map((file) => file.path)
-    : [];
+  // ✅ Manual Cloudinary upload to organized folder
+  const attachments = [];
+  if (req.files && req.files.length > 0) {
+    const projectFolder = `uploads/projects/${(project_name || "general").replace(/[^a-zA-Z0-9]/g, "_")}`;
+    for (const file of req.files) {
+      try {
+        console.log("📤 Uploading project file to Cloudinary:", file.path);
+        const safeName = path.parse(file.originalname).name.replace(/[^a-zA-Z0-9]/g, '_');
+        const result = await cloudinary.uploader.upload(file.path, {
+          resource_type: "auto",
+          folder: projectFolder,
+          public_id: `${Date.now()}_${safeName}`,
+        });
+        console.log("✅ Cloudinary upload success:", result.secure_url);
+        attachments.push(result.secure_url);
+      } catch (uploadErr) {
+        console.error("❌ Cloudinary upload error for file:", file.originalname, uploadErr?.message || uploadErr);
+      } finally {
+        if (fs.existsSync(file.path)) {
+          fs.unlinkSync(file.path);
+        }
+      }
+    }
+  }
 
   const sql = `
     INSERT INTO projects 
@@ -3202,6 +3275,17 @@ app.post("/admin/projects/add", verifyToken, authorize("admin"), uploadProjectFi
       timestamp: new Date().toISOString()
     });
 
+    // ✅ Notification: Notify the assigned user
+    if (assigned_to) {
+      addNotification({
+        user_id: assigned_to,
+        title: "New Project Assigned",
+        message: `Project: "${project_name}" has been assigned to you.`,
+        reference_type: "PROJECT",
+        reference_id: projectId
+      }, req.io);
+    }
+
     res.status(201).json({
       success: true,
       message: "Project + Calendar Event Created",
@@ -3251,19 +3335,51 @@ app.put('/admin/projects/assign', verifyToken, authorize('admin'), (req, res) =>
       timestamp: new Date().toISOString()
     });
 
-    res.json({ success: true, message: 'Project assigned successfully' });
+    // ✅ Notification: Notify the assigned user
+    addNotification({
+      user_id,
+      title: "New Project Assigned",
+      message: `You have been assigned to a project: ID #${project_id}`,
+      reference_type: "PROJECT",
+      reference_id: project_id
+    }, req.io);
+
+    res.json({ success: true, message: 'Project assigned successfully!' });
   });
 });
 
 // Update Project
-app.put("/admin/projects/edit/:id", verifyToken, authorize("admin"), uploadProjectFiles.array("attachments", 5), (req, res) => {
+app.put("/admin/projects/edit/:id", verifyToken, authorize("admin"), uploadProjectFiles.array("attachments", 5), async (req, res) => {
 
   const { id: taskIdInParams } = req.params;
   const { project_name, due_date, company_name, email, phone, description, source, assigned_to } = req.body;
 
-  // ✅ Handle file merging
+  // ✅ Manual Cloudinary upload to organized folder
+  const newFiles = [];
+  if (req.files && req.files.length > 0) {
+    const projectFolder = `uploads/projects/${(project_name || "general").replace(/[^a-zA-Z0-9]/g, "_")}`;
+    for (const file of req.files) {
+      try {
+        console.log("📤 Uploading new project file to Cloudinary:", file.path);
+        const safeName = path.parse(file.originalname).name.replace(/[^a-zA-Z0-9]/g, '_');
+        const result = await cloudinary.uploader.upload(file.path, {
+          resource_type: "auto",
+          folder: projectFolder,
+          public_id: `${Date.now()}_${safeName}`,
+        });
+        console.log("✅ Cloudinary upload success:", result.secure_url);
+        newFiles.push(result.secure_url);
+      } catch (uploadErr) {
+        console.error("❌ Cloudinary upload error for file:", file.originalname, uploadErr?.message || uploadErr);
+      } finally {
+        if (fs.existsSync(file.path)) {
+          fs.unlinkSync(file.path);
+        }
+      }
+    }
+  }
+
   const existingAttachments = JSON.parse(req.body.existingAttachments || "[]");
-  const newFiles = req.files ? req.files.map(f => f.path) : [];
   const projectEditAttachments = [...existingAttachments, ...newFiles];
 
   const sql = `
@@ -3326,7 +3442,7 @@ app.put("/admin/projects/edit/:id", verifyToken, authorize("admin"), uploadProje
     req.io.emit("project:updated", {
       type: "updated",
       data: {
-        id,
+        id: taskIdInParams,
         project_name,
         due_date,
         company_name,
@@ -3340,6 +3456,17 @@ app.put("/admin/projects/edit/:id", verifyToken, authorize("admin"), uploadProje
       userId: assigned_to,
       timestamp: new Date().toISOString()
     });
+
+    // ✅ Notification: Notify the assigned user
+    if (assigned_to) {
+      addNotification({
+        user_id: assigned_to,
+        title: "Project Updated",
+        message: `Project: "${project_name}" has been updated or reassigned to you.`,
+        reference_type: "PROJECT",
+        reference_id: taskIdInParams
+      }, req.io);
+    }
 
     res.json({ success: true });
   });
@@ -3432,15 +3559,45 @@ app.post('/user/projects/start', verifyToken, (req, res) => {
 
 
 //CLOSE PROJECT
-app.post('/user/projects/close', verifyToken, uploadProjectReportFiles.array("attachments", 5), (req, res) => {
+app.post('/user/projects/close', verifyToken, uploadProjectReportFiles.array("attachments", 5), async (req, res) => {
   const { project_id, description } = req.body;
-  const attachments = req.files ? req.files.map(f => {
-    let relativePath = path.relative(__dirname, f.path).replace(/\\/g, "/");
-    if (!relativePath.startsWith("/")) {
-      relativePath = "/" + relativePath;
+
+  if (!project_id) {
+    return res.status(400).json({ error: "project_id is required" });
+  }
+
+  // ✅ Get project name for folder organization
+  const projectName = await new Promise((resolve) => {
+    db.query("SELECT project_name FROM projects WHERE project_id = ?", [project_id], (err, rows) => {
+      if (err || !rows || rows.length === 0) return resolve("general");
+      resolve(rows[0].project_name);
+    });
+  });
+
+  // ✅ Manual Cloudinary upload to organized folder
+  const attachments = [];
+  if (req.files && req.files.length > 0) {
+    const reportFolder = `uploads/project_reports/${projectName.replace(/[^a-zA-Z0-9]/g, "_")}`;
+    for (const file of req.files) {
+      try {
+        console.log("📤 Uploading report file to Cloudinary:", file.path);
+        const safeName = path.parse(file.originalname).name.replace(/[^a-zA-Z0-9]/g, '_');
+        const result = await cloudinary.uploader.upload(file.path, {
+          resource_type: "auto",
+          folder: reportFolder,
+          public_id: `${Date.now()}_${safeName}`,
+        });
+        console.log("✅ Cloudinary upload success:", result.secure_url);
+        attachments.push(result.secure_url);
+      } catch (uploadErr) {
+        console.error("❌ Cloudinary upload error for file:", file.originalname, uploadErr?.message || uploadErr);
+      } finally {
+        if (fs.existsSync(file.path)) {
+          fs.unlinkSync(file.path);
+        }
+      }
     }
-    return relativePath;
-  }) : [];
+  }
 
   console.log("--- PROJECT CLOSE REQUEST ---");
   console.log("Project ID:", project_id);
@@ -3518,14 +3675,26 @@ app.put("/user/projects/complete/:id", verifyToken, uploadProjectFiles.array("at
   }
 
   try {
+    // ✅ Get project name for folder organization
+    const projectName = await new Promise((resolve) => {
+      db.query("SELECT project_name FROM projects WHERE project_id = ?", [id], (err, rows) => {
+        if (err || !rows || rows.length === 0) return resolve("general");
+        resolve(rows[0].project_name);
+      });
+    });
+
+    const safeProjectName = projectName.replace(/[^a-z0-9]/gi, "_").toLowerCase();
+    const projectFolder = `uploads/projects/${safeProjectName}`;
+
     const newFiles = [];
     if (req.files && req.files.length > 0) {
-      const projectName = req.headers["x-project-name"] || "project";
-      const safeProjectName = projectName.replace(/[^a-z0-9]/gi, "_").toLowerCase();
-
       for (const f of req.files) {
+        let fileToUpload = f.path;
+        let isTempZip = false;
+
+        // Maintain existing logic: if not a zip, zip it before uploading
         if (path.extname(f.path).toLowerCase() !== '.zip') {
-          const zipPath = path.join(path.dirname(f.path), `${safeProjectName}.zip`);
+          const zipPath = path.join(path.dirname(f.path), `${Date.now()}_${safeProjectName}.zip`);
           const output = fs.createWriteStream(zipPath);
           const archive = archiver('zip', { zlib: { level: 9 } });
 
@@ -3533,18 +3702,29 @@ app.put("/user/projects/complete/:id", verifyToken, uploadProjectFiles.array("at
             output.on('close', resolve);
             archive.on('error', reject);
             archive.pipe(output);
-            archive.file(f.path, { name: path.basename(f.path) }); // Keep original filename inside
+            archive.file(f.path, { name: path.basename(f.path) });
             archive.finalize();
           });
 
-          // Delete original
+          fileToUpload = zipPath;
+          isTempZip = true;
           if (fs.existsSync(f.path)) fs.unlinkSync(f.path);
+        }
 
-          let rel = path.relative(__dirname, zipPath).replace(/\\/g, "/");
-          newFiles.push(rel.startsWith("/") ? rel : "/" + rel);
-        } else {
-          let rel = path.relative(__dirname, f.path).replace(/\\/g, "/");
-          newFiles.push(rel.startsWith("/") ? rel : "/" + rel);
+        try {
+          console.log("📤 Uploading completion file to Cloudinary:", fileToUpload);
+          const safeName = path.parse(fileToUpload).name.replace(/[^a-zA-Z0-9]/g, '_');
+          const result = await cloudinary.uploader.upload(fileToUpload, {
+            resource_type: "auto",
+            folder: projectFolder,
+            public_id: `${Date.now()}_${safeName}`,
+          });
+          console.log("✅ Cloudinary upload success:", result.secure_url);
+          newFiles.push(result.secure_url);
+        } catch (uploadErr) {
+          console.error("❌ Cloudinary upload error:", uploadErr?.message || uploadErr);
+        } finally {
+          if (fs.existsSync(fileToUpload)) fs.unlinkSync(fileToUpload);
         }
       }
     }
@@ -3560,7 +3740,7 @@ app.put("/user/projects/complete/:id", verifyToken, uploadProjectFiles.array("at
       res.json({ success: true, message: "Project marked as completed" });
     });
   } catch (zipErr) {
-    console.error("Zipping error:", zipErr);
+    console.error("Completion error:", zipErr);
     res.status(500).json({ error: "Error processing attachments" });
   }
 });
@@ -4021,25 +4201,17 @@ app.post('/meetings', verifyToken, authorize('admin'), (req, res) => {
       }
 
       /* NOTIFICATIONS */
-      db.query(
-        `
-        INSERT INTO notifications
-      (user_id, title, message, status, reference_type, reference_id)
-        SELECT
-          id,
-      'New Meeting Scheduled',
-          ?,
-      'UNREAD',
-      'MEETING',
-          ?
-      FROM users
-        WHERE role = 'user'
-      `,
-        [
-          `Meeting "${title}" scheduled on ${meeting_date}`,
-          meetingId
-        ]
-      );
+      if (participants?.length) {
+        participants.forEach(userId => {
+          addNotification({
+            user_id: userId,
+            title: "New Meeting Scheduled",
+            message: `Meeting "${title}" scheduled on ${meeting_date}`,
+            reference_type: 'MEETING',
+            reference_id: meetingId
+          }, req.io);
+        });
+      }
 
       // ✅ Emit socket event
       req.io.emit("meeting:created", {
@@ -4101,7 +4273,7 @@ app.delete('/meetings/:id', verifyToken, authorize('admin'), (req, res) => {
     // ✅ Emit socket event
     req.io.emit("meeting:deleted", {
       type: "deleted",
-      id: id,
+      id: taskIdInParams,
       timestamp: new Date().toISOString()
     });
 
@@ -4161,7 +4333,7 @@ app.put(
     // Update meetings table (status only; avoid updated_at in case column is missing)
     const sql = `UPDATE meetings SET status = ? WHERE id = ? `;
 
-    db.query(sql, [status, id], (err, result) => {
+    db.query(sql, [status, taskIdInParams], (err, result) => {
       if (err) {
         console.error("Meeting status update error:", err);
         return res.status(500).json({ error: "Status update failed" });
@@ -4171,20 +4343,35 @@ app.put(
         return res.status(404).json({ error: "Meeting not found" });
       }
 
-      // Update related calendar_events (non-blocking; same column name used when creating meeting)
+      // Update related calendar_events
       db.query(
-        `UPDATE calendar_events SET status = ? WHERE reference_id = ? AND source_table = 'meetings'`,
-        [status, id],
+        `UPDATE calendar_events SET status = ? WHERE reference_id = ? AND reference_type = 'meetings'`,
+        [status, taskIdInParams],
         (calErr) => {
           if (calErr) console.error("Calendar event status update (non-fatal):", calErr);
         }
       );
 
+      // ✅ Fetch participants to notify them
+      db.query(`SELECT user_id FROM meeting_participants WHERE meeting_id = ?`, [taskIdInParams], (partErr, participants) => {
+        if (!partErr && participants.length > 0) {
+          participants.forEach(p => {
+            addNotification({
+              user_id: p.user_id,
+              title: "Meeting Status Updated",
+              message: `The meeting (ID: ${taskIdInParams}) has been marked as ${status}.`,
+              reference_type: 'MEETING',
+              reference_id: taskIdInParams
+            }, req.io);
+          });
+        }
+      });
+
       // ✅ Emit socket event
       req.io.emit("meeting:updated", {
         type: "updated",
         data: {
-          id: id,
+          id: taskIdInParams,
           status: status
         },
         timestamp: new Date().toISOString()
