@@ -162,23 +162,17 @@ const storage = new CloudinaryStorage({
 const upload = multer({ storage });
 
 
-const taskStorage = new CloudinaryStorage({
-  cloudinary: cloudinary,
-  params: {
-    resource_type: 'auto',
-    folder: (req, file) => {
-      const taskTitle = (req.body.title || req.headers["x-task-title"] || "general").replace(/\s+/g, "_");
-      return `uploads/tasks/${taskTitle}`;
-    },
-    format: async (req, file) => path.extname(file.originalname).substring(1),
-    public_id: (req, file) => {
-      const originalName = path.parse(file.originalname).name;
-      return `${Date.now()}_${originalName}`;
-    },
+const taskTempStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const tmpDir = require('os').tmpdir();
+    cb(null, tmpDir);
+  },
+  filename: (req, file, cb) => {
+    cb(null, `${Date.now()}_${file.originalname}`);
   },
 });
 
-const uploadTaskFiles = multer({ storage: taskStorage });
+const uploadTaskFiles = multer({ storage: taskTempStorage });
 
 /* ✅ PROJECT FILE STORAGE (PLATFORM SAFE) */
 
@@ -1834,98 +1828,117 @@ app.get("/tasks/download/:filename", verifyToken, (req, res) => {
 
 
 //ADD NEW TASK
-//ADD NEW TASK
 app.post(
   "/tasks/add",
   verifyToken,
   authorize("admin"),
-  uploadTaskFiles.array("attachments", 5), // ✅ max 5 files
+  uploadTaskFiles.array("attachments", 5),
   async (req, res) => {
-    const userId = req.user.id;
+    try {
+      const userId = req.user.id;
 
-    const {
-      title,
-      description,
-      status = "TO_DO",
-      priority = "MEDIUM",
-      due_date,
-      assigned_to,
-    } = req.body;
-
-    if (!title || !due_date) {
-      return res.status(400).json({ error: "Title and due date required" });
-    }
-
-    // ✅ Uploaded files
-    // Store Cloudinary URLs
-    const attachments = req.files
-      ? req.files.map((file) => file.path)
-      : [];
-
-    const sql = `
-      INSERT INTO tasks
-      (title, description, status, priority, due_date, assigned_to, attachments)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `;
-
-    db.query(
-      sql,
-      [
+      const {
         title,
         description,
-        status,
-        priority,
+        status = "TO_DO",
+        priority = "MEDIUM",
         due_date,
-        assigned_to || null,
-        JSON.stringify(attachments), // ✅ store Cloudinary URLs
-      ],
-      (err, result) => {
-        if (err) {
-          console.log("Task Insert Error:", err);
-          return res.status(500).json({ error: "Failed to create task" });
-        }
+        assigned_to,
+      } = req.body;
 
-
-
-        const taskId = result.insertId;
-
-        // ✅ Sync to Calendar
-        syncCalendarEvent({
-          title: `Task: ${title}`,
-          start_datetime: due_date,
-          end_datetime: due_date,
-          event_type: "task",
-          priority: priority,
-          user_id: assigned_to || userId,
-          reference_id: taskId,
-          reference_type: "tasks"
-        });
-
-        // ✅ Emit socket event for real-time updates
-        req.io.emit("task:created", {
-          type: "created",
-          data: {
-            id: taskId,
-            title,
-            description,
-            status,
-            priority,
-            due_date,
-            assigned_to,
-            attachments
-          },
-          userId: assigned_to,
-          timestamp: new Date().toISOString()
-        });
-
-        res.json({
-          success: true,
-          message: "Task added successfully",
-          taskId,
-          attachments,
-        });
+      if (!title || !due_date) {
+        return res.status(400).json({ error: "Title and due date required" });
       }
-    );
+
+      // ✅ Upload temp files to Cloudinary manually (supports ALL file types)
+      const attachments = [];
+      if (req.files && req.files.length > 0) {
+        const taskFolder = `uploads/tasks/${(title || "general").replace(/\s+/g, "_")}`;
+        for (const file of req.files) {
+          try {
+            const result = await cloudinary.uploader.upload(file.path, {
+              resource_type: "auto",
+              folder: taskFolder,
+              public_id: `${Date.now()}_${path.parse(file.originalname).name}`,
+            });
+            attachments.push(result.secure_url);
+          } catch (uploadErr) {
+            console.error("Cloudinary upload error for file:", file.originalname, uploadErr);
+          } finally {
+            // Clean up temp file
+            if (fs.existsSync(file.path)) {
+              fs.unlinkSync(file.path);
+            }
+          }
+        }
+      }
+
+      const sql = `
+        INSERT INTO tasks
+        (title, description, status, priority, due_date, assigned_to, attachments)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `;
+
+      db.query(
+        sql,
+        [
+          title,
+          description,
+          status,
+          priority,
+          due_date,
+          assigned_to || null,
+          JSON.stringify(attachments),
+        ],
+        (err, result) => {
+          if (err) {
+            console.log("Task Insert Error:", err);
+            return res.status(500).json({ error: "Failed to create task" });
+          }
+
+          const taskId = result.insertId;
+
+          // ✅ Sync to Calendar
+          syncCalendarEvent({
+            title: `Task: ${title}`,
+            start_datetime: due_date,
+            end_datetime: due_date,
+            event_type: "task",
+            priority: priority,
+            user_id: assigned_to || userId,
+            reference_id: taskId,
+            reference_type: "tasks"
+          });
+
+          // ✅ Emit socket event for real-time updates
+          req.io.emit("task:created", {
+            type: "created",
+            data: {
+              id: taskId,
+              title,
+              description,
+              status,
+              priority,
+              due_date,
+              assigned_to,
+              attachments
+            },
+            userId: assigned_to,
+            timestamp: new Date().toISOString()
+          });
+
+          res.json({
+            success: true,
+            message: "Task added successfully",
+            taskId,
+            attachments,
+          });
+        }
+      );
+    } catch (err) {
+      console.error("TASK ADD ROUTE ERROR:", err);
+      return res.status(500).json({ error: "Failed to create task" });
+    }
   }
 );
 
@@ -1935,10 +1948,7 @@ app.put(
   "/tasks/edit/:id",
   verifyToken,
   authorize("admin"),
-
-  // ✅ Multer Middleware
   uploadTaskFiles.array("attachments", 5),
-
   async (req, res) => {
     const { id: taskIdInParams } = req.params;
 
@@ -1952,11 +1962,30 @@ app.put(
     } = req.body;
 
     try {
-      // ✅ Merge existing and new files (already uploaded by middleware)
-      const newAttachments = req.files ? req.files.map((file) => file.path) : [];
+      // ✅ Upload new files to Cloudinary manually
+      const newAttachments = [];
+      if (req.files && req.files.length > 0) {
+        const taskFolder = `uploads/tasks/${(title || "general").replace(/\s+/g, "_")}`;
+        for (const file of req.files) {
+          try {
+            const result = await cloudinary.uploader.upload(file.path, {
+              resource_type: "auto",
+              folder: taskFolder,
+              public_id: `${Date.now()}_${path.parse(file.originalname).name}`,
+            });
+            newAttachments.push(result.secure_url);
+          } catch (uploadErr) {
+            console.error("Cloudinary upload error for file:", file.originalname, uploadErr);
+          } finally {
+            if (fs.existsSync(file.path)) {
+              fs.unlinkSync(file.path);
+            }
+          }
+        }
+      }
+
       const existingAttachments = JSON.parse(req.body.existingAttachments || "[]");
       const taskEditAttachments = [...existingAttachments, ...newAttachments];
-
       const attachmentsJson = JSON.stringify(taskEditAttachments);
 
       /* ✅ SQL Update */
