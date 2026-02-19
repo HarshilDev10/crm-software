@@ -1897,8 +1897,9 @@ app.post(
         ],
         (err, result) => {
           if (err) {
-            console.log("Task Insert Error:", err);
-            return res.status(500).json({ error: "Failed to create task" });
+            console.error("❌ Task Insert Error:", JSON.stringify(err, null, 2));
+            console.error("SQL Error Code:", err.code, "| Message:", err.sqlMessage || err.message);
+            return res.status(500).json({ error: "Failed to create task", detail: err.sqlMessage || err.message });
           }
 
           const taskId = result.insertId;

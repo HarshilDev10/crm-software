@@ -238,6 +238,13 @@ const Tasks = () => {
 
   const handleAdd = async (e) => {
     e.preventDefault();
+    const validationErrors = validateTaskForm(addTask);
+if (Object.keys(validationErrors).length > 0) {
+  setErrors(validationErrors);
+  toast.error("Please fix form errors");
+  return;
+}
+
 
     try {
       const formData = new FormData();
@@ -255,9 +262,9 @@ const Tasks = () => {
 
       await api.post("/tasks/add", formData, {
         headers: {
-          "Content-Type": "multipart/form-data",
-          "x-task-title": addTask.title
-        },
+  "x-task-title": addTask.title
+},
+
       });
 
       toast.success("Task Created Successfully!");
