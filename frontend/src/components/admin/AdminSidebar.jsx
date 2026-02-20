@@ -23,7 +23,6 @@ import {
 } from "react-icons/ri";
 
 import logo from "../../assets/logo.png";
-import NotificationPanel from "../ui/NotificationPanel";
 
 const AdminSidebar = () => {
     const location = useLocation();
@@ -90,7 +89,6 @@ const AdminSidebar = () => {
                     </Link>
 
                     <div className="flex items-center gap-2 relative z-10">
-                        <NotificationPanel dark />
                         {/* CLOSE BUTTON MOBILE */}
                         <button
                             className="lg:hidden text-slate-400 hover:text-white transition-colors"
