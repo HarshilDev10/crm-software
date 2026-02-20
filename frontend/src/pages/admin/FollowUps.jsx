@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import api from '../../utils/RoutingApi';
 import useSocket from '../../hooks/useSocket';
 import toast from 'react-hot-toast';
-import { FiSearch } from 'react-icons/fi';
+import { FiCalendar, FiSearch } from 'react-icons/fi';
 
 const FollowUps = () => {
   const [followUps, setFollowUps] = useState([]);
