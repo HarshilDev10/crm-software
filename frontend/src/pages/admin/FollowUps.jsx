@@ -11,7 +11,16 @@ const FollowUps = () => {
   const [typeFilter, setTypeFilter] = useState("all")
 
   const filteredFollowUps = followUps.filter((item) => {
-    const matchesSearch = item.lead_name.toLowerCase().includes(searchTerm.toLowerCase()) || item.followup_type.toLowerCase().includes(searchTerm.toLowerCase()) || item.assigned_user_name.toLowerCase().includes(searchTerm.toLowerCase()) || item.followup_date.toLowerCase().includes(searchTerm.toLowerCase()) || item.next_followup_date.toLowerCase().includes(searchTerm.toLowerCase()) || item.notes.toLowerCase().includes(searchTerm.toLowerCase()) || item.lead_status.toLowerCase().includes(searchTerm.toLowerCase()) || String(item.lead_id).includes(searchTerm) || String(item.id).includes(searchTerm);
+    const matchesSearch =
+      (item.lead_name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (item.followup_type || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (item.assigned_user_name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (item.followup_date || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (item.next_followup_date || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (item.notes || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (item.lead_status || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(item.lead_id || "").includes(searchTerm) ||
+      String(item.id || "").includes(searchTerm);
     const matchesStatus = statusFilter === "all" ? true : item.lead_status === statusFilter;
     const matchesType = typeFilter === "all" ? true : item.followup_type === typeFilter;
 
@@ -30,7 +39,9 @@ const FollowUps = () => {
   }
 
   const formatDate = (dateString) => {
+    if (!dateString) return "—";
     const date = new Date(dateString);
+    if (isNaN(date.getTime())) return "—";
     return date.toLocaleDateString("en-IN", {
       day: "2-digit",
       month: "short",

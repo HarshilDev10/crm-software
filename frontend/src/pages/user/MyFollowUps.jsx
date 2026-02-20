@@ -38,7 +38,9 @@ const MyFollowUps = () => {
   const filteredFollowups = followups.filter(f =>
     (f.lead_name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
     (f.company || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (f.notes || "").toLowerCase().includes(searchTerm.toLowerCase())
+    (f.notes || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (f.followup_type || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+    String(f.lead_id || "").includes(searchTerm)
   );
 
   return (
