@@ -36,7 +36,7 @@ const Login = () => {
       if (me.data.role === "admin") {
         navigate("/admin/dashboard");
       } else {
-        navigate("/user/profile");
+        navigate("/user/dashboard");
       }
 
     } catch (err) {
