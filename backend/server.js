@@ -1072,7 +1072,7 @@ app.put("/admins/departments/:id", verifyToken, authorize('admin'), (req, res) =
                  SET name = ?, description = ?, status = ?
                  WHERE department_id = ?`;
 
-  db.query(sql, [name, description, status, id], (err, result) => {
+  db.query(sql, [name, description, status, taskIdInParams], (err, result) => {
     if (err) {
       console.log("Error updating department:", err);
       return res.status(500).json({ error: "Failed to update department!" });
@@ -1080,7 +1080,7 @@ app.put("/admins/departments/:id", verifyToken, authorize('admin'), (req, res) =
 
     res.json({
       message: "Department Updated Successfully!",
-      id,
+      id: taskIdInParams,
       name,
       description,
       status
@@ -1161,7 +1161,7 @@ app.put("/admins/designations/:id", verifyToken, authorize('admin'), (req, res) 
                  SET name = ?, department_id = ?, status = ?
                  WHERE id = ?`;
 
-  db.query(sql, [name, department_id, status, id], (err, result) => {
+  db.query(sql, [name, department_id, status, taskIdInParams], (err, result) => {
     if (err) {
       console.log("Error updating designations:", err);
       return res.status(500).json({ error: "Failed to update designations!" });
@@ -1169,7 +1169,7 @@ app.put("/admins/designations/:id", verifyToken, authorize('admin'), (req, res) 
 
     res.json({
       message: "Designation Updated Successfully!",
-      id,
+      id: taskIdInParams,
       name,
       department_id,
       status
