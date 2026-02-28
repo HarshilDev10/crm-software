@@ -1,11 +1,27 @@
 
 
 // ================== LOAD ENV ==================
-const db = require("./db");
+require("dotenv").config();
 
-require("dotenv").config({
-  path: require("path").resolve(__dirname, ".env")
-});
+// Validation for critical environment variables
+const requiredEnvVars = [
+  "JWT_SECRET",
+  "MYSQLHOST",
+  "MYSQLUSER",
+  "MYSQLPASSWORD",
+  "MYSQLDATABASE"
+];
+
+const missingEnvVars = requiredEnvVars.filter(envVar => !process.env[envVar]);
+
+if (missingEnvVars.length > 0) {
+  console.error("❌ CRITICAL ERROR: Missing required environment variables:");
+  missingEnvVars.forEach(envVar => console.error(`   - ${envVar}`));
+  console.error("Please ensure these are set in your deployment dashboard or .env file.");
+  process.exit(1);
+}
+
+const db = require("./db");
 const secretkey = process.env.JWT_SECRET;
 const fs = require("fs");
 

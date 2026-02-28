@@ -1,7 +1,8 @@
 const mysql = require("mysql2");
-require("dotenv").config({
-    path: require("path").resolve(__dirname, ".env"),
-});
+
+// Dotenv is usually loaded in the main entry point (server.js).
+// We include it here as a fallback if this module is used independently.
+require("dotenv").config();
 
 const pool = mysql.createPool({
     host: process.env.MYSQLHOST,
