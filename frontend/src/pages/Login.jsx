@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "../utils/RoutingApi";
 import { FiEye, FiEyeOff, FiLock, FiMail, FiArrowRight } from "react-icons/fi";
+import toast from "react-hot-toast";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -91,7 +92,19 @@ const Login = () => {
           <div className="space-y-2">
             <div className="flex justify-between items-center">
               <label className="text-sm font-semibold text-slate-700">Password</label>
-              <a href="#" className="text-xs font-semibold text-blue-600 hover:text-blue-700">Forgot Password?</a>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!form.email) {
+                    toast.error("Please enter your email first to reset password");
+                    return;
+                  }
+                  navigate("/forgot-password", { state: { email: form.email } });
+                }}
+                className="text-xs font-semibold text-blue-600 hover:text-blue-700"
+              >
+                Forgot Password?
+              </button>
             </div>
             <div className="relative">
               <FiLock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />

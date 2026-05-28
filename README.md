@@ -1,5 +1,15 @@
 # CRM Software
 
+## Login Creds
+## ADMIN
+- admin@gmail.com
+- admin@123
+
+## USER
+- harshil@gmail.com
+- harshil@123
+
+
 ## Tech Stack
 - React (Hooks)
 - Express.js
@@ -20,4 +30,24 @@
 ```bash
 cd backend
 npm install
-npm start
+nodemon server.js
+
+
+### Frontend
+cd frontend
+npm install
+npm run dev
+
+## Edit .env file URL's based on Local and Live Server
+
+## SMS Functionality [ for desktop ]
+- Only works if the contact number is registered on Twilio.
+- Same for Calls for desktop apps
+
+## sms calls works for mobile
+
+## Attendance check in check out only works at Script India Office
+
+
+
+

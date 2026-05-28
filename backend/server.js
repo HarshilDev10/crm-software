@@ -39,7 +39,17 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const cron = require("node-cron");
 const twilio = require("twilio");
+const nodemailer = require("nodemailer");
 const { uploadMultipleToCloudinary } = require("./utils/cloudinaryUpload");
+
+// --- NODEMAILER TRANSPORTER ---
+const transporter = nodemailer.createTransport({
+  service: "gmail",
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
+  },
+});
 
 
 const client = twilio(
@@ -331,6 +341,123 @@ app.post('/login', (req, res) => {
       role: user.role   // VERY IMPORTANT
     });
   });
+});
+
+// ================== FORGOT PASSWORD FLOW ==================
+
+// 1. SEND OTP
+app.post("/forgot-password", (req, res) => {
+  const { email } = req.body;
+
+  if (!email) {
+    return res.status(400).json({ message: "Email is required" });
+  }
+
+  // Check if user exists
+  db.query("SELECT id FROM users WHERE email = ?", [email], (err, results) => {
+    if (err) return res.status(500).json({ error: err.message });
+    if (results.length === 0) {
+      return res.status(404).json({ message: "User with this email does not exist" });
+    }
+
+    const userId = results[0].id;
+    const otp = Math.floor(100000 + Math.random() * 900000).toString(); // 6-digit OTP
+    const expiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes from now
+
+    // Store OTP in database
+    db.query(
+      "UPDATE users SET reset_otp = ?, otp_expiry = ? WHERE id = ?",
+      [otp, expiry, userId],
+      (err) => {
+        if (err) return res.status(500).json({ error: err.message });
+
+        // Send Email
+        const mailOptions = {
+          from: process.env.EMAIL_USER,
+          to: email,
+          subject: "Password Reset OTP - CRM Software",
+          html: `
+            <div style="font-family: Arial, sans-serif; padding: 20px; color: #333;">
+              <h2 style="color: #2563eb;">Password Reset Request</h2>
+              <p>You requested a password reset for your CRM account. Use the OTP below to proceed:</p>
+              <div style="background: #f1f5f9; padding: 15px; border-radius: 8px; font-size: 24px; font-weight: bold; letter-spacing: 5px; text-align: center; margin: 20px 0;">
+                ${otp}
+              </div>
+              <p>This OTP is valid for 10 minutes. If you did not request this, please ignore this email.</p>
+              <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
+              <p style="font-size: 12px; color: #64748b;">This is an automated message, please do not reply.</p>
+            </div>
+          `,
+        };
+
+        transporter.sendMail(mailOptions, (error, info) => {
+          if (error) {
+            console.error("Email Error:", error);
+            return res.status(500).json({ message: "Failed to send OTP email" });
+          }
+          res.json({ success: true, message: "OTP sent to your email" });
+        });
+      }
+    );
+  });
+});
+
+// 2. VERIFY OTP
+app.post("/verify-otp", (req, res) => {
+  const { email, otp } = req.body;
+
+  if (!email || !otp) {
+    return res.status(400).json({ message: "Email and OTP are required" });
+  }
+
+  db.query(
+    "SELECT id FROM users WHERE email = ? AND reset_otp = ? AND otp_expiry > NOW()",
+    [email, otp],
+    (err, results) => {
+      if (err) return res.status(500).json({ error: err.message });
+      if (results.length === 0) {
+        return res.status(400).json({ message: "Invalid or expired OTP" });
+      }
+      res.json({ success: true, message: "OTP verified successfully" });
+    }
+  );
+});
+
+// 3. RESET PASSWORD
+app.post("/reset-password", async (req, res) => {
+  const { email, otp, newPassword } = req.body;
+
+  if (!email || !otp || !newPassword) {
+    return res.status(400).json({ message: "All fields are required" });
+  }
+
+  try {
+    // Re-verify OTP to be safe
+    db.query(
+      "SELECT id FROM users WHERE email = ? AND reset_otp = ? AND otp_expiry > NOW()",
+      [email, otp],
+      async (err, results) => {
+        if (err) return res.status(500).json({ error: err.message });
+        if (results.length === 0) {
+          return res.status(400).json({ message: "Session expired or invalid. Please try again." });
+        }
+
+        const userId = results[0].id;
+        const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+        db.query(
+          "UPDATE users SET password = ?, reset_otp = NULL, otp_expiry = NULL WHERE id = ?",
+          [hashedPassword, userId],
+          (err) => {
+            if (err) return res.status(500).json({ error: err.message });
+            res.json({ success: true, message: "Password reset successful! You can now login." });
+          }
+        );
+      }
+    );
+  } catch (err) {
+    res.status(500).json({ error: "Internal Server Error" });
+  }
 });
 
 //AUTHENTICATION MIDDLEWARE (VERIFY JWT TOKEN)
@@ -2502,9 +2629,9 @@ app.get('/attendance/status', verifyToken, (req, res) => {
   const userId = req.user.id;
   const today = new Date(new Date().getTime() + (5.5 * 60 * 60 * 1000)).toISOString().split('T')[0];
 
-  const sql = "SELECT * FROM attendance WHERE user_id = ? AND date = ?";
+  const sql = "SELECT * FROM attendance WHERE user_id = ? AND `date` = ?";
   db.query(sql, [userId, today], (err, result) => {
-    if (err) return res.status(500).json({ error: "DB Error" });
+    if (err) return res.status(500).json({ error: err.message });
     if (result.length === 0) return res.json({ check_in: null, check_out: null });
     res.json(result[0]);
   });
@@ -2513,9 +2640,9 @@ app.get('/attendance/status', verifyToken, (req, res) => {
 // GET MY ATTENDANCE LOGS
 app.get('/attendance/my-logs', verifyToken, (req, res) => {
   const userId = req.user.id;
-  const sql = "SELECT * FROM attendance WHERE user_id = ? ORDER BY date DESC LIMIT 30";
+  const sql = "SELECT * FROM attendance WHERE user_id = ? ORDER BY `date` DESC LIMIT 30";
   db.query(sql, [userId], (err, result) => {
-    if (err) return res.status(500).json({ error: "DB Error" });
+    if (err) return res.status(500).json({ error: err.message });
     res.json(result);
   });
 });
@@ -2539,7 +2666,7 @@ app.get('/attendance/my-summary', verifyToken, (req, res) => {
   `;
 
   db.query(sql, [userId, month, year], (err, result) => {
-    if (err) return res.status(500).json({ error: "DB Error" });
+    if (err) return res.status(500).json({ error: err.message });
     res.json(result[0] || { total_recorded_days: 0, present: 0, late: 0, half_day: 0, overtime: 0 });
   });
 });
@@ -2561,8 +2688,8 @@ app.post('/attendance/check-in', verifyToken, (req, res) => {
   }
 
   // Check if already checked in
-  db.query("SELECT id FROM attendance WHERE user_id = ? AND date = ?", [userId, today], (err, result) => {
-    if (err) return res.status(500).json({ error: "DB Error" });
+  db.query("SELECT id FROM attendance WHERE user_id = ? AND `date` = ?", [userId, today], (err, result) => {
+    if (err) return res.status(500).json({ error: err.message });
     if (result.length > 0) return res.status(400).json({ error: "Already checked in today" });
 
     // Determine Status based on time
@@ -2598,8 +2725,8 @@ app.post('/attendance/check-out', verifyToken, (req, res) => {
   const userId = req.user.id;
   const today = new Date(new Date().getTime() + (5.5 * 60 * 60 * 1000)).toISOString().split('T')[0];
 
-  db.query("SELECT id, check_in FROM attendance WHERE user_id = ? AND date = ? AND check_out IS NULL", [userId, today], (err, result) => {
-    if (err) return res.status(500).json({ error: "DB Error" });
+  db.query("SELECT id, check_in, status FROM attendance WHERE user_id = ? AND `date` = ? AND check_out IS NULL", [userId, today], (err, result) => {
+    if (err) return res.status(500).json({ error: err.message });
     if (result.length === 0) return res.status(400).json({ error: "No active check-in found" });
 
     const checkInTime = new Date(result[0].check_in);
@@ -2614,10 +2741,8 @@ app.post('/attendance/check-out', verifyToken, (req, res) => {
     if (checkoutMinutes < 780) { // Before 1:00 PM
       finalStatus = 'HALF_DAY';
     } else if (checkoutMinutes >= 1080) { // After 6:00 PM
-      // Only set OVERTIME if it's not Late or Half-Day
-      if (checkInStatus !== 'LATE' && checkInStatus !== 'HALF_DAY') {
-        finalStatus = 'OVERTIME';
-      }
+      // Note: 'OVERTIME' removed as it's not in the DB ENUM and causes errors
+      // Keeping it as 'PRESENT' (or 'LATE'/'HALF_DAY' if that was the check-in status)
     }
 
     const sql = "UPDATE attendance SET check_out = NOW(), total_hours = ?, status = ? WHERE id = ?";
@@ -2646,12 +2771,12 @@ app.get('/admin/attendance', verifyToken, authorize('admin'), (req, res) => {
   const sql = `
     SELECT u.id, u.name, u.role, a.check_in, a.check_out, a.total_hours, a.status 
     FROM users u
-    LEFT JOIN attendance a ON u.id = a.user_id AND a.date = ?
+    LEFT JOIN attendance a ON u.id = a.user_id AND a.\`date\` = ?
     WHERE u.role != 'admin'
   `;
 
   db.query(sql, [targetDate], (err, result) => {
-    if (err) return res.status(500).json({ error: "DB Error" });
+    if (err) return res.status(500).json({ error: err.message });
     res.json(result);
   });
 });
@@ -2708,7 +2833,7 @@ app.get('/admin/leave-requests', verifyToken, authorize('admin'), (req, res) => 
   sql += " ORDER BY lr.applied_at DESC";
 
   db.query(sql, params, (err, result) => {
-    if (err) return res.status(500).json({ error: "DB Error" });
+    if (err) return res.status(500).json({ error: err.message });
     res.json(result);
   });
 });
