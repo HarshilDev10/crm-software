@@ -107,7 +107,11 @@ const NotificationPanel = ({ dark = false }) => {
                     }`}
                 aria-label="Notifications"
             >
+<<<<<<< HEAD
                 <FiBell size={20} className="group-hover:rotate-12 transition-transform" />
+=======
+                <FiBell size={22} className={`group-hover:rotate-12 transition-transform ${unread > 0 ? "animate-bounce" : ""}`} />
+>>>>>>> e130124fef02d5c9c5fe2d4082a7b21763e295a0
                 {unread > 0 && (
                     <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 bg-rose-500 text-white text-[10px] font-black rounded-full flex items-center justify-center border-2 border-white shadow-lg">
                         {unread > 99 ? "99+" : unread}
@@ -157,7 +161,11 @@ const NotificationPanel = ({ dark = false }) => {
                         </div>
 
                         {/* NOTIFICATION LIST */}
+<<<<<<< HEAD
                         <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar py-3 px-4 space-y-2">
+=======
+                        <div className="flex-1 overflow-y-auto custom-scrollbar py-3 px-4 space-y-2 max-h-[60vh] sm:max-h-full">
+>>>>>>> e130124fef02d5c9c5fe2d4082a7b21763e295a0
                             {loading ? (
                                 <div className="flex items-center justify-center py-12">
                                     <div className="w-8 h-8 border-2 border-blue-200 border-t-blue-600 rounded-full animate-spin" />

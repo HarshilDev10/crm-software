@@ -12,18 +12,34 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+<<<<<<< HEAD
     "archiver": "^7.0.1",
     "axios": "^1.13.5",
     "bcrypt": "^6.0.0",
+=======
+    "@faker-js/faker": "^10.2.0",
+    "archiver": "^7.0.1",
+    "axios": "^1.13.5",
+    "bcrypt": "^6.0.0",
+    "body-parser": "^2.2.1",
+>>>>>>> e130124fef02d5c9c5fe2d4082a7b21763e295a0
     "cloudinary": "^1.41.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^5.2.1",
+<<<<<<< HEAD
+=======
+    "express-fileupload": "^1.5.2",
+>>>>>>> e130124fef02d5c9c5fe2d4082a7b21763e295a0
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.0.2",
     "multer-storage-cloudinary": "^4.0.0",
     "mysql2": "^3.15.3",
+<<<<<<< HEAD
+=======
+    "node-cron": "^4.2.1",
+>>>>>>> e130124fef02d5c9c5fe2d4082a7b21763e295a0
     "nodemailer": "^8.0.3",
     "nodemon": "^3.1.11",
     "socket.io": "^4.8.3",
