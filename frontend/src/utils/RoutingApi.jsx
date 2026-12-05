@@ -21,4 +21,30 @@ const api = axios.create({
   timeout: 60000,
 });
 
+// Broadcast session expiry when any protected endpoint returns 401 after idle timeout
+const PUBLIC_AUTH_PATHS = [
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/verify-otp",
+  "/reset-password",
+  "/auth/session",
+  "/logout",
+];
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error.response?.status;
+    const reqUrl = String(error.config?.url || "");
+    const isPublicAuthRequest = PUBLIC_AUTH_PATHS.some((path) => reqUrl.includes(path));
+
+    if (status === 401 && !isPublicAuthRequest && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("crm:session-expired"));
+    }
+
+    return Promise.reject(error);
+  }
+);
+
 export default api;

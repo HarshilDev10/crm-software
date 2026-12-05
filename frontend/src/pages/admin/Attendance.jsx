@@ -4,6 +4,7 @@ import { FiCalendar, FiCheckCircle, FiClock, FiCrosshair, FiMapPin, FiSave, FiXC
 import api from "../../utils/RoutingApi";
 import useSocket from "../../hooks/useSocket";
 import { formatDate, formatTime, toInputDate } from "../../utils/formatters";
+import { getCurrentCoordinates } from "../../utils/location";
 import PageHeader from "../../components/common/PageHeader";
 import Badge from "../../components/common/Badge";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
@@ -83,33 +84,26 @@ const Attendance = () => {
     }
   };
 
-  const handleUseCurrentLocation = () => {
-    if (!navigator.geolocation) {
-      toast.error("Geolocation is not supported by your browser");
-      return;
-    }
-
+  const handleUseCurrentLocation = async () => {
     toast.loading("Detecting your current GPS location...", { id: "office-geo" });
 
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const { latitude, longitude } = position.coords;
-        toast.dismiss("office-geo");
-        await handleSaveOfficeLocation({
-          latitude,
-          longitude,
-          radius_meters: Number(officeForm.radius_meters) || 200,
-        });
-      },
-      (error) => {
-        const msg =
-          error.code === error.TIMEOUT
-            ? "Location request timed out. Please try again."
-            : "Location access denied. Please allow browser location access.";
-        toast.error(msg, { id: "office-geo" });
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-    );
+    try {
+      const { latitude, longitude } = await getCurrentCoordinates();
+      toast.dismiss("office-geo");
+      await handleSaveOfficeLocation({
+        latitude,
+        longitude,
+        radius_meters: Number(officeForm.radius_meters) || 200,
+      });
+    } catch (error) {
+      const msg =
+        error.code === 3
+          ? "Location request timed out. Please try again."
+          : error.code === 1
+          ? "Location access denied. Please allow browser location access."
+          : error.message || "Unable to detect current location.";
+      toast.error(msg, { id: "office-geo" });
+    }
   };
 
   const handleManualLocationSubmit = async (e) => {

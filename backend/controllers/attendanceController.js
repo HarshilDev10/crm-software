@@ -7,7 +7,7 @@ const {
   calculateDistanceKm,
 } = require("../utils/geoHelper");
 
-// Ensure the optional office_settings table exists cleanly on both local MySQL and TiDB Cloud
+// Ensure the optional office_settings table exists cleanly on both local and Railway MySQL
 async function ensureOfficeSettingsTable() {
   await db.query(`
     CREATE TABLE IF NOT EXISTS office_settings (
@@ -138,9 +138,11 @@ async function checkIn(req, res) {
     );
 
     if (distanceKm > officeLocation.radiusKm) {
-      return res
-        .status(403)
-        .json({ error: "You aren't at your office. Please go to office 😊" });
+      const distanceMeters = Math.round(distanceKm * 1000);
+      const allowedMeters = Math.round(officeLocation.radiusKm * 1000);
+      return res.status(403).json({
+        error: `You are ${distanceMeters}m away from the office (allowed radius: ${allowedMeters}m).`,
+      });
     }
 
     const [existing] = await db.query(
@@ -212,8 +214,8 @@ async function checkOut(req, res) {
       finalStatus = "HALF_DAY";
     }
 
-    // Calculate working hours directly inside MySQL/TiDB using NOW() so Node vs DB timezone
-    // differences (e.g. local IST Node + UTC TiDB Cloud) never skew total_hours.
+    // Calculate working hours directly inside MySQL using NOW() so Node vs DB timezone
+    // differences (e.g. local IST Node + UTC Railway MySQL) never skew total_hours.
     await db.query(
       `UPDATE attendance
        SET check_out = NOW(),

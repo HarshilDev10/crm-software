@@ -32,13 +32,13 @@ ALTER TABLE `call_history`
 
 
 -- ------------------------------------------------------------
--- PART B: Attendance Schema Fix (TiDB / MySQL), Deduplication & Unique Constraint
+-- PART B: Attendance Schema Fix (MySQL), Deduplication & Unique Constraint
 -- ------------------------------------------------------------
 
 -- 1. Ensure check_in and check_out are DATETIME NULL DEFAULT NULL
 --    (Actual values are 19-char 'YYYY-MM-DD HH:MM:SS' timestamps, or NULL when not yet checked out.)
---    If TiDB Cloud created check_in/check_out as VARCHAR(5) or TIME, this upgrades them safely
---    without deleting or truncating any existing attendance records.
+--    If an existing table created check_in/check_out as VARCHAR(5) or TIME, this upgrades them
+--    safely without deleting or truncating any existing attendance records.
 ALTER TABLE `attendance`
   MODIFY COLUMN `check_in` DATETIME NULL DEFAULT NULL,
   MODIFY COLUMN `check_out` DATETIME NULL DEFAULT NULL;

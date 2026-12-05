@@ -4,6 +4,7 @@ import { FiCalendar, FiCheckCircle, FiLogOut, FiPlus } from "react-icons/fi";
 import api from "../../utils/RoutingApi";
 import useSocket from "../../hooks/useSocket";
 import { formatDate, formatTime, toInputDate } from "../../utils/formatters";
+import { getCurrentCoordinates } from "../../utils/location";
 import PageHeader from "../../components/common/PageHeader";
 import Badge from "../../components/common/Badge";
 import Modal from "../../components/common/Modal";
@@ -52,37 +53,38 @@ const MyAttendance = () => {
   useSocket("attendance:updated", fetchData);
   useSocket("leave:updated", fetchData);
 
-  const handleCheckIn = () => {
-    if (!navigator.geolocation) {
-      toast.error("Geolocation is not supported by your browser");
-      return;
-    }
+  useEffect(() => {
+    const handleLocalAttendanceUpdate = () => fetchData();
+    window.addEventListener("crm:attendance-updated", handleLocalAttendanceUpdate);
+    return () => {
+      window.removeEventListener("crm:attendance-updated", handleLocalAttendanceUpdate);
+    };
+  }, [fetchData]);
 
+  const handleCheckIn = async () => {
     toast.loading("Verifying office location...", { id: "geo" });
 
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const { latitude, longitude } = position.coords;
-        try {
-          setCheckingIn(true);
-          const res = await api.post("/attendance/check-in", { latitude, longitude });
-          toast.success(res.data?.message || "Checked in successfully!", { id: "geo" });
-          fetchData();
-        } catch (err) {
-          toast.error(err.response?.data?.error || "Failed to check in", { id: "geo" });
-        } finally {
-          setCheckingIn(false);
-        }
-      },
-      (error) => {
-        const msg =
-          error.code === error.TIMEOUT
+    try {
+      setCheckingIn(true);
+      const { latitude, longitude } = await getCurrentCoordinates();
+      const res = await api.post("/attendance/check-in", { latitude, longitude });
+      toast.success(res.data?.message || "Checked in successfully!", { id: "geo" });
+      window.dispatchEvent(new CustomEvent("crm:attendance-updated"));
+      fetchData();
+    } catch (err) {
+      let msg = err.response?.data?.error || "Failed to check in";
+      if (!err.response) {
+        msg =
+          err.code === 3
             ? "Location request timed out. Please try again."
-            : "Location access denied. Please allow location to check in.";
-        toast.error(msg, { id: "geo" });
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-    );
+            : err.code === 1
+            ? "Location access denied. Please allow browser location to check in."
+            : err.message || msg;
+      }
+      toast.error(msg, { id: "geo" });
+    } finally {
+      setCheckingIn(false);
+    }
   };
 
   const handleCheckOut = async () => {

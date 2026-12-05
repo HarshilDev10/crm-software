@@ -10,7 +10,7 @@ const cleanEnv = (value) => {
   return value;
 };
 
-// Parse Railway / TiDB connection URL if separate MYSQLHOST variables are not provided
+// Parse Railway connection URL if separate MYSQLHOST variables are not provided
 function getConnectionSettings() {
   const hostFromEnv = cleanEnv(process.env.MYSQLHOST);
   const userFromEnv = cleanEnv(process.env.MYSQLUSER);
@@ -42,7 +42,7 @@ function getConnectionSettings() {
         port: parseInt(parsed.port || "3306", 10),
       };
     } catch (error) {
-      console.error("Invalid database connection URL:", error.message);
+      console.error("Invalid MySQL connection URL:", error.message);
     }
   }
 
@@ -55,26 +55,17 @@ function getConnectionSettings() {
   };
 }
 
-// Resolve TLS/SSL configuration safely across TiDB Cloud, Railway MySQL, and local MySQL
-function buildSslConfig(dbHost) {
+// Configure optional SSL for Railway MySQL proxy when MYSQL_SSL=true; keep local MySQL plain
+function buildSslConfig() {
   const sslFlag = (cleanEnv(process.env.MYSQL_SSL) || "").toLowerCase();
-  const isTiDb = typeof dbHost === "string" && dbHost.includes("tidbcloud.com");
-
-  if (sslFlag === "false" || sslFlag === "0") {
-    return undefined;
-  }
-
-  const shouldUseSsl = sslFlag === "true" || sslFlag === "1" || isTiDb;
-  if (!shouldUseSsl) {
+  if (sslFlag !== "true" && sslFlag !== "1") {
     return undefined;
   }
 
   const caValue = cleanEnv(process.env.MYSQL_SSL_CA);
   const rejectFlag = (cleanEnv(process.env.MYSQL_SSL_REJECT_UNAUTHORIZED) || "").toLowerCase();
 
-  // Verify certificates strictly for TiDB Cloud or when a custom CA is supplied;
-  // allow self-signed proxy certificates (such as Railway MySQL) unless explicitly required.
-  let rejectUnauthorized = isTiDb || Boolean(caValue);
+  let rejectUnauthorized = Boolean(caValue);
   if (rejectFlag === "true") rejectUnauthorized = true;
   if (rejectFlag === "false") rejectUnauthorized = false;
 
@@ -93,7 +84,7 @@ function buildSslConfig(dbHost) {
 }
 
 const { host, user, password, database, port } = getConnectionSettings();
-const sslConfig = buildSslConfig(host);
+const sslConfig = buildSslConfig();
 
 const poolConfig = {
   host,
@@ -113,7 +104,7 @@ if (sslConfig) {
   poolConfig.ssl = sslConfig;
 }
 
-// Create a reusable MySQL / TiDB connection pool so multiple requests share connections
+// Create a reusable MySQL connection pool for both Railway and local MySQL
 const pool = mysql.createPool(poolConfig);
 
 // Export the promise-based interface so controllers can use async/await cleanly

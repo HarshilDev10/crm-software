@@ -52,6 +52,14 @@ const UserDashboard = () => {
   useSocket("followup:created", fetchDashboard);
   useSocket("attendance:updated", fetchDashboard);
 
+  useEffect(() => {
+    const handleLocalAttendanceUpdate = () => fetchDashboard();
+    window.addEventListener("crm:attendance-updated", handleLocalAttendanceUpdate);
+    return () => {
+      window.removeEventListener("crm:attendance-updated", handleLocalAttendanceUpdate);
+    };
+  }, [fetchDashboard]);
+
   if (loading) {
     return <LoadingSpinner label="Loading your workspace..." />;
   }

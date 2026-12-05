@@ -1,7 +1,7 @@
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const db = require("../config/db");
-const { getJwtSecret, getCookieOptions } = require("../middleware/authMiddleware");
+const { getJwtSecret, getCookieOptions, issueSessionCookie } = require("../middleware/authMiddleware");
 const { uploadToCloudinary } = require("../utils/cloudinaryUpload");
 const { sendOtpEmail } = require("../utils/mailer");
 
@@ -89,17 +89,8 @@ async function login(req, res) {
       return res.status(401).json({ message: "Invalid email or password" });
     }
 
-    // Sign a short-lived token containing only non-sensitive identity claims
-    const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role },
-      getJwtSecret(),
-      { expiresIn: "1d" }
-    );
-
-    res.cookie("token", token, {
-      ...getCookieOptions(req),
-      maxAge: 24 * 60 * 60 * 1000,
-    });
+    // Sign a 10-minute sliding session cookie containing only non-sensitive identity claims
+    issueSessionCookie(res, req, user);
 
     return res.json({
       id: user.id,
@@ -156,6 +147,9 @@ async function getSession(req, res) {
     if (rows.length === 0) {
       return res.json({ authenticated: false, user: null });
     }
+
+    // Refresh sliding 10-minute session cookie during active session heartbeat
+    issueSessionCookie(res, req, rows[0]);
 
     return res.json({ authenticated: true, user: rows[0] });
   } catch {

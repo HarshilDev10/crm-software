@@ -1,6 +1,8 @@
 const jwt = require("jsonwebtoken");
 
-// Read and clean JWT secret from environment; server startup already verifies it exists
+const SESSION_IDLE_MS = 10 * 60 * 1000; // 10-minute sliding inactivity expiration
+
+// Read and clean JWT secret from environment; server startup checks it exists
 const getJwtSecret = () => {
   return process.env.JWT_SECRET.trim().replace(/;$/, "");
 };
@@ -21,7 +23,23 @@ const getCookieOptions = (req) => {
   };
 };
 
-// Verify the JWT stored in the cookie before allowing access to protected routes
+// Sign a 10-minute sliding JWT and write it to the HTTP-only cookie
+const issueSessionCookie = (res, req, payload) => {
+  const token = jwt.sign(
+    { id: payload.id, email: payload.email, role: payload.role },
+    getJwtSecret(),
+    { expiresIn: "10m" }
+  );
+
+  res.cookie("token", token, {
+    ...getCookieOptions(req),
+    maxAge: SESSION_IDLE_MS,
+  });
+
+  return token;
+};
+
+// Verify the JWT cookie and refresh the 10-minute sliding expiration on active requests
 const verifyToken = (req, res, next) => {
   const token = req.cookies && req.cookies.token;
 
@@ -31,10 +49,12 @@ const verifyToken = (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, getJwtSecret());
-    // Attach the decoded user info (id, email, role) so controllers know who is logged in
+    // Attach decoded user identity (id, email, role) so controllers know who is logged in
     req.user = decoded;
+    // Slide the 10-minute session window forward on every valid authenticated request
+    issueSessionCookie(res, req, decoded);
     next();
-  } catch (error) {
+  } catch {
     return res.status(401).json({ message: "Session expired or invalid token" });
   }
 };
@@ -50,9 +70,10 @@ const authorize = (...allowedRoles) => {
 };
 
 module.exports = {
+  SESSION_IDLE_MS,
   getJwtSecret,
   getCookieOptions,
+  issueSessionCookie,
   verifyToken,
   authorize,
 };
-

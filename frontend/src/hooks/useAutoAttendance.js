@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import toast from "react-hot-toast";
 import api from "../utils/RoutingApi";
+import { getCurrentCoordinates } from "../utils/location";
 
 const RECHECK_COOLDOWN_MS = 60 * 1000; // Wait at least 1 minute between tab-focus re-checks
 
@@ -19,7 +20,6 @@ const useAutoAttendance = (user) => {
       const now = Date.now();
       if (isCheckingRef.current) return;
       if (!force && now - lastAttemptRef.current < RECHECK_COOLDOWN_MS) return;
-      if (typeof navigator === "undefined" || !navigator.geolocation) return;
 
       isCheckingRef.current = true;
       lastAttemptRef.current = now;
@@ -28,34 +28,24 @@ const useAutoAttendance = (user) => {
         const statusRes = await api.get("/attendance/status");
         // Skip geolocation lookup if the employee is already checked in today
         if (statusRes.data?.check_in) {
-          isCheckingRef.current = false;
           return;
         }
 
-        navigator.geolocation.getCurrentPosition(
-          async (position) => {
-            try {
-              const { latitude, longitude } = position.coords;
-              const res = await api.post("/attendance/check-in", {
-                latitude,
-                longitude,
-                auto: true,
-              });
-              if (res.data?.success) {
-                toast.success(res.data.message || "Attendance marked automatically!");
-              }
-            } catch {
-              // Fail silently during automatic background check-in if outside office radius
-            } finally {
-              isCheckingRef.current = false;
-            }
-          },
-          () => {
-            isCheckingRef.current = false;
-          },
-          { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-        );
+        const { latitude, longitude } = await getCurrentCoordinates();
+        const res = await api.post("/attendance/check-in", {
+          latitude,
+          longitude,
+          auto: true,
+        });
+
+        if (res.data?.success) {
+          toast.success(res.data.message || "Attendance marked automatically!");
+          // Notify active Attendance & Dashboard views even when Socket.io is inactive (e.g. Vercel)
+          window.dispatchEvent(new CustomEvent("crm:attendance-updated"));
+        }
       } catch {
+        // Fail silently during automatic background check-in if outside office radius or permission denied
+      } finally {
         isCheckingRef.current = false;
       }
     };
@@ -81,4 +71,3 @@ const useAutoAttendance = (user) => {
 };
 
 export default useAutoAttendance;
-
