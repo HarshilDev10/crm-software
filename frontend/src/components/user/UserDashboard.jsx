@@ -81,11 +81,19 @@ const UserDashboard = () => {
   const dayOfMonth = nowIST.getUTCDate();
   const absentDays = Math.max(0, dayOfMonth - Number(attendance.total_recorded_days || 0));
 
+  const attendanceMetrics = [
+    { label: "Present", value: attendance.present || 0, dot: "bg-emerald-500" },
+    { label: "Late", value: attendance.late || 0, dot: "bg-amber-500" },
+    { label: "Half Day", value: attendance.half_day || 0, dot: "bg-indigo-500" },
+    { label: "Absent (Est.)", value: absentDays, dot: "bg-rose-500" },
+    { label: "Total Logs", value: attendance.total_recorded_days || 0, dot: "bg-blue-500" },
+  ];
+
   return (
     <div>
       <PageHeader
-        title="My Dashboard"
-        subtitle="Track your assigned leads, pending tasks, projects, and attendance."
+        title="Dashboard"
+        subtitle="Track your assigned leads, tasks, projects, and attendance."
       />
 
       {/* KPI Grid */}
@@ -94,7 +102,7 @@ const UserDashboard = () => {
           title="My Leads"
           value={leads.length}
           subtitle={`${leads.filter((l) => l.lead_status === "CONVERTED").length} converted`}
-          badgeText="Open Leads"
+          badgeText="View all"
           icon={FiUsers}
           color="blue"
           to="/user/leads"
@@ -103,7 +111,7 @@ const UserDashboard = () => {
           title="Pending Tasks"
           value={activeTasks.length}
           subtitle={`${tasks.filter((t) => t.status === "COMPLETED").length} completed`}
-          badgeText="Open Tasks"
+          badgeText="View all"
           icon={FiCheckCircle}
           color="emerald"
           to="/user/tasks"
@@ -111,8 +119,8 @@ const UserDashboard = () => {
         <StatCard
           title="Active Projects"
           value={activeProjects.length}
-          subtitle={`${projects.length} total assigned`}
-          badgeText="Open Projects"
+          subtitle={`${projects.length} assigned`}
+          badgeText="View all"
           icon={FiBriefcase}
           color="indigo"
           to="/user/projects"
@@ -120,8 +128,8 @@ const UserDashboard = () => {
         <StatCard
           title="Upcoming Meetings"
           value={upcomingMeetings.length}
-          subtitle={`${meetings.length} total scheduled`}
-          badgeText="Open Meetings"
+          subtitle={`${meetings.length} scheduled`}
+          badgeText="View all"
           icon={FiCalendar}
           color="amber"
           to="/user/meetings"
@@ -130,11 +138,13 @@ const UserDashboard = () => {
 
       {/* Recent Leads & Pending Tasks (Uniform Height + Scrollable Records) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm h-[340px] lg:h-[360px] flex flex-col">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-xs h-[340px] lg:h-[360px] flex flex-col">
           <div className="flex justify-between items-center mb-3 pb-3 border-b border-slate-100 shrink-0">
-            <div>
-              <h2 className="text-base font-bold text-slate-800">Recent Assigned Leads</h2>
-              <p className="text-xs text-slate-400">Scroll to view assigned leads</p>
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-bold text-slate-800">Recent Leads</h2>
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                {leads.length}
+              </span>
             </div>
             <Link to="/user/leads" className="text-xs font-semibold text-blue-600 hover:underline">
               View All
@@ -150,7 +160,7 @@ const UserDashboard = () => {
               {leads.slice(0, 12).map((lead) => (
                 <div key={lead.id} className="py-3 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-full bg-blue-50 text-blue-600 font-bold text-sm flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-full bg-blue-50 text-blue-600 font-bold text-xs flex items-center justify-center shrink-0 border border-blue-100">
                       {lead.name.charAt(0).toUpperCase()}
                     </div>
                     <div className="min-w-0">
@@ -165,11 +175,13 @@ const UserDashboard = () => {
           )}
         </div>
 
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm h-[340px] lg:h-[360px] flex flex-col">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-xs h-[340px] lg:h-[360px] flex flex-col">
           <div className="flex justify-between items-center mb-3 pb-3 border-b border-slate-100 shrink-0">
-            <div>
+            <div className="flex items-center gap-2">
               <h2 className="text-base font-bold text-slate-800">Pending Tasks</h2>
-              <p className="text-xs text-slate-400">Scroll to view active tasks</p>
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                {activeTasks.length}
+              </span>
             </div>
             <Link to="/user/tasks" className="text-xs font-semibold text-blue-600 hover:underline">
               View All
@@ -185,17 +197,18 @@ const UserDashboard = () => {
               {activeTasks.slice(0, 12).map((task) => (
                 <div
                   key={task.id}
-                  className="p-3.5 rounded-xl border border-slate-200 hover:border-blue-200 transition-colors"
+                  className="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:border-blue-200 transition-colors"
                 >
-                  <div className="flex justify-between items-start gap-2">
-                    <p className="text-sm font-semibold text-slate-800">{task.title}</p>
-                    <Badge>{task.priority}</Badge>
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-sm font-semibold text-slate-800 truncate">{task.title}</p>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Badge>{task.priority}</Badge>
+                      <Badge>{task.status}</Badge>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between mt-2.5 text-xs text-slate-500">
-                    <span className="flex items-center gap-1.5">
-                      <FiClock size={13} /> Due {formatDate(task.due_date)}
-                    </span>
-                    <Badge>{task.status}</Badge>
+                  <div className="flex items-center gap-1.5 mt-2 text-xs text-slate-500">
+                    <FiClock size={12} />
+                    <span>Due {formatDate(task.due_date)}</span>
                   </div>
                 </div>
               ))}
@@ -205,37 +218,31 @@ const UserDashboard = () => {
       </div>
 
       {/* Monthly Attendance Summary */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+      <div className="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-xs">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
-            <FiCalendar className="text-blue-600" /> Monthly Attendance Summary
+            <FiCalendar className="text-blue-600" size={17} /> Monthly Attendance Summary
           </h2>
           <Link to="/user/attendance" className="text-xs font-semibold text-blue-600 hover:underline">
-            Mark / View Logs
+            View Logs
           </Link>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-          <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200">
-            <p className="text-xs font-semibold text-emerald-700 uppercase">Present</p>
-            <p className="text-2xl font-bold text-emerald-800 mt-1">{attendance.present || 0}</p>
-          </div>
-          <div className="p-4 rounded-xl bg-amber-50 border border-amber-200">
-            <p className="text-xs font-semibold text-amber-700 uppercase">Late</p>
-            <p className="text-2xl font-bold text-amber-800 mt-1">{attendance.late || 0}</p>
-          </div>
-          <div className="p-4 rounded-xl bg-indigo-50 border border-indigo-200">
-            <p className="text-xs font-semibold text-indigo-700 uppercase">Half Day</p>
-            <p className="text-2xl font-bold text-indigo-800 mt-1">{attendance.half_day || 0}</p>
-          </div>
-          <div className="p-4 rounded-xl bg-rose-50 border border-rose-200">
-            <p className="text-xs font-semibold text-rose-700 uppercase">Absent (Est.)</p>
-            <p className="text-2xl font-bold text-rose-800 mt-1">{absentDays}</p>
-          </div>
-          <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 col-span-2 sm:col-span-1">
-            <p className="text-xs font-semibold text-blue-700 uppercase">Total Logs</p>
-            <p className="text-2xl font-bold text-blue-800 mt-1">{attendance.total_recorded_days || 0}</p>
-          </div>
+          {attendanceMetrics.map((item, idx) => (
+            <div
+              key={item.label}
+              className={`p-4 rounded-xl bg-slate-50/70 border border-slate-200/80 ${
+                idx === attendanceMetrics.length - 1 ? "col-span-2 sm:col-span-1" : ""
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <span className={`w-2 h-2 rounded-full ${item.dot}`} />
+                <p className="text-xs font-semibold text-slate-500">{item.label}</p>
+              </div>
+              <p className="text-2xl font-bold text-slate-900 mt-1.5">{item.value}</p>
+            </div>
+          ))}
         </div>
       </div>
     </div>

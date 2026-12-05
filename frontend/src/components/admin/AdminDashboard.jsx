@@ -340,9 +340,11 @@ const AdminDashboard = () => {
         {/* Recent Leads Card (Scrollable) */}
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm h-[360px] lg:h-[380px] flex flex-col">
           <div className="flex items-center justify-between mb-3 pb-3 border-b border-slate-100 shrink-0">
-            <div>
+            <div className="flex items-center gap-2">
               <h2 className="text-base font-bold text-slate-800">Recent Leads</h2>
-              <p className="text-xs text-slate-400">Scroll to view latest prospects</p>
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                {(summary.recentLeads || []).length}
+              </span>
             </div>
             <button
               type="button"
@@ -374,9 +376,11 @@ const AdminDashboard = () => {
 
         {/* Recent Activities Feed (Scrollable) */}
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm h-[360px] lg:h-[380px] flex flex-col">
-          <div className="mb-3 pb-3 border-b border-slate-100 shrink-0">
+          <div className="flex items-center justify-between mb-3 pb-3 border-b border-slate-100 shrink-0">
             <h2 className="text-base font-bold text-slate-800">Recent Activities</h2>
-            <p className="text-xs text-slate-400">Scroll for latest leads, tasks &amp; meetings</p>
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+              {(summary.recentActivities || []).length}
+            </span>
           </div>
 
           {(summary.recentActivities || []).length === 0 ? (

@@ -1,46 +1,47 @@
 import { Link, useLocation } from "react-router-dom";
-import { FiLogOut, FiMenu, FiUser } from "react-icons/fi";
+import { FiChevronRight, FiLogOut, FiMenu, FiUser } from "react-icons/fi";
 import NotificationPanel from "../ui/NotificationPanel";
 
-// Map URL paths to clean, human-readable page titles in the top bar
-const PAGE_TITLES = {
-  "/admin/dashboard": "Dashboard",
-  "/admin/leads": "Leads Management",
-  "/admin/tasks": "Tasks Management",
-  "/admin/meetings": "Meetings",
-  "/admin/projects": "Projects",
-  "/admin/followups": "Follow-Ups",
-  "/admin/calendar": "Calendar",
-  "/admin/attendance": "Attendance & Leaves",
-  "/admin/report": "Project Reports",
-  "/admin/callhistory": "Call History",
-  "/admin/smshistory": "SMS History",
-  "/admin/users": "Users & Employees",
-  "/admin/departments": "Departments",
-  "/admin/designations": "Designations",
-  "/admin/profile": "My Profile",
-  "/user/dashboard": "Dashboard",
-  "/user/leads": "My Leads",
-  "/user/tasks": "My Tasks",
-  "/user/meetings": "My Meetings",
-  "/user/projects": "My Projects",
-  "/user/followups": "My Follow-Ups",
-  "/user/calendar": "My Calendar",
-  "/user/attendance": "My Attendance",
-  "/user/callhistory": "Call History",
-  "/user/smslogs": "SMS History",
-  "/user/profile": "My Profile",
+// Map URL paths to subtle breadcrumb labels (avoids duplicating the main PageHeader title below)
+const BREADCRUMBS = {
+  "/admin/dashboard": "Overview",
+  "/admin/leads": "CRM / Leads",
+  "/admin/tasks": "Work / Tasks",
+  "/admin/meetings": "Schedule / Meetings",
+  "/admin/projects": "Work / Projects",
+  "/admin/followups": "CRM / Follow-Ups",
+  "/admin/calendar": "Schedule / Calendar",
+  "/admin/attendance": "Team / Attendance",
+  "/admin/report": "Work / Reports",
+  "/admin/callhistory": "CRM / Call History",
+  "/admin/smshistory": "CRM / SMS History",
+  "/admin/users": "Team / Users",
+  "/admin/departments": "Team / Departments",
+  "/admin/designations": "Team / Designations",
+  "/admin/profile": "Account / Profile",
+  "/user/dashboard": "Overview",
+  "/user/leads": "CRM / Leads",
+  "/user/tasks": "Work / Tasks",
+  "/user/meetings": "Schedule / Meetings",
+  "/user/projects": "Work / Projects",
+  "/user/followups": "CRM / Follow-Ups",
+  "/user/calendar": "Schedule / Calendar",
+  "/user/attendance": "HR / Attendance",
+  "/user/callhistory": "CRM / Call History",
+  "/user/smslogs": "CRM / SMS History",
+  "/user/profile": "Account / Profile",
 };
 
 const Navbar = ({ user, onMenuOpen, onLogout }) => {
   const location = useLocation();
-  const pageTitle = PAGE_TITLES[location.pathname] || "CRM Workspace";
   const isAdmin = user?.role === "admin";
+  const portalLabel = isAdmin ? "Admin Portal" : "Employee Portal";
+  const sectionLabel = BREADCRUMBS[location.pathname] || "Workspace";
   const profilePath = isAdmin ? "/admin/profile" : "/user/profile";
 
   return (
-    <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-30 shrink-0">
-      {/* Left: Mobile Drawer Button & Page Title */}
+    <header className="h-16 bg-white/95 backdrop-blur-xs border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-30 shrink-0">
+      {/* Left: Mobile Drawer Button & Subtle Breadcrumb (single page heading stays in PageHeader) */}
       <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
@@ -48,17 +49,20 @@ const Navbar = ({ user, onMenuOpen, onLogout }) => {
           aria-label="Open navigation menu"
           className="lg:hidden p-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 transition-colors"
         >
-          <FiMenu size={20} />
+          <FiMenu size={19} />
         </button>
 
-        <h2 className="text-base sm:text-lg font-bold text-slate-800 truncate">{pageTitle}</h2>
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs sm:text-sm min-w-0">
+          <span className="font-semibold text-slate-500 hidden sm:inline">{portalLabel}</span>
+          <FiChevronRight size={14} className="text-slate-400 hidden sm:inline shrink-0" />
+          <span className="font-semibold text-slate-800 truncate">{sectionLabel}</span>
+        </nav>
       </div>
 
-      {/* Right: Notifications, Role Badge, Profile Pill, Logout */}
+      {/* Right: Notifications, Role Pill, Profile Link, Logout */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         <NotificationPanel />
 
-        {/* Role Information Badge */}
         <span
           className={`hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${
             isAdmin
@@ -69,7 +73,6 @@ const Navbar = ({ user, onMenuOpen, onLogout }) => {
           {isAdmin ? "Admin" : "Employee"}
         </span>
 
-        {/* User Profile Link */}
         <Link
           to={profilePath}
           className="flex items-center gap-2.5 pl-1.5 pr-2.5 py-1 rounded-xl hover:bg-slate-100 transition-colors"
@@ -85,16 +88,15 @@ const Navbar = ({ user, onMenuOpen, onLogout }) => {
             )}
           </div>
           <div className="hidden md:block text-left leading-tight">
-            <p className="text-xs font-semibold text-slate-800 max-w-[120px] truncate">
+            <p className="text-xs font-semibold text-slate-800 max-w-[130px] truncate">
               {user?.name || "User"}
             </p>
-            <p className="text-[11px] text-slate-500 max-w-[120px] truncate">
+            <p className="text-[11px] text-slate-500 max-w-[130px] truncate">
               {user?.email || ""}
             </p>
           </div>
         </Link>
 
-        {/* Logout Button */}
         <button
           type="button"
           onClick={onLogout}
@@ -110,4 +112,3 @@ const Navbar = ({ user, onMenuOpen, onLogout }) => {
 };
 
 export default Navbar;
-

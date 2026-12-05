@@ -1,31 +1,26 @@
 import { Link } from "react-router-dom";
 
-// Static style lookup for each accent color
+// Refined neutral-card themes with subtle icon tint and text footer accents
 const CARD_THEMES = {
   blue: {
-    border: "border-l-blue-600",
-    iconBg: "bg-blue-50 text-blue-600",
-    pill: "bg-blue-50 text-blue-700",
+    iconBg: "bg-blue-50 text-blue-600 border-blue-100",
+    linkText: "text-blue-600",
   },
   emerald: {
-    border: "border-l-emerald-600",
-    iconBg: "bg-emerald-50 text-emerald-600",
-    pill: "bg-emerald-50 text-emerald-700",
+    iconBg: "bg-emerald-50 text-emerald-600 border-emerald-100",
+    linkText: "text-emerald-600",
   },
   rose: {
-    border: "border-l-rose-600",
-    iconBg: "bg-rose-50 text-rose-600",
-    pill: "bg-rose-50 text-rose-700",
+    iconBg: "bg-rose-50 text-rose-600 border-rose-100",
+    linkText: "text-rose-600",
   },
   amber: {
-    border: "border-l-amber-500",
-    iconBg: "bg-amber-50 text-amber-600",
-    pill: "bg-amber-50 text-amber-700",
+    iconBg: "bg-amber-50 text-amber-600 border-amber-100",
+    linkText: "text-amber-600",
   },
   indigo: {
-    border: "border-l-indigo-600",
-    iconBg: "bg-indigo-50 text-indigo-600",
-    pill: "bg-indigo-50 text-indigo-700",
+    iconBg: "bg-indigo-50 text-indigo-600 border-indigo-100",
+    linkText: "text-indigo-600",
   },
 };
 
@@ -42,32 +37,32 @@ const StatCard = ({
   const theme = CARD_THEMES[color] || CARD_THEMES.blue;
 
   const content = (
-    <div
-      className={`bg-white rounded-2xl border border-slate-200/80 border-l-4 ${theme.border} p-5 shadow-sm hover:shadow-md transition-all h-full flex flex-col justify-between`}
-    >
+    <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs hover:shadow-md hover:border-slate-300 transition-all h-full flex flex-col justify-between">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 truncate">
-            {title}
+          <p className="text-xs font-semibold text-slate-500 truncate">{title}</p>
+          <p className="text-2xl sm:text-3xl font-bold text-slate-900 mt-1.5 tracking-tight">
+            {value}
           </p>
-          <p className="text-2xl sm:text-3xl font-bold text-slate-900 mt-1">{value}</p>
-          {subtitle && <p className="text-xs text-slate-500 mt-1">{subtitle}</p>}
         </div>
 
         {Icon && (
           <div
-            className={`w-11 h-11 rounded-xl ${theme.iconBg} flex items-center justify-center shrink-0`}
+            className={`w-10 h-10 rounded-xl border ${theme.iconBg} flex items-center justify-center shrink-0`}
           >
-            <Icon size={20} />
+            <Icon size={18} />
           </div>
         )}
       </div>
 
-      {badgeText && (
-        <div className="mt-4 pt-3 border-t border-slate-100">
-          <span className={`inline-block text-xs font-semibold px-2.5 py-1 rounded-lg ${theme.pill}`}>
-            {badgeText}
-          </span>
+      {(subtitle || badgeText) && (
+        <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+          <span className="text-slate-500 truncate">{subtitle}</span>
+          {badgeText && (
+            <span className={`font-semibold whitespace-nowrap ${theme.linkText}`}>
+              {badgeText}
+            </span>
+          )}
         </div>
       )}
     </div>
@@ -93,4 +88,3 @@ const StatCard = ({
 };
 
 export default StatCard;
-
