@@ -9,7 +9,6 @@ import {
   FiMail,
   FiArrowRight,
   FiCheckCircle,
-  FiKey,
 } from "react-icons/fi";
 import toast from "react-hot-toast";
 import logo from "../assets/logo.png";
@@ -33,14 +32,6 @@ const Login = () => {
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
-    setError("");
-  };
-
-  const fillDemoCredentials = () => {
-    setForm({
-      email: "harshil@gmail.com",
-      password: "harshil@123",
-    });
     setError("");
   };
 
@@ -180,32 +171,6 @@ const Login = () => {
                 >
                   {showPassword ? <FiEyeOff size={17} /> : <FiEye size={17} />}
                 </button>
-              </div>
-            </div>
-
-            {/* Aligned Demo Credentials Card */}
-            <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-3.5">
-              <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-blue-100">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-blue-800 uppercase tracking-wider">
-                  <FiKey size={12} /> Employee Demo Login
-                </span>
-                <button
-                  type="button"
-                  onClick={fillDemoCredentials}
-                  className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-white text-blue-700 border border-blue-200 hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-colors cursor-pointer"
-                >
-                  Auto-fill
-                </button>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                <div className="flex items-center justify-between sm:justify-start gap-2 bg-white/80 px-2.5 py-1.5 rounded-lg border border-blue-100/80">
-                  <span className="text-slate-500">Email:</span>
-                  <span className="font-semibold text-slate-800 select-all">harshil@gmail.com</span>
-                </div>
-                <div className="flex items-center justify-between sm:justify-start gap-2 bg-white/80 px-2.5 py-1.5 rounded-lg border border-blue-100/80">
-                  <span className="text-slate-500">Pass:</span>
-                  <span className="font-semibold text-slate-800 select-all">harshil@123</span>
-                </div>
               </div>
             </div>
 

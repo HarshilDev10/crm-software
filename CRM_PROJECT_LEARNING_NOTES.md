@@ -173,7 +173,7 @@ These notebook-style notes explain **what each file in your CRM does, which prog
 | `utils/formatters.js` | Shared `formatDate`, `formatDateTime`, `formatTime`, `toInputDate` |
 | `utils/dateUtils.js` | Calendar month grid (`42` day cells) and date comparison helpers |
 | `hooks/useSocket.js` | Subscribes/unsubscribes to Socket.io events cleanly in `useEffect` |
-| `hooks/useIdleLogout.js` | 20-minute inactivity auto-logout timer active only for logged-in users |
+| `hooks/useIdleLogout.js` | 10-minute inactivity auto-logout timer active only for logged-in users |
 | `components/common/*` | Reusable `Badge`, `StatCard`, `Modal`, `PageHeader`, `EmptyState`, `LoadingSpinner` |
 | `components/layout/*` | Unified `DashboardLayout`, responsive `Sidebar`, and top `Navbar` |
 | `components/ui/NotificationPanel.jsx` | Real-time bell badge and notification drawer |

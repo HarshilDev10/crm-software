@@ -67,7 +67,7 @@ sequenceDiagram
 4. **JWT Generation (`jwt.sign`):** Creates a signed token containing `{ id, email, role }` valid for 1 day (`1d`).
 5. **HTTP-Only Cookie (`res.cookie`):** Attaches the token as an HTTP-only cookie so the browser sends it automatically without exposing it to frontend scripts.
 6. **Frontend Session Check (`AuthContext.jsx`):** On page reload, `AuthContext` calls `GET /me`. `verifyToken` middleware verifies the cookie and returns the current user's safe fields.
-7. **Inactivity Auto-Logout (`useIdleLogout.js`):** When `user` is logged in, a 20-minute timer listens for mouse/keyboard/scroll events and logs the user out automatically if idle.
+7. **Inactivity Auto-Logout (`useIdleLogout.js`):** When `user` is logged in, a 10-minute timer listens for mouse/keyboard/scroll events and logs the user out automatically if idle.
 
 ---
 
