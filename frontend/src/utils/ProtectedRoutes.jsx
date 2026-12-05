@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import LoadingSpinner from "../components/common/LoadingSpinner";
@@ -11,50 +10,10 @@ const ProtectedRoutes = ({ allowedRoles }) => {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <LoadingSpinner label="Checking authentication..." />
-=======
-import { useEffect, useState } from "react";
-import { Outlet, Navigate } from "react-router-dom";
-import api from "../utils/RoutingApi"; // adjust path if needed
-
-const ProtectedRoutes = () => {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  const checkAuth = () => {
-    setLoading(true);
-    setError(null);
-    api
-      .get("/me")
-      .then(res => setUser(res.data))
-      .catch(err => {
-        console.error("Auth check failed:", err);
-        // Only set error if it's not a 401 (unauthorized)
-        // 401 means not logged in, so we just redirect
-        if (err.response && err.response.status === 401) {
-          setUser(null);
-        } else {
-          // Network error or timeout or 500
-          setError("Failed to connect to server. Please try again.");
-        }
-      })
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => {
-    checkAuth();
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="h-screen flex items-center justify-center text-5xl">
-        Checking authentication…
->>>>>>> e130124fef02d5c9c5fe2d4082a7b21763e295a0
       </div>
     );
   }
 
-<<<<<<< HEAD
   if (authError && !user) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
@@ -83,9 +42,6 @@ const ProtectedRoutes = () => {
   }
 
   return <Outlet />;
-=======
-  return user ? <Outlet /> : <Navigate to="/login" replace />;
->>>>>>> e130124fef02d5c9c5fe2d4082a7b21763e295a0
 };
 
 export default ProtectedRoutes;

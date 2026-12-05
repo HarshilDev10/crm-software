@@ -11,7 +11,6 @@ import {
   RiPhoneLine,
   RiMessage2Line,
   RiUser3Line,
-  RiSettings4Line,
   RiTeamLine,
   RiCalendarEventLine,
   RiFingerprintLine,
@@ -39,7 +38,6 @@ const ADMIN_MENU = [
   { name: "Departments", path: "/admin/departments", icon: RiStackLine },
   { name: "Designations", path: "/admin/designations", icon: RiAwardLine },
   { name: "Profile", path: "/admin/profile", icon: RiUserSmileLine },
-  { name: "Settings", path: "/admin/settings", icon: RiSettings4Line },
 ];
 
 // Menu items for Employee users
@@ -55,7 +53,6 @@ const USER_MENU = [
   { name: "Call History", path: "/user/callhistory", icon: RiPhoneLine },
   { name: "SMS History", path: "/user/smslogs", icon: RiMessage2Line },
   { name: "Profile", path: "/user/profile", icon: RiUserSmileLine },
-  { name: "Settings", path: "/user/settings", icon: RiSettings4Line },
 ];
 
 const Sidebar = ({ role, isOpen, onClose, onLogout }) => {
@@ -99,8 +96,8 @@ const Sidebar = ({ role, isOpen, onClose, onLogout }) => {
           </button>
         </div>
 
-        {/* Scrollable Navigation Links */}
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto custom-scrollbar">
+        {/* Scrollable Navigation Links (scrollbar visually hidden) */}
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto scrollbar-hide">
           {menuItems.map((item) => {
             const Icon = item.icon;
             const isActive = location.pathname === item.path;

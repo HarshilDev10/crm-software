@@ -60,7 +60,7 @@ async function getAdminDashboardSummary(req, res) {
        FROM leads l
        LEFT JOIN users u ON l.assigned_to = u.id
        ORDER BY l.id DESC
-       LIMIT 5`
+       LIMIT 12`
     );
 
     const [monthlyTaskData] = await db.query(`
@@ -97,7 +97,7 @@ async function getAdminDashboardSummary(req, res) {
       UNION ALL
       SELECT 'MEETING' AS activity_type, title, status AS detail, created_at FROM meetings
       ORDER BY created_at DESC
-      LIMIT 6
+      LIMIT 12
     `);
 
     return res.json({

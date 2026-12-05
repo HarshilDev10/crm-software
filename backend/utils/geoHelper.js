@@ -1,7 +1,16 @@
-// Office coordinates and allowed check-in radius (in kilometers)
-const OFFICE_LAT = 20.396339958822548;
-const OFFICE_LONG = 72.91285310065366;
-const ALLOWED_RADIUS_KM = 0.1; // 100 meters
+// Fallback office coordinates and allowed check-in radius (200 meters = 0.2 km)
+const DEFAULT_OFFICE_LAT = 20.396339958822548;
+const DEFAULT_OFFICE_LONG = 72.91285310065366;
+const DEFAULT_RADIUS_KM = 0.2;
+
+function parseEnvNumber(value, fallback) {
+  const num = Number(value);
+  return Number.isFinite(num) ? num : fallback;
+}
+
+const OFFICE_LAT = parseEnvNumber(process.env.OFFICE_LAT, DEFAULT_OFFICE_LAT);
+const OFFICE_LONG = parseEnvNumber(process.env.OFFICE_LONG, DEFAULT_OFFICE_LONG);
+const ALLOWED_RADIUS_KM = parseEnvNumber(process.env.ALLOWED_RADIUS_KM, DEFAULT_RADIUS_KM);
 
 // Calculate straight-line distance between two GPS points using the Haversine formula
 function calculateDistanceKm(lat1, lon1, lat2, lon2) {
@@ -26,4 +35,3 @@ module.exports = {
   ALLOWED_RADIUS_KM,
   calculateDistanceKm,
 };
-

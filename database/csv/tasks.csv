@@ -1,0 +1,4 @@
+id,title,description,status,priority,due_date,assigned_to,attachments,created_at,updated_at,file_paths,completion_description
+1,CRM Updates,Add this logo images in crm software,TO_DO,LOW,2026-02-17,4,"[""https://res.cloudinary.com/dnjwvbit2/image/upload/v1771483429/uploads/tasks/CRM_Updates/1771483427933_abc.svg""]",2026-02-16 07:37:40,2026-02-19 06:43:51,,
+3,CRM Logo,Add this logo to crm website!,COMPLETED,HIGH,2026-02-15,4,"[""https://res.cloudinary.com/dnjwvbit2/image/upload/v1771481192/uploads/tasks/CRM_Logo/1771481191559_abc.svg""]",2026-02-16 07:39:33,2026-02-19 06:06:35,,Updated Logo
+9,test de,fednjf k,TO_DO,LOW,2026-02-20,4,"[""https://res.cloudinary.com/dnjwvbit2/image/upload/v1771481093/uploads/tasks/test_de/1771481091656_Agile_model_of_software_development_The_development_cycle_is_meant_to_incrementally.jpg""]",2026-02-19 06:04:53,2026-02-19 06:04:53,,

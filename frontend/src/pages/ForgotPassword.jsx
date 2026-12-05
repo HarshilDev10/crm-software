@@ -75,11 +75,7 @@ const ForgotPassword = () => {
 
     return (
         <div className="min-h-screen w-full flex items-center justify-center p-4 bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 font-sans">
-<<<<<<< HEAD
             <div className="w-full max-w-md bg-white rounded-2xl shadow-xl p-6 sm:p-8 border border-slate-100 relative overflow-hidden">
-=======
-            <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl p-10 border border-slate-100 relative overflow-hidden">
->>>>>>> e130124fef02d5c9c5fe2d4082a7b21763e295a0
                 {/* Progress Bar */}
                 <div className="absolute top-0 left-0 w-full h-1.5 bg-slate-100">
                     <div
@@ -158,11 +154,7 @@ const ForgotPassword = () => {
                                         value={otp}
                                         onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, ''))}
                                         placeholder="000000"
-<<<<<<< HEAD
                                         className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 outline-none focus:ring-2 focus:ring-amber-500/20 focus:bg-white transition-all font-bold text-xl sm:text-2xl tracking-[0.35em] text-center"
-=======
-                                        className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-slate-800 outline-none focus:ring-4 focus:ring-amber-500/10 focus:bg-white transition-all font-black text-2xl tracking-[12px] text-center"
->>>>>>> e130124fef02d5c9c5fe2d4082a7b21763e295a0
                                     />
                                 </div>
                             </div>

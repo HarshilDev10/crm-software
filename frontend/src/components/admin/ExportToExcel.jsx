@@ -40,11 +40,7 @@ const ExportToExcel = ({ apiUrl, filename, buttonText, className }) => {
       saveAs(blob, `${filename}.xlsx`);
     } catch (error) {
       console.error("Export failed:", error);
-<<<<<<< HEAD
       toast.error("Export failed");
-=======
-      alert("Export failed");
->>>>>>> e130124fef02d5c9c5fe2d4082a7b21763e295a0
     } finally {
       setLoading(false);
     }

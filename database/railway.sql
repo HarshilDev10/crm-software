@@ -584,11 +584,8 @@ CREATE TABLE `users` (
   `department` int DEFAULT NULL,
   `designation` int DEFAULT NULL,
   `gender` enum('MALE','FEMALE','OTHER') DEFAULT NULL,
-<<<<<<< HEAD
   `reset_otp` varchar(10) DEFAULT NULL,
   `otp_expiry` datetime DEFAULT NULL,
-=======
->>>>>>> e130124fef02d5c9c5fe2d4082a7b21763e295a0
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -605,11 +602,7 @@ CREATE TABLE `users` (
 
 LOCK TABLES `users` WRITE;
 /*!40000 ALTER TABLE `users` DISABLE KEYS */;
-<<<<<<< HEAD
 INSERT INTO `users` VALUES (1,NULL,'Harshil Patel','harshiladmin@gmail.com','$2b$10$zLgAyUBGHcagyFagwyctOO7dtK4ekReOBNhCM54u/LLUd46K3WqY6','admin',NULL,NULL,NULL,NULL,NULL,'2026-02-16 07:15:34','2026-02-16 07:15:34'),(2,NULL,'System Admin','admin@gmail.com','$2b$10$ey763AYcHS0bSYtlzeNwYev/pLAx8mItgW6I1RqyUTWQGg27kamzS','admin',NULL,NULL,NULL,NULL,NULL,'2026-02-16 07:15:52','2026-02-16 07:15:52'),(3,NULL,'Demo Admin','demo@crm.com','$2b$10$MgOUedhn2uspWjMLqFcoPOhj3zNPL5ZOakSpl9cWLLEl98p3EZ8ly','admin',NULL,NULL,NULL,NULL,NULL,'2026-02-16 07:15:52','2026-02-16 07:15:52'),(4,'https://res.cloudinary.com/dnjwvbit2/image/upload/v1771226459/uploads/profile/Harshil_Patel.png','Harshil Patel','harshil@gmail.com','$2b$10$75ML8HCM7GXniTXus822G..zzRBnFkfy3EdJ.QmuJFuG8aRFO0uSq','user',1,3,'MALE',NULL,NULL,'2026-02-16 07:20:58','2026-02-16 07:20:58'),(5,'https://res.cloudinary.com/dnjwvbit2/image/upload/v1771226493/uploads/profile/Shivang_Patel.jpg','Shivang Patel','shivang@gmail.com','$2b$10$Esb93KZGW7aduP8pnuqDgeKmKgXq5jtL30zl5N30P7Bm2o3YuJWme','user',1,1,'MALE',NULL,NULL,'2026-02-16 07:21:32','2026-02-16 07:21:32'),(6,'https://res.cloudinary.com/dnjwvbit2/image/upload/v1771226532/uploads/profile/Sonu_.png','Sonu ','sonu@gmail.com','$2b$10$SPU81Hm53pK3j2vydLnGzO2ot8RXXgJr0.7ez3Rqth2GCUbPTDYGW','user',1,2,'MALE',NULL,NULL,'2026-02-16 07:22:11','2026-02-16 07:22:11'),(7,NULL,'Dainisha Patel','dainisha@gmail.com','$2b$10$qvkhI8P.ApXIv3QQc6l8a.ri9Onz8AE6/zBUebpyaNR/T6YeC5pR6','user',1,4,'FEMALE',NULL,NULL,'2026-02-16 07:22:50','2026-02-16 07:22:50'),(8,NULL,'Bhavini Patel','bhavini@gmail.com','$2b$10$lyCY2Kbs0.o3FMGyOxaSb.KBeQTnN8GcCwA6PSpafTmXRg7qyDn4i','user',1,5,'FEMALE',NULL,NULL,'2026-02-16 07:23:15','2026-02-16 07:23:15'),(9,'https://res.cloudinary.com/dnjwvbit2/image/upload/v1771226640/uploads/profile/Mantra_Bhandari.png','Mantra Bhandari','mantra@gmail.com','$2b$10$bWnD/IJwSp4MVh8/NRTPFuwnBmYsWeWn2fh3WuVmS.Qw3PDaTCntu','user',1,3,'MALE',NULL,NULL,'2026-02-16 07:23:59','2026-02-16 07:23:59');
-=======
-INSERT INTO `users` VALUES (1,NULL,'Harshil Patel','harshiladmin@gmail.com','$2b$10$wTQ5F0nYkGv8m2lVQ3J8eOQm0lqNwq5i9nGJ0J9kH3mJmZ8Cq6r2K','admin',NULL,NULL,NULL,'2026-02-16 07:15:34','2026-02-16 07:15:34'),(2,NULL,'System Admin','admin@gmail.com','$2b$10$KlQjRf4swixGEAmVfQ6IguToyNyaNA6P4EDFFZXot4OYVkFWPn/h.','admin',NULL,NULL,NULL,'2026-02-16 07:15:52','2026-02-16 07:15:52'),(3,NULL,'Demo Admin','demo@crm.com','$2b$10$nRzfP2V3tmouCSXY30vf8OPqgY9xkZJzqJ39e0..IzSuk02WNKLca','admin',NULL,NULL,NULL,'2026-02-16 07:15:52','2026-02-16 07:15:52'),(4,'https://res.cloudinary.com/dnjwvbit2/image/upload/v1771226459/uploads/profile/Harshil_Patel.png','Harshil Patel','harshil@gmail.com','$2b$10$JbL9w3U4kFxzUR8rwDzwzutJdAYvP.ohyZ0/qsuWTyqBZVTS25Rwe','user',1,3,'MALE','2026-02-16 07:20:58','2026-02-16 07:20:58'),(5,'https://res.cloudinary.com/dnjwvbit2/image/upload/v1771226493/uploads/profile/Shivang_Patel.jpg','Shivang Patel','shivang@gmail.com','$2b$10$ILvJ0p9PFKaYoZb6Cpkxm.uHv8mttF0kyGQkvMKVXgGipsoaQh0Fe','user',1,1,'MALE','2026-02-16 07:21:32','2026-02-16 07:21:32'),(6,'https://res.cloudinary.com/dnjwvbit2/image/upload/v1771226532/uploads/profile/Sonu_.png','Sonu ','sonu@gmail.com','$2b$10$RdeABZFsn.x4hXfzDuUI4OgEmWQdH7z4aQ1hPoeyHmwcY8cS8mDFi','user',1,2,'MALE','2026-02-16 07:22:11','2026-02-16 07:22:11'),(7,NULL,'Dainisha Patel','dainisha@gmail.com','$2b$10$UgbJ3xl7oo5w87/AxUc5cOzK6vHeW590.VQ8i5J/lVpYBI5ebYwhK','user',1,4,'FEMALE','2026-02-16 07:22:50','2026-02-16 07:22:50'),(8,NULL,'Bhavini Patel','bhavini@gmail.com','$2b$10$qwUJjuIjbesxrWzrVt4RDeMlNRS3dB6BNKKuxYe7B85QFB.CjnytO','user',1,5,'FEMALE','2026-02-16 07:23:15','2026-02-16 07:23:15'),(9,'https://res.cloudinary.com/dnjwvbit2/image/upload/v1771226640/uploads/profile/Mantra_Bhandari.png','Mantra Bhandari','mantra@gmail.com','$2b$10$DE2mdwLjtckeACZgFAeR.OknycJ0b83TNqfbukprvOFr7xxepOube','user',1,3,'MALE','2026-02-16 07:23:59','2026-02-16 07:23:59');
->>>>>>> e130124fef02d5c9c5fe2d4082a7b21763e295a0
 /*!40000 ALTER TABLE `users` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -661,11 +654,7 @@ BEGIN
   VALUES (
     'Harshil Patel',
     'harshiladmin@gmail.com',
-<<<<<<< HEAD
     '$2b$10$zLgAyUBGHcagyFagwyctOO7dtK4ekReOBNhCM54u/LLUd46K3WqY6',
-=======
-    '$2b$10$wTQ5F0nYkGv8m2lVQ3J8eOQm0lqNwq5i9nGJ0J9kH3mJmZ8Cq6r2K',   -- paste bcrypt hash here
->>>>>>> e130124fef02d5c9c5fe2d4082a7b21763e295a0
     'admin'
   );
 

@@ -10,18 +10,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-<<<<<<< HEAD
-=======
-    "@emotion/react": "^11.14.0",
-    "@emotion/styled": "^11.14.1",
-    "@fullcalendar/daygrid": "^6.1.20",
-    "@fullcalendar/interaction": "^6.1.20",
-    "@fullcalendar/list": "^6.1.20",
-    "@fullcalendar/react": "^6.1.20",
-    "@fullcalendar/timegrid": "^6.1.20",
-    "@mui/icons-material": "^7.3.6",
-    "@mui/material": "^7.3.6",
->>>>>>> e130124fef02d5c9c5fe2d4082a7b21763e295a0
     "@tailwindcss/vite": "^4.1.17",
     "axios": "^1.13.2",
     "file-saver": "^2.0.5",

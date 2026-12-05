@@ -1,0 +1,9 @@
+id,name,company,email,phone,lead_source,lead_status,priority,description,assigned_to,created_at,updated_at
+1,Jay Patel,Jai Jalaram Stone Quary,jaydhodi51@gmail.com,+916353636329,WEBSITE,LOST,MEDIUM,Develop a Web App for his company.,4,2026-02-16 07:25:55,2026-02-16 09:55:44
+2,Nitin Patel,Infinity Stone Quary,nitin@gmail.com,+919913098634,WEBSITE,NEW,MEDIUM,Develop App For Infinity Stone Quary!,4,2026-02-16 07:26:50,2026-02-16 07:35:28
+3,Raj Patel,KBS College ,raj@gmail.com,+918469710982,CALL,NEW,LOW,Develop a College Website for KBS College!,9,2026-02-16 07:28:23,2026-02-16 07:35:44
+4,Manan Patel,GIDC Sarigam Notified Area ,mana@gmail.com,+919313322991,WEBSITE,NEW,LOW,Develop a Website!,9,2026-02-16 07:29:14,2026-02-16 07:35:38
+5,Akshay Patel,SK Collections,akshay@gmail.com,+919313322254,CALL,NEW,MEDIUM,Develop Clothing Shop Website!,4,2026-02-16 07:30:24,2026-02-16 07:35:48
+6,Aastha Patel,DY Patil,aastha@gmail.com,+919913098634,CALL,NEW,LOW,Develop a college website!,6,2026-02-16 07:31:41,2026-02-16 07:35:58
+7,Juhi Pradhan,State Street Corporation,juhi@gmail.com,+919313322991,WEBSITE,NEW,LOW,Develop a Banking App!,4,2026-02-16 07:33:57,2026-02-16 07:35:53
+8,Harshil Patel,Script India,harshiluser@gmail.com,+919913098634,WEBSITE,CONVERTED,URGENT,Develop CRM Website!,4,2026-02-16 07:35:10,2026-02-16 09:55:27

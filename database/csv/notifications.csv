@@ -1,0 +1,7 @@
+id,user_id,title,message,reference_type,reference_id,status,created_at
+2,5,New Meeting Scheduled,"Meeting ""CRM Software Meeting"" scheduled on 2026-02-16T16:15",MEETING,1,UNREAD,2026-02-16 07:46:27
+3,6,New Meeting Scheduled,"Meeting ""CRM Software Meeting"" scheduled on 2026-02-16T16:15",MEETING,1,UNREAD,2026-02-16 07:46:27
+4,7,New Meeting Scheduled,"Meeting ""CRM Software Meeting"" scheduled on 2026-02-16T16:15",MEETING,1,UNREAD,2026-02-16 07:46:27
+5,8,New Meeting Scheduled,"Meeting ""CRM Software Meeting"" scheduled on 2026-02-16T16:15",MEETING,1,UNREAD,2026-02-16 07:46:27
+6,9,New Meeting Scheduled,"Meeting ""CRM Software Meeting"" scheduled on 2026-02-16T16:15",MEETING,1,UNREAD,2026-02-16 07:46:27
+8,4,Follow-up Request,System Admin requested a follow-up on lead Jay Patel,FOLLOWUP,1,READ,2026-02-20 05:14:26

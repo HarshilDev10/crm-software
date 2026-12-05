@@ -32,15 +32,30 @@ ALTER TABLE `call_history`
 
 
 -- ------------------------------------------------------------
--- PART B: Attendance Deduplication & Unique Daily Constraint
+-- PART B: Attendance Schema Fix (TiDB / MySQL), Deduplication & Unique Constraint
 -- ------------------------------------------------------------
 
--- Fix any historical NULL attendance status before enforcing clean statuses
+-- 1. Ensure check_in and check_out are DATETIME NULL DEFAULT NULL
+--    (Actual values are 19-char 'YYYY-MM-DD HH:MM:SS' timestamps, or NULL when not yet checked out.)
+--    If TiDB Cloud created check_in/check_out as VARCHAR(5) or TIME, this upgrades them safely
+--    without deleting or truncating any existing attendance records.
+ALTER TABLE `attendance`
+  MODIFY COLUMN `check_in` DATETIME NULL DEFAULT NULL,
+  MODIFY COLUMN `check_out` DATETIME NULL DEFAULT NULL;
+
+-- Optional fallback ONLY if an existing VARCHAR table contains empty strings ('') or 'HH:MM' values
+-- that fail direct MODIFY COLUMN casting in strict mode (uncomment and run before MODIFY COLUMN if needed):
+--   UPDATE `attendance` SET `check_in` = NULL WHERE `check_in` = '';
+--   UPDATE `attendance` SET `check_out` = NULL WHERE `check_out` = '';
+--   UPDATE `attendance` SET `check_in` = CONCAT(`date`, ' ', `check_in`, ':00') WHERE `check_in` REGEXP '^[0-9]{2}:[0-9]{2}$';
+--   UPDATE `attendance` SET `check_out` = CONCAT(`date`, ' ', `check_out`, ':00') WHERE `check_out` REGEXP '^[0-9]{2}:[0-9]{2}$';
+
+-- 2. Fix any historical NULL attendance status before enforcing clean statuses
 UPDATE `attendance`
 SET `status` = 'PRESENT'
 WHERE `status` IS NULL AND `check_in` IS NOT NULL;
 
--- Remove duplicate attendance rows for the same user on the same date (keeps the earliest record)
+-- 3. Remove duplicate attendance rows for the same user on the same date (keeps the earliest record)
 DELETE a1
 FROM `attendance` a1
 INNER JOIN `attendance` a2
@@ -48,7 +63,7 @@ INNER JOIN `attendance` a2
  AND a1.`date` = a2.`date`
  AND a1.`id` > a2.`id`;
 
--- Prevent an employee from checking in twice on the same date
+-- 4. Prevent an employee from checking in twice on the same date
 ALTER TABLE `attendance`
   ADD UNIQUE KEY `uniq_attendance_user_date` (`user_id`, `date`);
 

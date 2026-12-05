@@ -3,16 +3,29 @@
 
 /*Blinking Effect for Leads Priority*/
 
+/* Hide scrollbars globally while preserving mouse-wheel, trackpad, and touch scrolling */
 * {
-<<<<<<< HEAD
   font-family: 'Poppins', sans-serif;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+html,
 body {
   overflow-x: hidden;
-=======
-  font-family: 'Poppins';
->>>>>>> e130124fef02d5c9c5fe2d4082a7b21763e295a0
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
 }
 
 @keyframes blink {
@@ -153,23 +166,14 @@ body {
   animation: slideInRight 0.5s ease-out forwards;
 }
 
-/* CUSTOM SCROLLBAR FOR MODERN LOOK */
+/* Keep utility classes hidden so no custom scrollbars appear */
+.custom-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
 .custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(203, 213, 225, 0.4);
-  /* slate-300 with opacity */
-  border-radius: 10px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.6);
-  /* slate-400 with opacity */
+  display: none;
+  width: 0;
+  height: 0;
 }

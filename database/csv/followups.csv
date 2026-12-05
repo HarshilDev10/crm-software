@@ -1,0 +1,2 @@
+id,lead_id,lead_name,company,followup_type,assigned_to,followup_date,next_followup_date,notes,created_at,lead_status
+1,1,Jay Patel,Jai Jalaram Stone Quary,CALL,4,2026-02-19,2026-02-20,Updates!,2026-02-19 07:38:31,LOST

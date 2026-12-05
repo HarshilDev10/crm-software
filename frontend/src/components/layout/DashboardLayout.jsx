@@ -35,8 +35,8 @@ const DashboardLayout = ({ children }) => {
           onLogout={handleLogout}
         />
 
-        <main className="flex-1 overflow-y-auto overflow-x-hidden">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-hide">
+          <div className="w-full min-h-full px-4 sm:px-6 lg:px-8 py-6">
             {children}
           </div>
         </main>

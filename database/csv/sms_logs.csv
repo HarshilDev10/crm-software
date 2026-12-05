@@ -1,0 +1,5 @@
+id,user_id,phone,message,twilio_sid,status,created_at,lead_name
+1,4,+916353636329,"Hello Jay Patel, thanks for showing interest in Script India. Our team will get in touch with you shortly.",Wrong Contact Format,failed,2026-02-16 08:40:45,Jay Patel
+2,4,+916353636329,"Hello Jay Patel, thanks for showing interest in Script India. Our team will get in touch with you shortly.",Wrong Contact Format,failed,2026-02-16 08:40:45,Jay Patel
+3,4,+919913098634,"Hello Nitin Patel, thanks for showing interest in Script India. Our team will get in touch with you shortly.",SM44e3abac9581ea17ecfb2ed2a324d717,sent,2026-02-16 08:40:51,Nitin Patel
+4,6,+919913098634,"Hello Aastha Patel, thanks for showing interest in Script India. Our team will get in touch with you shortly.",SM78d8e4e32616464cf7b83b46c48d844f,sent,2026-02-16 09:57:06,Aastha Patel

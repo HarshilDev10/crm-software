@@ -19,7 +19,6 @@ const PAGE_TITLES = {
   "/admin/departments": "Departments",
   "/admin/designations": "Designations",
   "/admin/profile": "My Profile",
-  "/admin/settings": "Account Settings",
   "/user/dashboard": "Dashboard",
   "/user/leads": "My Leads",
   "/user/tasks": "My Tasks",
@@ -31,7 +30,6 @@ const PAGE_TITLES = {
   "/user/callhistory": "Call History",
   "/user/smslogs": "SMS History",
   "/user/profile": "My Profile",
-  "/user/settings": "Account Settings",
 };
 
 const Navbar = ({ user, onMenuOpen, onLogout }) => {

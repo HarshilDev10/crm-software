@@ -1,0 +1,169 @@
+table_name,column_name,data_type,nullable,default_value,extra,key_type,relationship_or_index,migration_notes,table_purpose
+attendance,id,int,NO,,AUTO_INCREMENT,PRIMARY KEY,,,Daily employee GPS check-in/check-out logs and worked hours
+attendance,user_id,int,NO,,,INDEX,FK -> users.id (ON DELETE CASCADE),"migrations.sql adds UNIQUE KEY uniq_attendance_user_date (user_id, date)",Daily employee GPS check-in/check-out logs and worked hours
+attendance,date,date,NO,,,,,"Part of UNIQUE KEY uniq_attendance_user_date (user_id, date) in migrations.sql",Daily employee GPS check-in/check-out logs and worked hours
+attendance,check_in,datetime,YES,NULL,,,,,Daily employee GPS check-in/check-out logs and worked hours
+attendance,check_out,datetime,YES,NULL,,,,,Daily employee GPS check-in/check-out logs and worked hours
+attendance,status,"enum('PRESENT','ABSENT','LATE','ON_LEAVE','HALF_DAY')",YES,PRESENT,,,,,Daily employee GPS check-in/check-out logs and worked hours
+attendance,notes,text,YES,,,,,,Daily employee GPS check-in/check-out logs and worked hours
+attendance,total_hours,"decimal(5,2)",YES,NULL,,,,,Daily employee GPS check-in/check-out logs and worked hours
+attendance,lat,"decimal(10,8)",YES,NULL,,,,,Daily employee GPS check-in/check-out logs and worked hours
+attendance,lng,"decimal(11,8)",YES,NULL,,,,,Daily employee GPS check-in/check-out logs and worked hours
+calendar_events,id,int,NO,,AUTO_INCREMENT,PRIMARY KEY,,,"Unified schedule synced from tasks, projects, meetings, and follow-ups"
+calendar_events,title,varchar(255),NO,,,,,,"Unified schedule synced from tasks, projects, meetings, and follow-ups"
+calendar_events,start_datetime,datetime,NO,,,,,,"Unified schedule synced from tasks, projects, meetings, and follow-ups"
+calendar_events,end_datetime,datetime,YES,NULL,,,,,"Unified schedule synced from tasks, projects, meetings, and follow-ups"
+calendar_events,event_type,"enum('meeting','task','followup','reminder','project')",NO,,,,,,"Unified schedule synced from tasks, projects, meetings, and follow-ups"
+calendar_events,priority,"enum('low','medium','high')",YES,medium,,,,"migrations.sql adds 'urgent' to ENUM('low','medium','high','urgent')","Unified schedule synced from tasks, projects, meetings, and follow-ups"
+calendar_events,user_id,int,NO,,,INDEX,FK_REF -> users.id,,"Unified schedule synced from tasks, projects, meetings, and follow-ups"
+calendar_events,reference_id,int,YES,NULL,,,,,"Unified schedule synced from tasks, projects, meetings, and follow-ups"
+calendar_events,reference_type,"enum('tasks','meetings','followups','manual','projects')",YES,manual,,,,,"Unified schedule synced from tasks, projects, meetings, and follow-ups"
+calendar_events,created_at,timestamp,YES,CURRENT_TIMESTAMP,,,,,"Unified schedule synced from tasks, projects, meetings, and follow-ups"
+calendar_events,updated_at,timestamp,YES,CURRENT_TIMESTAMP,ON UPDATE CURRENT_TIMESTAMP,,,,"Unified schedule synced from tasks, projects, meetings, and follow-ups"
+call_history,id,int,NO,,AUTO_INCREMENT,PRIMARY KEY,,,Outbound/inbound lead call logs and call dispositions
+call_history,user_id,int,NO,,,,FK_REF -> users.id,,Outbound/inbound lead call logs and call dispositions
+call_history,lead_id,int,YES,NULL,,,FK_REF -> leads.id,,Outbound/inbound lead call logs and call dispositions
+call_history,contact_name,varchar(100),YES,NULL,,,,,Outbound/inbound lead call logs and call dispositions
+call_history,phone,varchar(20),YES,NULL,,,,,Outbound/inbound lead call logs and call dispositions
+call_history,call_type,"enum('outbound','inbound')",YES,outbound,,,,,Outbound/inbound lead call logs and call dispositions
+call_history,status,"enum('initiated','completed','no_answer','busy')",YES,initiated,,,,migrations.sql adds 'failed' to ENUM,Outbound/inbound lead call logs and call dispositions
+call_history,call_time,datetime,YES,CURRENT_TIMESTAMP,,,,,Outbound/inbound lead call logs and call dispositions
+call_history,notes,text,YES,,,,,,Outbound/inbound lead call logs and call dispositions
+call_history,created_at,timestamp,YES,CURRENT_TIMESTAMP,,,,,Outbound/inbound lead call logs and call dispositions
+calls,id,int,NO,,AUTO_INCREMENT,PRIMARY KEY,,,Twilio/telephony call metadata table
+calls,agent_id,int,YES,NULL,,,,,Twilio/telephony call metadata table
+calls,customer_number,varchar(20),YES,NULL,,,,,Twilio/telephony call metadata table
+calls,call_sid,varchar(100),YES,NULL,,,,,Twilio/telephony call metadata table
+calls,status,varchar(30),YES,NULL,,,,,Twilio/telephony call metadata table
+calls,duration,int,YES,0,,,,,Twilio/telephony call metadata table
+calls,created_at,timestamp,YES,CURRENT_TIMESTAMP,,,,,Twilio/telephony call metadata table
+departments,department_id,int,NO,,AUTO_INCREMENT,PRIMARY KEY,,,Company organizational departments
+departments,name,varchar(100),NO,,,,,,Company organizational departments
+departments,description,text,YES,,,,,,Company organizational departments
+departments,status,"enum('ACTIVE','INACTIVE')",YES,ACTIVE,,,,,Company organizational departments
+departments,created_at,timestamp,YES,CURRENT_TIMESTAMP,,,,,Company organizational departments
+departments,updated_at,timestamp,YES,CURRENT_TIMESTAMP,ON UPDATE CURRENT_TIMESTAMP,,,,Company organizational departments
+designations,id,int,NO,,AUTO_INCREMENT,PRIMARY KEY,,,Job roles/titles linked to departments
+designations,name,varchar(100),NO,,,,,,Job roles/titles linked to departments
+designations,department_id,int,NO,,,INDEX,FK_REF -> departments.department_id,,Job roles/titles linked to departments
+designations,status,"enum('ACTIVE','INACTIVE')",YES,ACTIVE,,,,,Job roles/titles linked to departments
+designations,created_at,timestamp,YES,CURRENT_TIMESTAMP,,,,,Job roles/titles linked to departments
+designations,updated_at,timestamp,YES,CURRENT_TIMESTAMP,ON UPDATE CURRENT_TIMESTAMP,,,,Job roles/titles linked to departments
+followup_requests,id,int,NO,,AUTO_INCREMENT,PRIMARY KEY,,,Admin reminder requests sent to employees for lead follow-ups
+followup_requests,followup_id,int,NO,,,INDEX,FK_REF -> followups.id,,Admin reminder requests sent to employees for lead follow-ups
+followup_requests,lead_id,int,NO,,,INDEX,FK_REF -> leads.id,,Admin reminder requests sent to employees for lead follow-ups
+followup_requests,requested_by,int,NO,,,INDEX,FK_REF -> users.id,,Admin reminder requests sent to employees for lead follow-ups
+followup_requests,assigned_to,int,YES,NULL,,INDEX,FK_REF -> users.id,,Admin reminder requests sent to employees for lead follow-ups
+followup_requests,message,text,NO,,,,,,Admin reminder requests sent to employees for lead follow-ups
+followup_requests,created_at,timestamp,YES,CURRENT_TIMESTAMP,,,,,Admin reminder requests sent to employees for lead follow-ups
+followups,id,int,NO,,AUTO_INCREMENT,PRIMARY KEY,,,Interaction history and next scheduled follow-up dates for leads
+followups,lead_id,int,NO,,,INDEX,FK_REF -> leads.id,,Interaction history and next scheduled follow-up dates for leads
+followups,lead_name,varchar(150),YES,NULL,,,,,Interaction history and next scheduled follow-up dates for leads
+followups,company,varchar(150),YES,NULL,,,,,Interaction history and next scheduled follow-up dates for leads
+followups,followup_type,"enum('CALL','EMAIL','MEETING','OTHER')",YES,NULL,,,,migrations.sql adds 'WHATSAPP' and 'SOCIAL' to ENUM,Interaction history and next scheduled follow-up dates for leads
+followups,assigned_to,int,YES,NULL,,INDEX,FK_REF -> users.id,,Interaction history and next scheduled follow-up dates for leads
+followups,followup_date,date,YES,NULL,,,,,Interaction history and next scheduled follow-up dates for leads
+followups,next_followup_date,date,YES,NULL,,,,,Interaction history and next scheduled follow-up dates for leads
+followups,notes,text,YES,,,,,,Interaction history and next scheduled follow-up dates for leads
+followups,created_at,timestamp,YES,CURRENT_TIMESTAMP,,,,,Interaction history and next scheduled follow-up dates for leads
+followups,lead_status,"enum('NEW','IN_PROGRESS','FOLLOW_UP','CONVERTED','LOST')",NO,NEW,,,,,Interaction history and next scheduled follow-up dates for leads
+leads,id,int,NO,,AUTO_INCREMENT,PRIMARY KEY,,,"Sales prospects, status pipeline, priority, and assigned employee"
+leads,name,varchar(150),NO,,,,,,"Sales prospects, status pipeline, priority, and assigned employee"
+leads,company,varchar(150),YES,NULL,,,,,"Sales prospects, status pipeline, priority, and assigned employee"
+leads,email,varchar(150),YES,NULL,,,,,"Sales prospects, status pipeline, priority, and assigned employee"
+leads,phone,varchar(20),YES,NULL,,,,,"Sales prospects, status pipeline, priority, and assigned employee"
+leads,lead_source,"enum('CALL','EMAIL','WEBSITE','SOCIAL','OTHER')",YES,OTHER,,,,,"Sales prospects, status pipeline, priority, and assigned employee"
+leads,lead_status,"enum('NEW','IN_PROGRESS','FOLLOW_UP','CONVERTED','LOST')",YES,NEW,,INDEX,,,"Sales prospects, status pipeline, priority, and assigned employee"
+leads,priority,"enum('LOW','MEDIUM','HIGH','URGENT')",YES,LOW,,,,,"Sales prospects, status pipeline, priority, and assigned employee"
+leads,description,text,YES,,,,,,"Sales prospects, status pipeline, priority, and assigned employee"
+leads,assigned_to,int,YES,NULL,,INDEX,FK_REF -> users.id,,"Sales prospects, status pipeline, priority, and assigned employee"
+leads,created_at,timestamp,YES,CURRENT_TIMESTAMP,,,,,"Sales prospects, status pipeline, priority, and assigned employee"
+leads,updated_at,timestamp,YES,CURRENT_TIMESTAMP,ON UPDATE CURRENT_TIMESTAMP,,,,"Sales prospects, status pipeline, priority, and assigned employee"
+leave_requests,id,int,NO,,AUTO_INCREMENT,PRIMARY KEY,,,Employee leave applications and admin approval status
+leave_requests,user_id,int,NO,,,INDEX,FK -> users.id (ON DELETE CASCADE),,Employee leave applications and admin approval status
+leave_requests,leave_type,"enum('CASUAL','SICK','EARNED','OTHER')",YES,CASUAL,,,,,Employee leave applications and admin approval status
+leave_requests,start_date,date,NO,,,,,,Employee leave applications and admin approval status
+leave_requests,end_date,date,NO,,,,,,Employee leave applications and admin approval status
+leave_requests,reason,text,YES,,,,,,Employee leave applications and admin approval status
+leave_requests,status,"enum('PENDING','APPROVED','REJECTED')",YES,PENDING,,,,,Employee leave applications and admin approval status
+leave_requests,applied_at,timestamp,YES,CURRENT_TIMESTAMP,,,,,Employee leave applications and admin approval status
+meeting_participants,id,int,NO,,AUTO_INCREMENT,PRIMARY KEY,,,Join table mapping employees attending each meeting
+meeting_participants,meeting_id,int,NO,,,INDEX,FK_REF -> meetings.id,,Join table mapping employees attending each meeting
+meeting_participants,user_id,int,NO,,,INDEX,FK_REF -> users.id,,Join table mapping employees attending each meeting
+meetings,id,int,NO,,AUTO_INCREMENT,PRIMARY KEY,,,Scheduled internal and client meetings with agenda and meet link
+meetings,title,varchar(255),NO,,,,,,Scheduled internal and client meetings with agenda and meet link
+meetings,agenda,text,YES,,,,,,Scheduled internal and client meetings with agenda and meet link
+meetings,meeting_date,datetime,NO,,,,,,Scheduled internal and client meetings with agenda and meet link
+meetings,meeting_type,"enum('INTERNAL','CLIENT')",YES,CLIENT,,,,,Scheduled internal and client meetings with agenda and meet link
+meetings,created_by,int,NO,,,INDEX,FK_REF -> users.id,,Scheduled internal and client meetings with agenda and meet link
+meetings,created_at,timestamp,YES,CURRENT_TIMESTAMP,,,,,Scheduled internal and client meetings with agenda and meet link
+meetings,meet_link,varchar(255),YES,NULL,,,,,Scheduled internal and client meetings with agenda and meet link
+meetings,status,"enum('SCHEDULED','COMPLETED','CANCELLED')",YES,SCHEDULED,,,,"migrations.sql adds 'CLOSED' to ENUM('SCHEDULED','COMPLETED','CANCELLED','CLOSED')",Scheduled internal and client meetings with agenda and meet link
+notifications,id,int,NO,,AUTO_INCREMENT,PRIMARY KEY,,,In-app notification history delivered via Socket.io rooms
+notifications,user_id,int,NO,,,INDEX,FK_REF -> users.id,,In-app notification history delivered via Socket.io rooms
+notifications,title,varchar(200),YES,NULL,,,,,In-app notification history delivered via Socket.io rooms
+notifications,message,text,YES,,,,,,In-app notification history delivered via Socket.io rooms
+notifications,reference_type,varchar(50),YES,NULL,,,,,In-app notification history delivered via Socket.io rooms
+notifications,reference_id,int,YES,NULL,,,,,In-app notification history delivered via Socket.io rooms
+notifications,status,"enum('READ','UNREAD')",YES,UNREAD,,INDEX,,,In-app notification history delivered via Socket.io rooms
+notifications,created_at,timestamp,YES,CURRENT_TIMESTAMP,,,,,In-app notification history delivered via Socket.io rooms
+project_reports,report_id,int,NO,,AUTO_INCREMENT,PRIMARY KEY,,,Employee work session start/close logs and uploaded deliverables
+project_reports,project_id,int,NO,,,INDEX,FK_REF -> projects.project_id,,Employee work session start/close logs and uploaded deliverables
+project_reports,user_id,int,NO,,,INDEX,FK_REF -> users.id,,Employee work session start/close logs and uploaded deliverables
+project_reports,start_time,datetime,NO,,,,,,Employee work session start/close logs and uploaded deliverables
+project_reports,end_time,datetime,YES,NULL,,,,,Employee work session start/close logs and uploaded deliverables
+project_reports,start_description,text,YES,,,,,,Employee work session start/close logs and uploaded deliverables
+project_reports,close_description,text,YES,,,,,,Employee work session start/close logs and uploaded deliverables
+project_reports,status,"enum('STARTED','CLOSED')",YES,STARTED,,,,,Employee work session start/close logs and uploaded deliverables
+project_reports,created_at,datetime,YES,CURRENT_TIMESTAMP,,,,,Employee work session start/close logs and uploaded deliverables
+project_reports,attachments,json,YES,NULL,,,,,Employee work session start/close logs and uploaded deliverables
+project_reports,file_paths,text,YES,,,,,,Employee work session start/close logs and uploaded deliverables
+projects,project_id,int,NO,,AUTO_INCREMENT,PRIMARY KEY,,,Client/internal projects assigned to employees
+projects,project_name,varchar(150),NO,,,,,,Client/internal projects assigned to employees
+projects,description,text,YES,,,,,,Client/internal projects assigned to employees
+projects,company_name,varchar(150),YES,NULL,,,,,Client/internal projects assigned to employees
+projects,phone,varchar(20),YES,NULL,,,,,Client/internal projects assigned to employees
+projects,assigned_to,int,YES,NULL,,INDEX,FK_REF -> users.id,,Client/internal projects assigned to employees
+projects,assigned_by,int,YES,NULL,,INDEX,FK_REF -> users.id,,Client/internal projects assigned to employees
+projects,email,varchar(150),YES,NULL,,,,,Client/internal projects assigned to employees
+projects,source,varchar(100),YES,NULL,,,,,Client/internal projects assigned to employees
+projects,due_date,date,YES,NULL,,,,,Client/internal projects assigned to employees
+projects,status,"enum('IN_PROGRESS','COMPLETED')",YES,IN_PROGRESS,,,,,Client/internal projects assigned to employees
+projects,attachments,json,YES,NULL,,,,,Client/internal projects assigned to employees
+projects,created_at,timestamp,YES,CURRENT_TIMESTAMP,,,,,Client/internal projects assigned to employees
+projects,updated_at,timestamp,YES,CURRENT_TIMESTAMP,ON UPDATE CURRENT_TIMESTAMP,,,,Client/internal projects assigned to employees
+projects,file_paths,text,YES,,,,,,Client/internal projects assigned to employees
+projects,completion_description,text,YES,,,,,,Client/internal projects assigned to employees
+sms_logs,id,int,NO,,AUTO_INCREMENT,PRIMARY KEY,,,Audit log of Twilio SMS messages sent to leads
+sms_logs,user_id,int,YES,NULL,,,FK_REF -> users.id,,Audit log of Twilio SMS messages sent to leads
+sms_logs,phone,varchar(20),YES,NULL,,,,,Audit log of Twilio SMS messages sent to leads
+sms_logs,message,text,YES,,,,,,Audit log of Twilio SMS messages sent to leads
+sms_logs,twilio_sid,varchar(100),YES,NULL,,,,,Audit log of Twilio SMS messages sent to leads
+sms_logs,status,varchar(20),YES,sent,,,,,Audit log of Twilio SMS messages sent to leads
+sms_logs,created_at,timestamp,YES,CURRENT_TIMESTAMP,,,,,Audit log of Twilio SMS messages sent to leads
+sms_logs,lead_name,varchar(255),YES,NULL,,,,,Audit log of Twilio SMS messages sent to leads
+tasks,id,int,NO,,AUTO_INCREMENT,PRIMARY KEY,,,"Assigned deliverables, priorities, due dates, and completion proof"
+tasks,title,varchar(200),NO,,,,,,"Assigned deliverables, priorities, due dates, and completion proof"
+tasks,description,text,YES,,,,,,"Assigned deliverables, priorities, due dates, and completion proof"
+tasks,status,"enum('TO_DO','PENDING','IN_PROGRESS','COMPLETED')",YES,TO_DO,,INDEX,,,"Assigned deliverables, priorities, due dates, and completion proof"
+tasks,priority,"enum('LOW','MEDIUM','HIGH','URGENT')",YES,MEDIUM,,,,,"Assigned deliverables, priorities, due dates, and completion proof"
+tasks,due_date,date,YES,NULL,,,,,"Assigned deliverables, priorities, due dates, and completion proof"
+tasks,assigned_to,int,YES,NULL,,INDEX,FK_REF -> users.id,,"Assigned deliverables, priorities, due dates, and completion proof"
+tasks,attachments,longtext,YES,,,,,,"Assigned deliverables, priorities, due dates, and completion proof"
+tasks,created_at,timestamp,YES,CURRENT_TIMESTAMP,,,,,"Assigned deliverables, priorities, due dates, and completion proof"
+tasks,updated_at,timestamp,YES,CURRENT_TIMESTAMP,ON UPDATE CURRENT_TIMESTAMP,,,,"Assigned deliverables, priorities, due dates, and completion proof"
+tasks,file_paths,text,YES,,,,,,"Assigned deliverables, priorities, due dates, and completion proof"
+tasks,completion_description,text,YES,,,,,,"Assigned deliverables, priorities, due dates, and completion proof"
+users,id,int,NO,,AUTO_INCREMENT,PRIMARY KEY,,,"Admin and employee accounts, roles, profiles, and OTP reset fields"
+users,image,varchar(255),YES,NULL,,,,,"Admin and employee accounts, roles, profiles, and OTP reset fields"
+users,name,varchar(100),NO,,,,,,"Admin and employee accounts, roles, profiles, and OTP reset fields"
+users,email,varchar(150),NO,,,UNIQUE,,,"Admin and employee accounts, roles, profiles, and OTP reset fields"
+users,password,varchar(255),NO,,,,,,"Admin and employee accounts, roles, profiles, and OTP reset fields"
+users,role,"enum('admin','user')",YES,user,,INDEX,,,"Admin and employee accounts, roles, profiles, and OTP reset fields"
+users,department,int,YES,NULL,,INDEX,FK_REF -> departments.department_id,,"Admin and employee accounts, roles, profiles, and OTP reset fields"
+users,designation,int,YES,NULL,,INDEX,FK_REF -> designations.id,,"Admin and employee accounts, roles, profiles, and OTP reset fields"
+users,gender,"enum('MALE','FEMALE','OTHER')",YES,NULL,,,,,"Admin and employee accounts, roles, profiles, and OTP reset fields"
+users,reset_otp,varchar(10),YES,NULL,,,,,"Admin and employee accounts, roles, profiles, and OTP reset fields"
+users,otp_expiry,datetime,YES,NULL,,,,,"Admin and employee accounts, roles, profiles, and OTP reset fields"
+users,created_at,timestamp,YES,CURRENT_TIMESTAMP,,,,,"Admin and employee accounts, roles, profiles, and OTP reset fields"
+users,updated_at,timestamp,YES,CURRENT_TIMESTAMP,ON UPDATE CURRENT_TIMESTAMP,,,,"Admin and employee accounts, roles, profiles, and OTP reset fields"

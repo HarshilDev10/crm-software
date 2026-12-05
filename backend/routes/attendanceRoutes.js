@@ -11,6 +11,8 @@ const {
   submitLeaveRequest,
   getAdminLeaveRequests,
   updateLeaveStatus,
+  getOfficeLocation,
+  updateOfficeLocation,
 } = require("../controllers/attendanceController");
 
 const router = express.Router();
@@ -26,6 +28,8 @@ router.post("/leave-requests", verifyToken, submitLeaveRequest);
 
 // Admin attendance & leave approval routes
 router.get("/admin/attendance", verifyToken, authorize("admin"), getAdminAttendance);
+router.get("/admin/attendance/office-location", verifyToken, authorize("admin"), getOfficeLocation);
+router.put("/admin/attendance/office-location", verifyToken, authorize("admin"), updateOfficeLocation);
 router.get("/admin/leave-requests", verifyToken, authorize("admin"), getAdminLeaveRequests);
 router.put("/admin/leave-requests/:id", verifyToken, authorize("admin"), updateLeaveStatus);
 
