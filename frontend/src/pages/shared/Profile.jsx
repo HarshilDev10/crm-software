@@ -13,7 +13,7 @@ import {
   FiArrowRight,
   FiClock,
 } from "react-icons/fi";
-import api from "../../utils/RoutingApi";
+import api, { getBackendUrl } from "../../utils/RoutingApi";
 import { formatDate } from "../../utils/formatters";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import Badge from "../../components/common/Badge";
@@ -91,7 +91,7 @@ const Profile = () => {
   const imageSrc = profile.image
     ? profile.image.startsWith("http")
       ? profile.image
-      : `${import.meta.env.VITE_BACKEND_URL}${profile.image}`
+      : `${getBackendUrl()}${profile.image}`
     : null;
 
   const initials = profile.name

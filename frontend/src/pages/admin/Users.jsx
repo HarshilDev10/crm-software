@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { FiEdit, FiTrash2, FiSearch, FiPlus, FiMail } from "react-icons/fi";
-import api from "../../utils/RoutingApi";
+import api, { getBackendUrl } from "../../utils/RoutingApi";
 import { formatDate } from "../../utils/formatters";
 import PageHeader from "../../components/common/PageHeader";
 import Badge from "../../components/common/Badge";
@@ -23,7 +23,7 @@ const EMPTY_FORM = {
 function getAvatarUrl(image) {
   if (!image) return null;
   if (image.startsWith("http")) return image;
-  return `${import.meta.env.VITE_BACKEND_URL}${image}`;
+  return `${getBackendUrl()}${image}`;
 }
 
 const Users = () => {

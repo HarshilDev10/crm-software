@@ -1,14 +1,16 @@
 import axios from "axios";
 
-const getBaseURL = () => {
-  if (import.meta.env.VITE_BACKEND_URL) {
-    return import.meta.env.VITE_BACKEND_URL;
+// Normalize VITE_BACKEND_URL (strip whitespace and trailing slashes) so routes never form //path
+export const getBackendUrl = () => {
+  const configured = import.meta.env.VITE_BACKEND_URL;
+  if (configured && configured.trim()) {
+    return configured.trim().replace(/\/+$/, "");
   }
   return "http://localhost:5000";
 };
 
 const api = axios.create({
-  baseURL: getBaseURL(),
+  baseURL: getBackendUrl(),
   withCredentials: true,
   timeout: 60000,
 });

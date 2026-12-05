@@ -53,7 +53,9 @@ const allowedOrigins = [
   "https://scriptindia-crm.vercel.app",
   "https://crm-software-alpha.vercel.app",
   "http://localhost:5173",
-].filter(Boolean);
+]
+  .filter(Boolean)
+  .map((origin) => origin.trim().replace(/\/+$/, ""));
 
 const io = new Server(httpServer, {
   cors: {
@@ -121,6 +123,10 @@ app.use((req, res, next) => {
 });
 
 // ================== HEALTH CHECK ROUTES ==================
+app.get("/", (req, res) => {
+  res.json({ status: "ok", message: "CRM Backend Running" });
+});
+
 app.get("/api/test", (req, res) => {
   res.json({ message: "Backend Working" });
 });
@@ -155,8 +161,12 @@ app.use("/", notificationRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-// ================== START SERVER ==================
+// ================== START SERVER (LOCAL / NODE) & EXPORT (VERCEL SERVERLESS) ==================
 const PORT = process.env.PORT || 5000;
-httpServer.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+if (!process.env.VERCEL && require.main === module) {
+  httpServer.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+}
+
+module.exports = app;

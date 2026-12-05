@@ -1,32 +1,30 @@
 import { io } from "socket.io-client";
+import { getBackendUrl } from "./RoutingApi";
 
-// Get backend URL from environment variable
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
+const BACKEND_URL = getBackendUrl();
+// Vercel Serverless Functions do not support persistent Socket.io WebSocket connections
+const isServerlessHost = BACKEND_URL.includes(".vercel.app");
 
-// Create socket connection
 const socket = io(BACKEND_URL, {
-    withCredentials: true,
-    autoConnect: true,
-    reconnection: true,
-    reconnectionDelay: 1000,
-    reconnectionAttempts: 5,
+  withCredentials: true,
+  autoConnect: !isServerlessHost,
+  reconnection: !isServerlessHost,
+  reconnectionDelay: 1000,
+  reconnectionAttempts: 5,
 });
 
-// Connection event handlers
 socket.on("connect", () => {
-    console.log("✅ Socket connected:", socket.id);
+  console.log("Socket connected:", socket.id);
 });
 
 socket.on("disconnect", (reason) => {
-    console.log("❌ Socket disconnected:", reason);
+  console.log("Socket disconnected:", reason);
 });
 
 socket.on("connect_error", (error) => {
-    console.error("Socket connection error:", error);
-});
-
-socket.on("reconnect", (attemptNumber) => {
-    console.log("🔄 Socket reconnected after", attemptNumber, "attempts");
+  if (!isServerlessHost) {
+    console.error("Socket connection error:", error.message);
+  }
 });
 
 export default socket;
