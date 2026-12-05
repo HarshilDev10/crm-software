@@ -139,6 +139,30 @@ async function getMe(req, res) {
   }
 }
 
+// Quietly check whether a valid session cookie exists without causing a 401 console error on login pages
+async function getSession(req, res) {
+  const token = req.cookies && req.cookies.token;
+  if (!token) {
+    return res.json({ authenticated: false, user: null });
+  }
+
+  try {
+    const decoded = jwt.verify(token, getJwtSecret());
+    const [rows] = await db.query(
+      "SELECT id, name, email, role, image, department, designation, gender FROM users WHERE id = ?",
+      [decoded.id]
+    );
+
+    if (rows.length === 0) {
+      return res.json({ authenticated: false, user: null });
+    }
+
+    return res.json({ authenticated: true, user: rows[0] });
+  } catch {
+    return res.json({ authenticated: false, user: null });
+  }
+}
+
 // Allow a logged-in user to change their own password after verifying the old one
 async function changePassword(req, res) {
   try {
@@ -270,6 +294,7 @@ module.exports = {
   login,
   logout,
   getMe,
+  getSession,
   changePassword,
   forgotPassword,
   verifyOtp,

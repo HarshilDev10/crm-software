@@ -9,16 +9,17 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState("");
 
-  // Check with the backend whether the browser still has a valid JWT cookie
+  // Check with the backend whether the browser still has a valid JWT cookie (without 401 console errors)
   const refreshUser = async () => {
     setLoading(true);
     setAuthError("");
     try {
-      const response = await api.get("/me");
-      setUser(response.data);
-      return response.data;
+      const response = await api.get("/auth/session");
+      const currentUser = response.data?.authenticated ? response.data.user : null;
+      setUser(currentUser);
+      return currentUser;
     } catch (error) {
-      if (error.response && error.response.status === 401) {
+      if (error.response && (error.response.status === 401 || error.response.status === 404)) {
         setUser(null);
       } else {
         setAuthError("Unable to connect to the server. Please try again.");

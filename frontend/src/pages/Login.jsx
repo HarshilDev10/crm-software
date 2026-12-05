@@ -86,7 +86,7 @@ const Login = () => {
                 name="email"
                 value={form.email}
                 onChange={handleChange}
-                placeholder="name@company.com"
+                placeholder="harshil@gmail.com"
                 className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
                 required
               />
@@ -117,7 +117,7 @@ const Login = () => {
                 name="password"
                 value={form.password}
                 onChange={handleChange}
-                placeholder="••••••••"
+                placeholder="harshil@123"
                 className="w-full pl-10 pr-12 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
                 required
               />
@@ -130,6 +130,12 @@ const Login = () => {
               </button>
             </div>
           </div>
+
+          <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2 text-center">
+            Employee Login Hint — Email:{" "}
+            <span className="font-semibold text-slate-700">harshil@gmail.com</span> • Pass:{" "}
+            <span className="font-semibold text-slate-700">harshil@123</span>
+          </p>
 
           <button
             type="submit"

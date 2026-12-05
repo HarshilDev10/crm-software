@@ -6,6 +6,7 @@ const {
   login,
   logout,
   getMe,
+  getSession,
   changePassword,
   forgotPassword,
   verifyOtp,
@@ -21,6 +22,9 @@ router.post("/logout", logout);
 router.post("/forgot-password", forgotPassword);
 router.post("/verify-otp", verifyOtp);
 router.post("/reset-password", resetPassword);
+
+// Quiet session status check (returns 200 { authenticated: false } when logged out)
+router.get("/auth/session", getSession);
 
 // Authenticated session routes
 router.get("/me", verifyToken, getMe);

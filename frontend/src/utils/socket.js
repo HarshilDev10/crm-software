@@ -13,18 +13,4 @@ const socket = io(BACKEND_URL, {
   reconnectionAttempts: 5,
 });
 
-socket.on("connect", () => {
-  console.log("Socket connected:", socket.id);
-});
-
-socket.on("disconnect", (reason) => {
-  console.log("Socket disconnected:", reason);
-});
-
-socket.on("connect_error", (error) => {
-  if (!isServerlessHost) {
-    console.error("Socket connection error:", error.message);
-  }
-});
-
 export default socket;
