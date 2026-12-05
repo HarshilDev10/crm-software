@@ -1,3 +1,4 @@
+const fs = require("fs");
 const mysql = require("mysql2");
 require("dotenv").config();
 
@@ -54,14 +55,45 @@ function getConnectionSettings() {
   };
 }
 
-const { host, user, password, database, port } = getConnectionSettings();
-const sslFlag = (cleanEnv(process.env.MYSQL_SSL) || "").toLowerCase();
+// Resolve TLS/SSL configuration safely across TiDB Cloud, Railway MySQL, and local MySQL
+function buildSslConfig(dbHost) {
+  const sslFlag = (cleanEnv(process.env.MYSQL_SSL) || "").toLowerCase();
+  const isTiDb = typeof dbHost === "string" && dbHost.includes("tidbcloud.com");
 
-// Enable TLS automatically for TiDB Cloud hosts or when MYSQL_SSL=true
-const useSsl =
-  sslFlag === "true" ||
-  sslFlag === "1" ||
-  (sslFlag !== "false" && typeof host === "string" && host.includes("tidbcloud.com"));
+  if (sslFlag === "false" || sslFlag === "0") {
+    return undefined;
+  }
+
+  const shouldUseSsl = sslFlag === "true" || sslFlag === "1" || isTiDb;
+  if (!shouldUseSsl) {
+    return undefined;
+  }
+
+  const caValue = cleanEnv(process.env.MYSQL_SSL_CA);
+  const rejectFlag = (cleanEnv(process.env.MYSQL_SSL_REJECT_UNAUTHORIZED) || "").toLowerCase();
+
+  // Verify certificates strictly for TiDB Cloud or when a custom CA is supplied;
+  // allow self-signed proxy certificates (such as Railway MySQL) unless explicitly required.
+  let rejectUnauthorized = isTiDb || Boolean(caValue);
+  if (rejectFlag === "true") rejectUnauthorized = true;
+  if (rejectFlag === "false") rejectUnauthorized = false;
+
+  const sslConfig = {
+    minVersion: "TLSv1.2",
+    rejectUnauthorized,
+  };
+
+  if (caValue) {
+    sslConfig.ca = caValue.includes("BEGIN CERTIFICATE")
+      ? caValue.replace(/\\n/g, "\n")
+      : fs.readFileSync(caValue, "utf8");
+  }
+
+  return sslConfig;
+}
+
+const { host, user, password, database, port } = getConnectionSettings();
+const sslConfig = buildSslConfig(host);
 
 const poolConfig = {
   host,
@@ -77,11 +109,8 @@ const poolConfig = {
   keepAliveInitialDelay: 10000,
 };
 
-if (useSsl) {
-  poolConfig.ssl = {
-    minVersion: "TLSv1.2",
-    rejectUnauthorized: true,
-  };
+if (sslConfig) {
+  poolConfig.ssl = sslConfig;
 }
 
 // Create a reusable MySQL / TiDB connection pool so multiple requests share connections
