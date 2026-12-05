@@ -1,23 +1,27 @@
 // ================== LOAD & VALIDATE ENV ==================
 require("dotenv").config();
 
-const requiredEnvVars = [
-  "JWT_SECRET",
-  "MYSQLHOST",
-  "MYSQLUSER",
-  "MYSQLPASSWORD",
-  "MYSQLDATABASE",
-];
+const hasDbUrl = Boolean(
+  process.env.MYSQL_URL || process.env.MYSQL_PUBLIC_URL || process.env.DATABASE_URL
+);
+const requiredEnvVars = hasDbUrl
+  ? ["JWT_SECRET"]
+  : ["JWT_SECRET", "MYSQLHOST", "MYSQLUSER", "MYSQLPASSWORD", "MYSQLDATABASE"];
 
 const missingEnvVars = requiredEnvVars.filter((envVar) => !process.env[envVar]);
 if (missingEnvVars.length > 0) {
   console.error("CRITICAL ERROR: Missing required environment variables:");
   missingEnvVars.forEach((envVar) => console.error(` - ${envVar}`));
-  process.exit(1);
+  // Exit locally if unconfigured, but never call process.exit(1) inside Vercel Serverless
+  // so diagnostic endpoints can return a clear JSON error instead of FUNCTION_INVOCATION_FAILED.
+  if (!process.env.VERCEL) {
+    process.exit(1);
+  }
 }
 
 // ================== IMPORTS ==================
 const express = require("express");
+const fs = require("fs");
 const http = require("http");
 const path = require("path");
 const cors = require("cors");
@@ -57,48 +61,60 @@ const allowedOrigins = [
   .filter(Boolean)
   .map((origin) => origin.trim().replace(/\/+$/, ""));
 
-const io = new Server(httpServer, {
-  cors: {
-    origin: allowedOrigins,
-    methods: ["GET", "POST", "PUT", "DELETE"],
-    credentials: true,
+// Vercel Serverless does not support persistent WebSocket servers; provide a no-op stub there
+const noopIo = {
+  emit() {},
+  to() {
+    return { emit() {} };
   },
-});
+};
 
-// Parse cookies from the Socket.io handshake so we can identify the user securely
-function parseCookieHeader(cookieHeader) {
-  const cookies = {};
-  if (!cookieHeader) return cookies;
+let io = noopIo;
 
-  const pairs = cookieHeader.split(";");
-  for (const pair of pairs) {
-    const index = pair.indexOf("=");
-    if (index === -1) continue;
-    const key = pair.slice(0, index).trim();
-    const value = decodeURIComponent(pair.slice(index + 1).trim());
-    cookies[key] = value;
-  }
-  return cookies;
-}
-
-// Join user-specific and role-specific Socket.io rooms when a verified client connects
-io.on("connection", (socket) => {
-  const cookies = parseCookieHeader(socket.handshake.headers.cookie);
-  if (cookies.token) {
-    try {
-      const decoded = jwt.verify(cookies.token, getJwtSecret());
-      socket.user = decoded;
-      socket.join(`user_${decoded.id}`);
-      socket.join(`role_${decoded.role}`);
-    } catch (error) {
-      // Allow connection without joining private rooms if token expired
-    }
-  }
-
-  socket.on("disconnect", () => {
-    // Socket.io cleans up room memberships automatically on disconnect
+if (!process.env.VERCEL) {
+  io = new Server(httpServer, {
+    cors: {
+      origin: allowedOrigins,
+      methods: ["GET", "POST", "PUT", "DELETE"],
+      credentials: true,
+    },
   });
-});
+
+  // Parse cookies from the Socket.io handshake so we can identify the user securely
+  function parseCookieHeader(cookieHeader) {
+    const cookies = {};
+    if (!cookieHeader) return cookies;
+
+    const pairs = cookieHeader.split(";");
+    for (const pair of pairs) {
+      const index = pair.indexOf("=");
+      if (index === -1) continue;
+      const key = pair.slice(0, index).trim();
+      const value = decodeURIComponent(pair.slice(index + 1).trim());
+      cookies[key] = value;
+    }
+    return cookies;
+  }
+
+  // Join user-specific and role-specific Socket.io rooms when a verified client connects
+  io.on("connection", (socket) => {
+    const cookies = parseCookieHeader(socket.handshake.headers.cookie);
+    if (cookies.token) {
+      try {
+        const decoded = jwt.verify(cookies.token, getJwtSecret());
+        socket.user = decoded;
+        socket.join(`user_${decoded.id}`);
+        socket.join(`role_${decoded.role}`);
+      } catch {
+        // Allow connection without joining private rooms if token expired
+      }
+    }
+
+    socket.on("disconnect", () => {
+      // Socket.io cleans up room memberships automatically on disconnect
+    });
+  });
+}
 
 // ================== GLOBAL MIDDLEWARE ==================
 app.set("trust proxy", 1);
@@ -114,7 +130,11 @@ app.use(
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+
+const uploadsDir = path.join(__dirname, "uploads");
+if (fs.existsSync(uploadsDir)) {
+  app.use("/uploads", express.static(uploadsDir));
+}
 
 // Make Socket.io instance available inside every route controller via req.io
 app.use((req, res, next) => {
@@ -124,20 +144,35 @@ app.use((req, res, next) => {
 
 // ================== HEALTH CHECK ROUTES ==================
 app.get("/", (req, res) => {
-  res.json({ status: "ok", message: "CRM Backend Running" });
+  res.json({
+    status: missingEnvVars.length === 0 ? "ok" : "misconfigured",
+    message: "CRM Backend Running",
+    missingEnvVars,
+  });
 });
 
 app.get("/api/test", (req, res) => {
-  res.json({ message: "Backend Working" });
+  res.json({ message: "Backend Working", missingEnvVars });
 });
 
 app.get("/db-test", async (req, res) => {
+  if (missingEnvVars.length > 0) {
+    return res.status(500).json({
+      error: "Database environment variables are missing",
+      missingEnvVars,
+    });
+  }
+
   try {
     await db.query("SELECT 1");
     res.json({ success: "Database Connected Successfully!" });
   } catch (error) {
     console.error("DB Test Error:", error.message);
-    res.status(500).json({ error: "Database connection failed" });
+    res.status(500).json({
+      error: "Database connection failed",
+      code: error.code || null,
+      details: error.message,
+    });
   }
 });
 
